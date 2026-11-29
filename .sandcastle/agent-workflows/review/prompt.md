@@ -7,6 +7,11 @@ Review it with the code-review skill, .claude/skills/code-review/SKILL.md:
 - spec: /tmp/review-spec.md
 - standards: docs/CODING_STANDARDS.md
 
+A PR opened by hand often closes no ticket, and then /tmp/review-spec.md says
+so. The Spec axis then checks each commit against what its message claims, and
+the Spec verdict says it had no ticket. A missing ticket is expected, so it
+stays out of the rules list below.
+
 A split that `scripts/check-staged-file-size.sh` forced is in scope for any
 ticket: tell both axes so. Check moved code with
 `git diff --color-moved=plain --color-moved-ws=allow-indentation-change origin/{{BASE_REF}}...HEAD`,
