@@ -14,13 +14,7 @@ describe('ConfigService models', () => {
   });
 
   describe('getEnabledChatModel', () => {
-    it('should return environment variable value when ENABLED_CHAT_MODEL is set', () => {
-      process.env.ENABLED_CHAT_MODEL = 'deepseek';
-
-      const result = service.getEnabledChatModel();
-
-      expect(result).toBe('deepseek');
-
+    afterEach(() => {
       delete process.env.ENABLED_CHAT_MODEL;
     });
 
@@ -28,8 +22,6 @@ describe('ConfigService models', () => {
       process.env.ENABLED_CHAT_MODEL = 'openai';
 
       expect(service.getEnabledChatModel()).toBe('openai');
-
-      delete process.env.ENABLED_CHAT_MODEL;
     });
 
     it('throws naming the valid models when the env var is unknown', () => {
@@ -38,8 +30,6 @@ describe('ConfigService models', () => {
       expect(() => service.getEnabledChatModel()).toThrow(
         "Invalid ENABLED_CHAT_MODEL value: 'claude'. Must be one of: openai, deepseek.",
       );
-
-      delete process.env.ENABLED_CHAT_MODEL;
     });
 
     it('should return config value when ENABLED_CHAT_MODEL env var is not set', () => {
@@ -52,31 +42,15 @@ describe('ConfigService models', () => {
 
     it('should throw error when neither env var nor config value is available', () => {
       delete process.env.ENABLED_CHAT_MODEL;
-
-      // Temporarily override the config value to be empty
-      const originalValue = (
-        service as unknown as {
-          CONFIGS: { models: { enabledChatModel: string } };
-        }
-      ).CONFIGS.models.enabledChatModel;
       (
-        service as unknown as {
-          CONFIGS: { models: { enabledChatModel: string } };
-        }
-      ).CONFIGS.models.enabledChatModel = '';
+        configsOf(service).models as { enabledChatModel: string }
+      ).enabledChatModel = '';
 
       expect(() => service.getEnabledChatModel()).toThrow(
         new BadRequestException(
           'No enabled chat model found in environment variables or config file',
         ),
       );
-
-      // Restore original value
-      (
-        service as unknown as {
-          CONFIGS: { models: { enabledChatModel: string } };
-        }
-      ).CONFIGS.models.enabledChatModel = originalValue;
     });
   });
 
