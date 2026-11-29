@@ -57,11 +57,20 @@ describe('ScraperService.scrapeFeedProfile', () => {
     profiles.getEnabledSitemapSourcesForProfile.mockReturnValue(sitemaps);
   }
 
+  // ScraperService waits 500 ms after each ingested article; advancing fake
+  // timers while the call is pending makes that wait pass instantly.
+  async function scrape() {
+    const pending = service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    await jest.runAllTimersAsync();
+    return pending;
+  }
+
   function ingestedSources() {
     return ingestion.ingest.mock.calls.map(([input]) => input.source);
   }
 
   beforeEach(() => {
+    jest.useFakeTimers();
     service = new ScraperService(ingestion, profiles, config);
     config.getAppConfig.mockReturnValue({
       maxArticlesForScrapping: 2,
@@ -76,14 +85,17 @@ describe('ScraperService.scrapeFeedProfile', () => {
     });
   });
 
-  afterEach(() => jest.clearAllMocks());
+  afterEach(() => {
+    jest.clearAllMocks();
+    jest.useRealTimers();
+  });
 
   afterAll(() => parseURL.mockRestore());
 
   it('reports no sources and scrapes nothing for a profile without sources', async () => {
     givenSources([], []);
 
-    const result = await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    const result = await scrape();
 
     expect(result).toEqual({ status: 'no_sources' });
     expect(parseURL).not.toHaveBeenCalled();
@@ -96,7 +108,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
       { url: 'https://claude.com/blog/new', lastmod: new Date('2026-08-01') },
     ]);
 
-    const result = await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    const result = await scrape();
 
     expect(result).toMatchObject({
       status: 'scraped',
@@ -115,7 +127,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
       { url: 'https://claude.com/blog/new', lastmod: new Date('2026-08-01') },
     ]);
 
-    const result = await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    const result = await scrape();
 
     expect(result).toMatchObject({
       status: 'scraped',
@@ -128,7 +140,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
   it('names the Article Source from the configured feed name, not the publisher title', async () => {
     givenSources([rssFeed], []);
 
-    await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    await scrape();
 
     expect(ingestedSources()).toEqual([
       { type: 'rss', feedName: 'Will Larson' },
@@ -149,7 +161,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
       ],
     } as never);
 
-    await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    await scrape();
 
     expect(ingestedUrls()).toEqual([
       'https://lethain.com/1',
@@ -163,7 +175,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
       items: [{ title: 'Linkless' }, { link: 'https://lethain.com/untitled' }],
     } as never);
 
-    await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    await scrape();
 
     expect(ingestion.ingest).toHaveBeenCalledTimes(1);
     expect(ingestion.ingest).toHaveBeenCalledWith(
@@ -182,7 +194,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
       title: 'Post Title',
     });
 
-    await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    await scrape();
 
     expect(ingestion.ingest).toHaveBeenCalledWith(
       expect.objectContaining({ imageUrl: 'https://lethain.com/og.png' }),
@@ -220,7 +232,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
       data: "WEBVTT\n\n00:00:00.280 --> 00:00:04.560\nHi, I'm Maggie.",
     });
 
-    await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    await scrape();
 
     expect(mockedAxios.get).toHaveBeenCalledWith(
       'https://transcripts.example/ep1.vtt',
@@ -246,7 +258,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
       data: 'WEBVTT\n\n00:00:00.280 --> 00:00:04.560\nHello.',
     });
 
-    await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    await scrape();
 
     expect(mockedAxios.get).toHaveBeenCalledTimes(1);
     expect(mockedAxios.get).toHaveBeenCalledWith(
@@ -266,7 +278,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
       },
     ]);
 
-    const result = await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    const result = await scrape();
 
     expect(mockedAxios.get).not.toHaveBeenCalled();
     expect(ingestedContents()).toEqual(['body']);
@@ -280,7 +292,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
       data: 'WEBVTT\n\n00:00:00.280 --> 00:00:04.560\nHello.',
     });
 
-    await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    await scrape();
 
     expect(ingestedContents()).toEqual(['body\n\nTranscript:\nHello.']);
   });
@@ -301,7 +313,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
       givenEpisodeWithTranscripts([vttTranscript]);
       givenTranscriptResponse();
 
-      const result = await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+      const result = await scrape();
 
       expect(ingestedContents()).toEqual(['body']);
       expect(result).toMatchObject({
@@ -317,7 +329,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
       .spyOn(service, 'fetchArticleContentAndOgImage')
       .mockResolvedValue({ content: null, ogImage: null, title: null });
 
-    const result = await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    const result = await scrape();
 
     expect(mockedAxios.get).not.toHaveBeenCalled();
     expect(ingestion.ingest).not.toHaveBeenCalled();
@@ -331,7 +343,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
       { url: 'https://claude.com/blog/new', lastmod: new Date('2026-08-01') },
     ]);
 
-    const result = await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    const result = await scrape();
 
     expect(result).toMatchObject({
       status: 'scraped',
@@ -353,7 +365,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
       return { on: jest.fn() };
     }) as unknown as typeof https.get);
 
-    await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    await scrape();
 
     expect(get).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -374,7 +386,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
       { url: 'https://claude.com/blog/mid', lastmod: new Date('2026-05-01') },
     ]);
 
-    await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    await scrape();
 
     expect(ingestedUrls()).toEqual([
       'https://claude.com/blog/new',
@@ -390,7 +402,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
       { url: 'https://claude.com/blog/new', lastmod: new Date('2026-08-01') },
     ]);
 
-    await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    await scrape();
 
     expect(ingestedUrls()).toEqual([
       'https://claude.com/blog/new',
@@ -412,7 +424,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
       title: 'Post Title',
     });
 
-    await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    await scrape();
 
     expect(ingestion.ingest).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -432,7 +444,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
       .spyOn(service, 'fetchArticleContentAndOgImage')
       .mockResolvedValue({ content: null, ogImage: null, title: null });
 
-    const result = await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    const result = await scrape();
 
     expect(ingestion.ingest).not.toHaveBeenCalled();
     expect(result).toMatchObject({ sitemap: { newArticles: 0, errors: 1 } });
@@ -445,7 +457,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
     ]);
     ingestion.articleExists.mockResolvedValue(true);
 
-    await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    await scrape();
 
     expect(ingestion.ingest).not.toHaveBeenCalled();
   });
@@ -454,7 +466,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
     givenSources([], [sitemapSource]);
     mockedFetchEntries.mockRejectedValue(new Error('sitemap 500'));
 
-    const result = await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    const result = await scrape();
 
     expect(result).toMatchObject({
       status: 'scraped',

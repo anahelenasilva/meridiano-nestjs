@@ -20,6 +20,7 @@ describe('ScraperService.scrapeFeedProfile RSS image', () => {
   };
 
   beforeEach(() => {
+    jest.useFakeTimers();
     service = new ScraperService(ingestion, profiles, config);
     config.getAppConfig.mockReturnValue({
       maxArticlesForScrapping: 2,
@@ -34,7 +35,10 @@ describe('ScraperService.scrapeFeedProfile RSS image', () => {
     });
   });
 
-  afterEach(() => jest.clearAllMocks());
+  afterEach(() => {
+    jest.clearAllMocks();
+    jest.useRealTimers();
+  });
 
   afterAll(() => parseURL.mockRestore());
 
@@ -54,6 +58,14 @@ describe('ScraperService.scrapeFeedProfile RSS image', () => {
     parseURL.mockImplementationOnce(function (this: Parser) {
       return this.parseString(xml);
     });
+  }
+
+  // ScraperService waits 500 ms after each ingested article; advancing fake
+  // timers while the call is pending makes that wait pass instantly.
+  async function scrape() {
+    const pending = service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    await jest.runAllTimersAsync();
+    return pending;
   }
 
   function ingestedImageUrls() {
@@ -90,7 +102,7 @@ describe('ScraperService.scrapeFeedProfile RSS image', () => {
   ])('ingests the url of %s as imageUrl', async (_label, itemXml, imageUrl) => {
     givenFeedXml(itemXml);
 
-    await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    await scrape();
 
     expect(ingestedImageUrls()).toEqual([imageUrl]);
   });
@@ -101,7 +113,7 @@ describe('ScraperService.scrapeFeedProfile RSS image', () => {
       <media:content url="https://cdn.example/media.jpg" medium="image"/>
       <enclosure url="https://cdn.example/enclosure.jpg" type="image/jpeg"/>`);
 
-    await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    await scrape();
 
     expect(ingestedImageUrls()).toEqual(['https://cdn.example/enclosure.jpg']);
   });
@@ -111,7 +123,7 @@ describe('ScraperService.scrapeFeedProfile RSS image', () => {
       <media:thumbnail url="https://cdn.example/thumb.jpg"/>
       <media:content url="https://cdn.example/media.jpg" medium="image"/>`);
 
-    await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    await scrape();
 
     expect(ingestedImageUrls()).toEqual(['https://cdn.example/media.jpg']);
   });
@@ -142,7 +154,7 @@ describe('ScraperService.scrapeFeedProfile RSS image', () => {
   ])('ingests the page og:image for %s', async (_label, itemXml) => {
     givenFeedXml(itemXml);
 
-    await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    await scrape();
 
     expect(ingestedImageUrls()).toEqual(['https://lethain.com/og.png']);
   });
@@ -152,7 +164,7 @@ describe('ScraperService.scrapeFeedProfile RSS image', () => {
       <media:content/>
       <media:thumbnail url="https://cdn.example/thumb.jpg"/>`);
 
-    await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    await scrape();
 
     expect(ingestedImageUrls()).toEqual(['https://cdn.example/thumb.jpg']);
   });
@@ -162,7 +174,7 @@ describe('ScraperService.scrapeFeedProfile RSS image', () => {
       <enclosure url="https://cdn.example/ep1.mp3" type="audio/mpeg"/>
       <media:content url="https://cdn.example/cover.jpg" medium="image"/>`);
 
-    await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    await scrape();
 
     expect(ingestedImageUrls()).toEqual(['https://cdn.example/cover.jpg']);
   });
@@ -177,7 +189,7 @@ describe('ScraperService.scrapeFeedProfile RSS image', () => {
       title: 'Post Title',
     });
 
-    await service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
+    await scrape();
 
     expect(ingestedImageUrls()).toEqual([undefined]);
   });
