@@ -2,7 +2,7 @@ import axios from 'axios';
 import https from 'https';
 import { mock } from 'jest-mock-extended';
 import Parser from 'rss-parser';
-import { ArticleIngestionService } from '../articles/ingestion/article-ingestion.service';
+import { ArticleIngestionService } from '../articles/article-ingestion';
 import { ConfigService } from '../config/config.service';
 import { ProfilesService } from '../profiles/profiles.service';
 import { FeedProfile, RSSFeed, SitemapSource } from '../shared/types/feed';

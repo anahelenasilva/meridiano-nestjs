@@ -3,8 +3,10 @@ import { mock, MockProxy } from 'jest-mock-extended';
 import { DBArticle } from '../articles/article.entity';
 import { ArticlesService } from '../articles/articles.service';
 import { ConfigService } from '../config/config.service';
-import { YoutubeTranscription } from '../youtube-transcriptions/entities/youtube-transcription.entity';
-import { YoutubeTranscriptionsService } from '../youtube-transcriptions/services/youtube-transcriptions.service';
+import {
+  YoutubeTranscription,
+  YoutubeTranscriptionsService,
+} from '../youtube-transcriptions/youtube-transcription';
 import { Answerer } from './answerer';
 import { AskService } from './ask.service';
 

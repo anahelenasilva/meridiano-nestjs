@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Effect, Either } from 'effect';
-import type { AiAdapter } from '../../ai/adapters/ai-adapter.interface';
+import type { AiAdapter } from '../../ai/ai-adapter';
 import { ArticleCategory, DBArticle } from '../../articles/article.entity';
 import { ArticlesService } from '../../articles/articles.service';
 import { ConfigService } from '../../config/config.service';

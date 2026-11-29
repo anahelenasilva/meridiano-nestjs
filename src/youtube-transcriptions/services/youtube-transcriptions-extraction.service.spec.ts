@@ -6,7 +6,7 @@ import { QueueService } from '@libs/queue/queue.service';
 import { INestApplication } from '@nestjs/common';
 import { ChannelConfig } from '../../shared/types/channel';
 import { VideoMetadata } from '../../shared/types/video';
-import { YoutubeChannel } from '../../youtube-channels/domain/youtube-channel';
+import { YoutubeChannel } from '../../youtube-channels/youtube-channel';
 import { YoutubeChannelsService } from '../../youtube-channels/youtube-channels.service';
 import { StorageService } from './storage.service';
 import { TranscriptFetcherService } from './transcript-fetcher.service';

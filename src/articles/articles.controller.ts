@@ -27,11 +27,11 @@ import {
   ApiAuthErrorResponse,
   ApiValidationErrorResponse,
 } from '../shared/swagger/api-error-response.decorators';
-import { ApiKeyAllowed } from '../auth/decorators/api-key-allowed.decorator';
 import {
+  ApiKeyAllowed,
   CurrentUser,
   type AuthenticatedUser,
-} from '../auth/decorators/current-user.decorator';
+} from '../auth/decorators';
 import { parseIncludeAudio } from '../shared/helpers/parse-include-audio';
 import { parseArchiveScope } from './helpers/archive-scope';
 import { ConfigService } from '../config/config.service';

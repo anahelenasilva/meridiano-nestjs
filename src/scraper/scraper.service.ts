@@ -4,7 +4,7 @@ import axios from 'axios';
 import { JSDOM } from 'jsdom';
 import Parser from 'rss-parser';
 import { ArticleContent } from '../articles/article.entity';
-import { ArticleIngestionService } from '../articles/ingestion/article-ingestion.service';
+import { ArticleIngestionService } from '../articles/article-ingestion';
 import { ConfigService } from '../config/config.service';
 import { ProfilesService } from '../profiles/profiles.service';
 import { FeedProfile, RSSFeed, SitemapSource } from '../shared/types/feed';

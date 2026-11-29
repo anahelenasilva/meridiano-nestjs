@@ -1,6 +1,6 @@
 import { EmailModule } from '@libs/email';
 import { Module } from '@nestjs/common';
-import { AiAdapter } from '../../ai/adapters/ai-adapter.interface';
+import { AiAdapter } from '../../ai/ai-adapter';
 import { AiModule } from '../../ai/ai.module';
 import { AiService } from '../../ai/ai.service';
 import { runPromiseOrThrow } from '../../ai/run-effect';

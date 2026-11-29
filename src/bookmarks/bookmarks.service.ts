@@ -5,7 +5,7 @@ import {
   articleColumns,
   mapArticleRow,
 } from '../articles/article-row';
-import { archiveClause } from '../articles/helpers/archive-scope';
+import { archiveClause } from '../articles/archive-scope';
 import { AddBookmarkResult, BookmarkWithArticle } from './bookmark.entity';
 import { BookmarksReadService } from './bookmarks-read.service';
 

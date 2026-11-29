@@ -29,7 +29,7 @@ import {
   SHORT_ID_PATTERN,
   TransitionArticleActionDto,
 } from './article-action.entity';
-import { ApiKeyAllowed } from '../auth/decorators/api-key-allowed.decorator';
+import { ApiKeyAllowed } from '../auth/decorators';
 import { ArticleActionsService } from './article-actions.service';
 
 class ShortIdPipe implements PipeTransform<string, string> {

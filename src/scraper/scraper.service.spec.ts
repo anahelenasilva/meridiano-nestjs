@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { mock } from 'jest-mock-extended';
-import { ArticleIngestionService } from '../articles/ingestion/article-ingestion.service';
+import { ArticleIngestionService } from '../articles/article-ingestion';
 import { ConfigService } from '../config/config.service';
 import { ProfilesService } from '../profiles/profiles.service';
 import { FeedProfile } from '../shared/types/feed';

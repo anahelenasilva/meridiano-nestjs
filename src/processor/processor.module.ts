@@ -4,9 +4,11 @@ import { QueueModule } from '@libs/queue';
 import { S3Module } from '@libs/s3';
 import { Module } from '@nestjs/common';
 import { ArticlesModule } from '../articles/articles.module';
-import { ArticleIngestionModule } from '../articles/ingestion/article-ingestion.module';
-import { MarkdownArticleProcessor } from '../articles/processors/markdown-article.processor';
-import { MarkdownUploadFailureNotifier } from '../articles/processors/markdown-upload-failure.notifier';
+import { ArticleIngestionModule } from '../articles/article-ingestion';
+import {
+  MarkdownArticleProcessor,
+  MarkdownUploadFailureNotifier,
+} from '../articles/markdown-article-processing';
 import { ConfigModule } from '../config/config.module';
 import { ConfigService } from '../config/config.service';
 import { ArticleProcessingPipelineModule } from './pipeline/article-processing-pipeline.module';

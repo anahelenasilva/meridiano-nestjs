@@ -12,7 +12,7 @@ import {
 import { Job, Queue, Worker } from 'bullmq';
 import { enqueueArticleAudio } from '../../processor/enqueue-article-audio';
 import { runPromiseOrThrow } from '../../ai/run-effect';
-import { ArticleProcessingPipelineService } from '../../processor/pipeline/article-processing-pipeline.service';
+import { ArticleProcessingPipelineService } from '../../processor/article-processing-pipeline';
 import { ProcessMarkdownArticleJobData } from '../services/article-jobs.service';
 import { ArticleIngestionService } from '../ingestion/article-ingestion.service';
 import { parseMarkdownArticle } from '../helpers/parse-markdown';

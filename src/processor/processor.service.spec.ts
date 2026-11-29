@@ -1,6 +1,6 @@
 import { AudioJobService } from '@libs/audio';
 import { mock } from 'jest-mock-extended';
-import { AiAdapter } from '../ai/adapters/ai-adapter.interface';
+import { AiAdapter } from '../ai/ai-adapter';
 import { ArticleCategory } from '../articles/article.entity';
 import { ArticlesService } from '../articles/articles.service';
 import { ConfigService } from '../config/config.service';

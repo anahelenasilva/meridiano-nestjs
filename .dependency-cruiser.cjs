@@ -9,7 +9,8 @@
 // points (index.ts, client.ts, server.ts, …); prefer that over one giant
 // barrel index.
 //
-// The only thing you should ever need to edit here is PACKAGES_ROOT.
+// The only things you should ever need to edit here are PACKAGES_ROOT and
+// APP_ROOT.
 
 /** Where packages live. One immediate child dir per package (flat, no nesting). */
 const PACKAGES_ROOT = 'libs';
@@ -22,6 +23,13 @@ const R = PACKAGES_ROOT;
  * they stay importable from outside.
  */
 const PACKAGE_INTERNALS = `^${R}/[^/]+/[^/]+/`;
+
+/**
+ * Where app feature folders live. Each immediate child is a feature folder
+ * that follows the same entry-point rule as a package (issue #456).
+ */
+const APP_ROOT = 'src';
+const APP_FEATURE_INTERNALS = `^${APP_ROOT}/[^/]+/[^/]+/`;
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
@@ -102,6 +110,20 @@ module.exports = {
         pathNot: ['/processors/', `^${R}/queue/`],
       },
       to: { path: `^${R}/queue/create-worker\\.ts$` },
+    },
+    {
+      name: 'src-feature-through-entrypoints',
+      comment:
+        "A src/ feature folder reaches another feature folder only through its root files; its subfolders are private to it, as with libs/ (libs/README.md#import-a-lib-only-through-its-root-files). Exempt: src/shared/ as a target, since every module may use it, and importers in test/, src/scripts/ and src/database/migrations/. Files at the src/ root sit outside every feature folder, so this rule doesn't check them. To expose a file, move it to its module root or add a small root file that exports it.",
+      severity: 'error',
+      from: {
+        path: `^${APP_ROOT}/([^/]+)/`,
+        pathNot: [`^${APP_ROOT}/scripts/`, `^${APP_ROOT}/database/migrations/`],
+      },
+      to: {
+        path: APP_FEATURE_INTERNALS,
+        pathNot: [`^${APP_ROOT}/$1/`, `^${APP_ROOT}/shared/`],
+      },
     },
 
     // --- Layering (optional, off by default) ----------------------------------

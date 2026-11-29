@@ -11,7 +11,7 @@ import {
 import { Job, Queue, Worker } from 'bullmq';
 import { runPromiseOrThrow } from '../../ai/run-effect';
 import { ArticlesService } from '../../articles/articles.service';
-import { ProcessArticleJobData } from '../../articles/services/article-jobs.service';
+import { ProcessArticleJobData } from '../../articles/article-jobs';
 import { enqueueArticleAudio } from '../enqueue-article-audio';
 import { ArticleProcessingPipelineService } from '../pipeline/article-processing-pipeline.service';
 

@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { FindOrCreateCategoriesCommand } from '../../categories/commands/find-or-create-categories.command';
-import { Category } from '../../categories/domain/category';
+import { FindOrCreateCategoriesCommand } from '../../categories/find-or-create-categories';
+import { Category } from '../../categories/category';
 import { ChannelCategoriesService } from '../channel-categories.service';
 import { YoutubeChannelsService } from '../youtube-channels.service';
 

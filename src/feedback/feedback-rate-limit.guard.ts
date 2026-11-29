@@ -1,6 +1,6 @@
 import { RateLimitGuard, RateLimitRequest } from '@libs/rate-limit';
 import { Injectable } from '@nestjs/common';
-import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator';
+import type { AuthenticatedUser } from '../auth/decorators';
 
 export const FEEDBACK_RATE_LIMIT = {
   windowMs: 60 * 60 * 1000,

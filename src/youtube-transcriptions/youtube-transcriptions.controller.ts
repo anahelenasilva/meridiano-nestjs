@@ -23,11 +23,11 @@ import {
   ApiAuthErrorResponse,
   ApiValidationErrorResponse,
 } from '../shared/swagger/api-error-response.decorators';
-import { ApiKeyAllowed } from '../auth/decorators/api-key-allowed.decorator';
 import {
+  ApiKeyAllowed,
   CurrentUser,
   type AuthenticatedUser,
-} from '../auth/decorators/current-user.decorator';
+} from '../auth/decorators';
 import { AudioFilesService } from '../audio-files/audio-files.service';
 import { parseIncludeAudio } from '../shared/helpers/parse-include-audio';
 import { DismissIngestJobCommand } from './commands/dismiss-ingest-job.command';

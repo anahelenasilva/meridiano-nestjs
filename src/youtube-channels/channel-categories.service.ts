@@ -1,10 +1,6 @@
 import { DatabaseService } from '@libs/database';
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
-import { Category } from '../categories/domain/category';
-import {
-  CategoryRow,
-  mapCategoryRow,
-} from '../categories/domain/map-category-row';
+import { Category, CategoryRow, mapCategoryRow } from '../categories/category';
 
 @Injectable()
 export class ChannelCategoriesService {

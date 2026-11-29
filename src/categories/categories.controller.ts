@@ -17,7 +17,7 @@ import {
   ApiAuthErrorResponse,
   ApiValidationErrorResponse,
 } from '../shared/swagger/api-error-response.decorators';
-import { ApiKeyAllowed } from '../auth/decorators/api-key-allowed.decorator';
+import { ApiKeyAllowed } from '../auth/decorators';
 import { CategoriesService } from './categories.service';
 import {
   CategoryResponseDto,
