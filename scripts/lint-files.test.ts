@@ -12,13 +12,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-const repoRoot = resolve(__dirname, '..');
+import { envWithoutGit } from './env-without-git';
 
-// A git hook exports GIT_DIR and GIT_INDEX_FILE, which would point the
-// throwaway repo's git calls at this checkout.
-const envWithoutGit = Object.fromEntries(
-  Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
-);
+const repoRoot = resolve(__dirname, '..');
 
 describe('scripts/lint-files.sh', () => {
   let repo: string;
