@@ -69,8 +69,7 @@ describe('NewsDigestProcessor', () => {
         .mockImplementation();
 
       processor.onModuleInit();
-
-      await Promise.resolve();
+      await new Promise(setImmediate);
 
       expect(mockQueue.add).toHaveBeenCalledWith(
         NEWS_DIGEST_JOB,
@@ -92,8 +91,7 @@ describe('NewsDigestProcessor', () => {
       mockQueue.add.mockRejectedValueOnce(error);
 
       processor.onModuleInit();
-      await Promise.resolve();
-      await Promise.resolve();
+      await new Promise(setImmediate);
 
       expect(loggerErrorSpy).toHaveBeenCalledWith(
         'Failed to seed news digest repeatable job',
