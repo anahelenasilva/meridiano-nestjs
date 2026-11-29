@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 
-const repoRoot = resolve(import.meta.dirname, '../../..');
+const repoRoot = resolve(__dirname, '..');
 const skillPath = '.claude/skills/mutation-testing/SKILL.md';
 const skill = readFileSync(join(repoRoot, skillPath), 'utf8');
 
@@ -13,10 +13,7 @@ const skill = readFileSync(join(repoRoot, skillPath), 'utf8');
 // Stryker's clear-text table for that run: 6 killed, 6 survived, 2 no cov.
 const survived = 6;
 const noCoverage = 2;
-const fixture = join(
-  import.meta.dirname,
-  'fixtures/type-parsers.mutation.json',
-);
+const fixture = join(__dirname, 'fixtures/type-parsers.mutation.json');
 
 const skillJqCommand = () => {
   const commands = skill.split('\n').filter((line) => line.startsWith('jq '));
@@ -62,7 +59,7 @@ describe('implementer prompts', () => {
   ]) {
     it(`${prompt} runs pnpm test:mutation and points at the skill`, () => {
       const text = readFileSync(
-        join(import.meta.dirname, '..', prompt),
+        join(repoRoot, '.sandcastle/agent-workflows', prompt),
         'utf8',
       );
       assert.match(text, /run `pnpm test:mutation`/);
