@@ -268,7 +268,7 @@ $ pnpm run test:e2e
 # test coverage
 $ pnpm run test:cov
 
-# mutation testing of one file against the unit suite (StrykerJS)
+# mutation testing of one file against the specs next to it (StrykerJS)
 $ pnpm run test:mutation libs/database/type-parsers.ts
 
 # mutation testing of only the lines this branch changed in src/ and libs/
@@ -276,7 +276,7 @@ $ pnpm run test:mutation
 $ pnpm run test:mutation --base my-parent-branch
 ```
 
-With no file, `test:mutation` diffs the working tree against its merge base with `origin/main` (or `--base <ref>`), so uncommitted edits and untracked files count. Files Stryker gains nothing from, such as specs and migrations, are skipped; `is_mutable` in `scripts/test-mutation.sh` holds the list. With nothing left to mutate it prints a line and exits 0 without starting Stryker. Surviving mutants do not fail the command.
+Given a file, `test:mutation` runs only the specs next to it (`<name>.spec.ts` and `<name>.<topic>.spec.ts`), or every spec that imports it when it has none. With no file, it diffs the working tree against its merge base with `origin/main` (or `--base <ref>`), so uncommitted edits and untracked files count. Files Stryker gains nothing from, such as specs and migrations, are skipped; `is_mutable` in `scripts/test-mutation.sh` holds the list. With nothing left to mutate it prints a line and exits 0 without starting Stryker. Surviving mutants do not fail the command.
 
 `test:mutation` writes `reports/mutation/mutation.html` and `reports/mutation/mutation.json`, both git-ignored. It also keeps `reports/stryker-incremental.json`, so a rerun reuses the result of every mutant whose code and tests did not change. Delete that file for a full run after editing a helper or a dependency, since Stryker only checks the mutated file and the test files. Stryker's settings live in `stryker.config.mjs`. Its TypeScript checker type-checks each mutant first and reports one that does not compile as `CompileError`, without running its tests and outside the score. Factory implementers run it after the PR checks and follow `.claude/skills/mutation-testing/SKILL.md` to kill its survivors with tests.
 

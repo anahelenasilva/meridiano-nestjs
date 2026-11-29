@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Mutation-tests source code with StrykerJS against the unit suite.
 #
-#   pnpm test:mutation <file>          mutates the whole file
+#   pnpm test:mutation <file>          mutates the whole file against the
+#                                      specs next to it (stryker.config.mjs)
 #   pnpm test:mutation [--base <ref>]  mutates only the lines this branch
 #                                      changed in src/ and libs/ since its
 #                                      merge base with <ref> (default
@@ -78,6 +79,7 @@ if [ "${#files[@]}" -eq 1 ]; then
     exit 2
   fi
   mutate="$file"
+  export MUTATION_FILE="$file"
 else
   # Fixed prefixes and no color so the parser below sees the same text
   # whatever the user's git config says.
