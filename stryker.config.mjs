@@ -1,6 +1,11 @@
 // Run through `pnpm test:mutation <file>`, which passes --mutate, so no
 // mutate list lives here.
 import { execFileSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
+import { basename, dirname, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('.', import.meta.url));
 
 // Stryker matches ignorePatterns with minimatch, not git's rules: `transcripts/`
 // would only match at the root and `logs` at any depth. Asking git for the
@@ -15,12 +20,34 @@ const gitignored = execFileSync(
     '--directory',
     '-z',
   ],
-  { cwd: new URL('.', import.meta.url), encoding: 'utf8' },
+  { cwd: root, encoding: 'utf8' },
 )
   .split('\0')
   .filter((path) => path !== '')
   .map((path) => `/${path}`);
 const trackedWithoutUnitTests = ['/infrastructure'];
+
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// `pnpm test:mutation <file>` sets MUTATION_FILE. Each mutant run otherwise
+// loads every spec that imports the file, even when its testNamePattern skips
+// them all: src/config/config.service.ts has 47 such specs. Limiting Jest to
+// the specs next to the file (`<name>.spec.ts` and the `<name>.<topic>.spec.ts`
+// a long spec splits into) skips that load. A mutant only another module's
+// spec kills then reports Survived. A file with no spec next to it keeps every
+// related spec, since it is tested through its callers.
+// See mutantRun in node_modules/@stryker-mutator/jest-runner/dist/src/jest-test-runner.js.
+const ownSpecsRegex = (file) => {
+  if (!file) return undefined;
+  const name = basename(file, '.ts');
+  const dir = dirname(relative(root, resolve(root, file)));
+  const specs = readdirSync(resolve(root, dir)).filter(
+    (entry) => entry.startsWith(`${name}.`) && entry.endsWith('.spec.ts'),
+  );
+  if (specs.length === 0) return undefined;
+  return `/${escapeRegExp(dir)}/(${specs.map(escapeRegExp).join('|')})$`;
+};
+const testRegex = ownSpecsRegex(process.env.MUTATION_FILE);
 
 export default {
   testRunner: 'jest',
@@ -37,8 +64,12 @@ export default {
   // https://stryker-mutator.io/docs/stryker-js/typescript-checker/
   checkers: ['typescript'],
   // projectType custom with no configFile reads the root Jest config in
-  // package.json.
-  jest: { projectType: 'custom', enableFindRelatedTests: true },
+  // package.json, and `config` overrides its keys.
+  jest: {
+    projectType: 'custom',
+    enableFindRelatedTests: true,
+    ...(testRegex && { config: { testRegex } }),
+  },
   coverageAnalysis: 'perTest',
   // NestJS decorator arguments run at module load, and Stryker reruns every
   // test for each such static mutant.

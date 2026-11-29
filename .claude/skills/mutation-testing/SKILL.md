@@ -5,7 +5,7 @@ description: Use after `pnpm test:mutation` runs, to turn its Survived and NoCov
 
 # Kill surviving mutants with tests
 
-`pnpm test:mutation` (see `scripts/test-mutation.sh`) runs StrykerJS against the unit suite and writes `reports/mutation/mutation.json`. Each mutant that Survived or has NoCoverage is a change to the code that no unit test noticed. This skill works through them. The score informs you; it does not gate the ticket, so do not chase 100%.
+`pnpm test:mutation` (see `scripts/test-mutation.sh`) runs StrykerJS against the unit suite (given a file, only the specs next to it, so a line only another module's spec reaches reports NoCoverage) and writes `reports/mutation/mutation.json`. Each mutant that Survived or has NoCoverage is a change to the code that no unit test noticed. This skill works through them. The score informs you; it does not gate the ticket, so do not chase 100%.
 
 ## 1. Record the score before
 
