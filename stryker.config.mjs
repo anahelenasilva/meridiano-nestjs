@@ -24,9 +24,16 @@ const trackedWithoutUnitTests = ['/infrastructure'];
 
 export default {
   testRunner: 'jest',
-  // pnpm keeps the runner out of core's node_modules, where Stryker's default
-  // `@stryker-mutator/*` plugin glob looks, so name it.
-  plugins: ['@stryker-mutator/jest-runner'],
+  // pnpm keeps the runner and the checker out of core's node_modules, where
+  // Stryker's default `@stryker-mutator/*` plugin glob looks, so name them.
+  plugins: [
+    '@stryker-mutator/jest-runner',
+    '@stryker-mutator/typescript-checker',
+  ],
+  // Type-checks each mutant before its test run and marks the ones that fail
+  // as CompileError, which skips their tests:
+  // https://stryker-mutator.io/docs/stryker-js/typescript-checker/
+  checkers: ['typescript'],
   // projectType custom with no configFile reads the root Jest config in
   // package.json.
   jest: { projectType: 'custom', enableFindRelatedTests: true },
