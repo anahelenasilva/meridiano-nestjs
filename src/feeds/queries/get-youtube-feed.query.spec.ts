@@ -2,7 +2,7 @@ import { mock } from 'jest-mock-extended';
 import {
   YoutubeTranscriptionsService,
   YoutubeTranscription,
-} from '../../youtube-transcriptions/youtube-transcription';
+} from '../../youtube-transcriptions/youtube-transcriptions';
 import { FEED_DEFAULT_ITEM_LIMIT } from '../helpers/parse-feed-query';
 import { GetYoutubeFeedQuery } from './get-youtube-feed.query';
 

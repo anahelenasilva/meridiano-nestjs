@@ -2,7 +2,7 @@ import { DatabaseService } from '@libs/database';
 import { mock } from 'jest-mock-extended';
 import { NotFoundException } from '@nestjs/common';
 import { ArticlesService } from '../articles/articles.service';
-import { YoutubeTranscriptionsService } from '../youtube-transcriptions/youtube-transcription';
+import { YoutubeTranscriptionsService } from '../youtube-transcriptions/youtube-transcriptions';
 import { Note } from './note.entity';
 import { NotesReadService } from './notes-read.service';
 import { NotesService } from './notes.service';

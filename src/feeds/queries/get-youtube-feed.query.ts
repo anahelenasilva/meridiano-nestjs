@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   YoutubeTranscriptionsService,
   YoutubeTranscription,
-} from '../../youtube-transcriptions/youtube-transcription';
+} from '../../youtube-transcriptions/youtube-transcriptions';
 import { extractVideoId } from '../../youtube-transcriptions/video-id';
 import { buildRssFeed, RssFeedItem } from '../helpers/build-rss-feed';
 import { YoutubeFeedQueryOptions } from '../feeds.types';

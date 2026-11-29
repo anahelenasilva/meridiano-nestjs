@@ -6,7 +6,7 @@ import { ConfigService } from '../config/config.service';
 import {
   YoutubeTranscription,
   YoutubeTranscriptionsService,
-} from '../youtube-transcriptions/youtube-transcription';
+} from '../youtube-transcriptions/youtube-transcriptions';
 import { Answerer } from './answerer';
 import { AskService } from './ask.service';
 
