@@ -4,8 +4,8 @@ import {
   ApiOkResponse,
   ApiOperation,
 } from '@nestjs/swagger';
-import { ApiKeyAllowed } from '../auth/decorators/api-key-allowed.decorator';
-import { CategoryResponseDto } from '../categories/entities/category.entity';
+import { ApiKeyAllowed } from '../auth/decorators';
+import { CategoryResponseDto } from '../categories/category';
 import {
   ApiAuthErrorResponse,
   ApiValidationErrorResponse,

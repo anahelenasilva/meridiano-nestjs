@@ -6,7 +6,7 @@ import { Module } from '@nestjs/common';
 import { ArticlesModule } from '../articles/articles.module';
 import { ArticlesController } from '../articles/articles.controller';
 import { ExternalArticlesController } from '../articles/external-articles.controller';
-import { ArticleIngestionModule } from '../articles/ingestion/article-ingestion.module';
+import { ArticleIngestionModule } from '../articles/article-ingestion';
 import { ConfigModule } from '../config/config.module';
 import { ProfilesModule } from '../profiles/profiles.module';
 import { ScraperService } from './scraper.service';

@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ArticlesService } from '../articles/articles.service';
-import { YoutubeTranscriptionsService } from '../youtube-transcriptions/services/youtube-transcriptions.service';
+import { YoutubeTranscriptionsService } from '../youtube-transcriptions/youtube-transcriptions';
 import {
   AppendNoteDto,
   mapRowToNote,

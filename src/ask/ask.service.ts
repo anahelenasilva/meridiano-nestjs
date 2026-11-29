@@ -9,7 +9,7 @@ import { ArticlesService } from '../articles/articles.service';
 import { ConfigService } from '../config/config.service';
 import type { NoteSourceType } from '../notes/note.entity';
 import { truncateToChatTokens } from '../shared/helpers/token-estimation';
-import { YoutubeTranscriptionsService } from '../youtube-transcriptions/services/youtube-transcriptions.service';
+import { YoutubeTranscriptionsService } from '../youtube-transcriptions/youtube-transcriptions';
 import { ANSWERER, type Answerer, type AnswerInput } from './answerer';
 import { CHAT_MODEL_IDS, type ValidChatModel } from '../config/config.entity';
 import type { AskModelDto, AskRequestDto, AskResponseDto } from './dto/ask.dto';

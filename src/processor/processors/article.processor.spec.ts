@@ -5,7 +5,7 @@ import { Job, Queue } from 'bullmq';
 import { Effect } from 'effect';
 import { mock } from 'jest-mock-extended';
 import { ArticlesService } from '../../articles/articles.service';
-import { ProcessArticleJobData } from '../../articles/services/article-jobs.service';
+import { ProcessArticleJobData } from '../../articles/article-jobs';
 import { makeArticle } from '../../articles/test-helpers';
 import { ArticleProcessingPipelineService } from '../pipeline/article-processing-pipeline.service';
 import {

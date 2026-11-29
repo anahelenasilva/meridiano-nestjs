@@ -7,10 +7,7 @@ import {
   ApiResponse,
   ApiServiceUnavailableResponse,
 } from '@nestjs/swagger';
-import {
-  type AuthenticatedUser,
-  CurrentUser,
-} from '../auth/decorators/current-user.decorator';
+import { type AuthenticatedUser, CurrentUser } from '../auth/decorators';
 import {
   ApiAuthErrorResponse,
   ApiValidationErrorResponse,

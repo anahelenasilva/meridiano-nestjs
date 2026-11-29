@@ -8,10 +8,7 @@ import {
   ApiAuthErrorResponse,
   ApiValidationErrorResponse,
 } from '../shared/swagger/api-error-response.decorators';
-import {
-  CurrentUser,
-  type AuthenticatedUser,
-} from '../auth/decorators/current-user.decorator';
+import { CurrentUser, type AuthenticatedUser } from '../auth/decorators';
 import { AppendNoteDto, SaveNoteDto, SaveNoteResponseDto } from './note.entity';
 import { NOTES_SERVICE, type NotesWriter } from './notes.tokens';
 

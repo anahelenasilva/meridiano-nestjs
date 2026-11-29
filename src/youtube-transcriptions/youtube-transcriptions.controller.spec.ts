@@ -6,8 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { mock } from 'jest-mock-extended';
-import { API_KEY_ALLOWED_KEY } from '../auth/decorators/api-key-allowed.decorator';
-import { IS_PUBLIC_KEY } from '../auth/decorators/public.decorator';
+import { API_KEY_ALLOWED_KEY, IS_PUBLIC_KEY } from '../auth/decorators';
 import { ConfigService } from '../config/config.service';
 import { AudioFilesService } from '../audio-files/audio-files.service';
 import { NotesReadService } from '../notes/notes-read.service';

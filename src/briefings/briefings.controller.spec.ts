@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { mock } from 'jest-mock-extended';
-import { IS_PUBLIC_KEY } from '../auth/decorators/public.decorator';
+import { IS_PUBLIC_KEY } from '../auth/decorators';
 import { ConfigService } from '../config/config.service';
 import { FeedProfile } from '../shared/types/feed';
 import { BriefingsController } from './briefings.controller';

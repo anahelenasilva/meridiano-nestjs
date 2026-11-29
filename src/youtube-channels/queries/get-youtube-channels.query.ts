@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { CategoryResponseDto } from '../../categories/entities/category.entity';
+import { CategoryResponseDto } from '../../categories/category';
 import { ChannelCategoriesService } from '../channel-categories.service';
 import { YoutubeChannelsService } from '../youtube-channels.service';
 

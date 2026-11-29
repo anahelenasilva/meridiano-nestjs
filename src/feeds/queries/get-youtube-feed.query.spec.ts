@@ -1,6 +1,8 @@
 import { mock } from 'jest-mock-extended';
-import { YoutubeTranscriptionsService } from '../../youtube-transcriptions/services/youtube-transcriptions.service';
-import { YoutubeTranscription } from '../../youtube-transcriptions/entities/youtube-transcription.entity';
+import {
+  YoutubeTranscriptionsService,
+  YoutubeTranscription,
+} from '../../youtube-transcriptions/youtube-transcriptions';
 import { FEED_DEFAULT_ITEM_LIMIT } from '../helpers/parse-feed-query';
 import { GetYoutubeFeedQuery } from './get-youtube-feed.query';
 

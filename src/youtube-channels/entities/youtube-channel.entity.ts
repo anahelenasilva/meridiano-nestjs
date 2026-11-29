@@ -7,9 +7,8 @@ import {
   IsUrl,
   Min,
 } from 'class-validator';
-import { IsCategoryNamesArray } from '../../categories/dto/category-names.decorator';
-import { CategoryResponseDto } from '../../categories/entities/category.entity';
-import { Category } from '../../categories/domain/category';
+import { IsCategoryNamesArray } from '../../categories/category-names.decorator';
+import { CategoryResponseDto, Category } from '../../categories/category';
 import { YoutubeChannel } from '../domain/youtube-channel';
 
 export class CreateYoutubeChannelDto {

@@ -5,12 +5,12 @@ import { Logger } from '@nestjs/common';
 import { Job, Queue, Worker } from 'bullmq';
 import { Effect } from 'effect';
 import { mock } from 'jest-mock-extended';
-import { ArticleProcessingPipelineService } from '../../processor/pipeline/article-processing-pipeline.service';
-import { makeArticle } from '../test-helpers';
 import {
+  ArticleProcessingPipelineService,
   ArticleProcessingFailed,
   RatingUnparseable,
-} from '../../processor/pipeline/processing-errors';
+} from '../../processor/article-processing-pipeline';
+import { makeArticle } from '../test-helpers';
 import { FeedProfile } from '../../shared/types/feed';
 import { ArticleIngestionService } from '../ingestion/article-ingestion.service';
 import { ProcessMarkdownArticleJobData } from '../services/article-jobs.service';

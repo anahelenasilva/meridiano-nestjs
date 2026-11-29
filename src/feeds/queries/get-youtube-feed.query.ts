@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { YoutubeTranscriptionsService } from '../../youtube-transcriptions/services/youtube-transcriptions.service';
-import { YoutubeTranscription } from '../../youtube-transcriptions/entities/youtube-transcription.entity';
-import { extractVideoId } from '../../youtube-transcriptions/helpers/extract-video-id';
+import {
+  YoutubeTranscriptionsService,
+  YoutubeTranscription,
+} from '../../youtube-transcriptions/youtube-transcriptions';
+import { extractVideoId } from '../../youtube-transcriptions/video-id';
 import { buildRssFeed, RssFeedItem } from '../helpers/build-rss-feed';
 import { YoutubeFeedQueryOptions } from '../feeds.types';
 import { FEED_DEFAULT_ITEM_LIMIT } from '../helpers/parse-feed-query';
