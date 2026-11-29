@@ -13,23 +13,20 @@ import { FeedProfileScrape, ScrapingStats } from './scrapper.entity';
 import { fetchSitemapEntries } from './sitemap-fetcher';
 import { vttToText } from './vtt-to-text';
 
-interface RSSEnclosure {
-  type?: string;
-  url?: string;
-}
-
+// rss-parser keeps an element's XML attributes under `$` when it copies a custom field
+// (node_modules/rss-parser/lib/utils.js, copyFromXML).
 interface RSSMediaContent {
-  medium?: string;
-  type?: string;
-  url?: string;
-}
-
-interface RSSImage {
-  url?: string;
+  $?: {
+    medium?: string;
+    type?: string;
+    url?: string;
+  };
 }
 
 interface RSSMediaThumbnail {
-  url?: string;
+  $?: {
+    url?: string;
+  };
 }
 
 interface RSSTranscript {
@@ -39,10 +36,10 @@ interface RSSTranscript {
   };
 }
 
+// `enclosure` is rss-parser's built-in field, already flattened to `{ url, type, length }`
+// (node_modules/rss-parser/lib/parser.js, parseItemRss).
 interface RSSEntry {
-  enclosures?: RSSEnclosure[];
   mediaContent?: RSSMediaContent[];
-  image?: RSSImage;
   mediaThumbnail?: RSSMediaThumbnail;
   podcastTranscripts?: RSSTranscript[];
 }
@@ -64,8 +61,8 @@ const rssParser = new Parser<Record<string, unknown>, RSSEntry>({
   headers: { 'User-Agent': BROWSER_USER_AGENT },
   customFields: {
     item: [
-      ['media:content', 'mediaContent'],
-      ['enclosure', 'enclosures'],
+      // A feed can list several media:content elements, e.g. a video before its poster image.
+      ['media:content', 'mediaContent', { keepArray: true }],
       ['media:thumbnail', 'mediaThumbnail'],
       ['podcast:transcript', 'podcastTranscripts', { keepArray: true }],
     ],
@@ -163,39 +160,20 @@ export class ScraperService {
     }
   }
 
-  private extractRssImageUrl(entry: RSSEntry): string | null {
-    if (entry.enclosures && Array.isArray(entry.enclosures)) {
-      for (const enclosure of entry.enclosures) {
-        if (
-          enclosure.type &&
-          enclosure.type.startsWith('image/') &&
-          enclosure.url
-        ) {
-          return enclosure.url;
-        }
-      }
-    }
+  private extractRssImageUrl(entry: RSSEntry & Parser.Item): string | null {
+    const { enclosure, mediaContent, mediaThumbnail } = entry;
+    const enclosureImageUrl = enclosure?.type?.startsWith('image/')
+      ? enclosure.url
+      : undefined;
+    const mediaImageUrl = mediaContent
+      ?.map(({ $ }) => $)
+      .find(
+        (media) =>
+          media?.url &&
+          (media.medium === 'image' || media.type?.startsWith('image/')),
+      )?.url;
 
-    if (entry.mediaContent && Array.isArray(entry.mediaContent)) {
-      for (const media of entry.mediaContent) {
-        if (media.medium === 'image' && media.url) {
-          return media.url;
-        }
-        if (media.type && media.type.startsWith('image/') && media.url) {
-          return media.url;
-        }
-      }
-    }
-
-    if (entry.image && typeof entry.image === 'object' && entry.image.url) {
-      return entry.image.url;
-    }
-
-    if (entry.mediaThumbnail && entry.mediaThumbnail.url) {
-      return entry.mediaThumbnail.url;
-    }
-
-    return null;
+    return enclosureImageUrl || mediaImageUrl || mediaThumbnail?.$?.url || null;
   }
 
   /**
