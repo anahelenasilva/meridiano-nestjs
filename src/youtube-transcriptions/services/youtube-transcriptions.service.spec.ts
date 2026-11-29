@@ -5,6 +5,7 @@ import { DatabaseService } from '@libs/database';
 import { INestApplication, NotFoundException } from '@nestjs/common';
 import { AudioFilesCleanupService } from '../../audio-files/audio-files-cleanup.service';
 import { NotesCleanupService } from '../../notes/notes-cleanup.service';
+import { answerWith, collapseSql } from './test-helpers';
 import { YoutubeTranscriptionsService } from './youtube-transcriptions.service';
 
 describe('YoutubeTranscriptionsService', () => {
@@ -99,8 +100,8 @@ describe('YoutubeTranscriptionsService', () => {
     it('throws NotFoundException and purges nothing when no row matches', async () => {
       deleteReports(0);
 
-      await expect(service.delete(transcriptionId)).rejects.toBeInstanceOf(
-        NotFoundException,
+      await expect(service.delete(transcriptionId)).rejects.toThrow(
+        new NotFoundException('YouTube transcription not found'),
       );
       expect(
         mockNotesCleanupService.purgeNotesForSource,
@@ -164,6 +165,63 @@ describe('YoutubeTranscriptionsService', () => {
 
       expect(found.size).toBe(0);
       expect(mockDb.all).not.toHaveBeenCalled();
+    });
+
+    it('resolves an empty set when the driver passes no rows', async () => {
+      const mockDb = { all: answerWith(null) };
+      mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
+
+      const found = await service.findExistingVideoUrls(['u1']);
+
+      expect(found.size).toBe(0);
+    });
+
+    it('rejects with the database error', async () => {
+      const mockDb = { all: answerWith(new Error('all failed')) };
+      mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
+
+      await expect(service.findExistingVideoUrls(['u1'])).rejects.toThrow(
+        'all failed',
+      );
+    });
+  });
+
+  describe('updateTranscriptionSummary', () => {
+    const preparedStatement = (err: Error | null) => {
+      const stmt = {
+        run: jest.fn((_params: unknown[], cb: (e: Error | null) => void) =>
+          cb(err),
+        ),
+        finalize: jest.fn(),
+      };
+      const mockDb = { prepare: jest.fn().mockReturnValue(stmt) };
+      mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
+      return { mockDb, stmt };
+    };
+
+    it('writes the summary to the row and finalizes the statement', async () => {
+      const { mockDb, stmt } = preparedStatement(null);
+
+      await service.updateTranscriptionSummary('t-1', 'A summary');
+
+      const sql = collapseSql(mockDb.prepare.mock.calls[0][0] as string);
+      expect(sql).toContain('UPDATE youtube_transcriptions');
+      expect(sql).toContain('SET transcription_summary = ?');
+      expect(sql).toContain('WHERE id = ?');
+      expect(stmt.run).toHaveBeenCalledWith(
+        ['A summary', 't-1'],
+        expect.any(Function),
+      );
+      expect(stmt.finalize).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects with the database error and still finalizes the statement', async () => {
+      const { stmt } = preparedStatement(new Error('update failed'));
+
+      await expect(
+        service.updateTranscriptionSummary('t-1', 'A summary'),
+      ).rejects.toThrow('update failed');
+      expect(stmt.finalize).toHaveBeenCalledTimes(1);
     });
   });
 });
