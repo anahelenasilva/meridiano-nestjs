@@ -143,14 +143,15 @@ describe('AiService', () => {
       const loggerSpy = jest
         .spyOn(service['logger'], 'error')
         .mockImplementation();
-      mockChatPolicy.chat.mockRejectedValue(new Error('chat failure'));
+      const failure = new Error('chat failure');
+      mockChatPolicy.chat.mockRejectedValue(failure);
 
       const result = await service.callChat('prompt');
 
       expect(result).toBeNull();
       expect(loggerSpy).toHaveBeenCalledWith(
         'Error calling Chat API',
-        expect.stringContaining('chat failure'),
+        failure.stack,
       );
       loggerSpy.mockRestore();
     });
@@ -310,7 +311,9 @@ describe('AiService', () => {
       });
 
       await expect(service.getEmbedding('text')).rejects.toThrow(
-        BadRequestException,
+        new BadRequestException(
+          'Embedding client not initialized. Call initializeClients() first.',
+        ),
       );
     });
   });
