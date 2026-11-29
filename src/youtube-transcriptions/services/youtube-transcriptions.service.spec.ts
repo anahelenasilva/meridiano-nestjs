@@ -5,6 +5,7 @@ import { DatabaseService } from '@libs/database';
 import { INestApplication, NotFoundException } from '@nestjs/common';
 import { AudioFilesCleanupService } from '../../audio-files/audio-files-cleanup.service';
 import { NotesCleanupService } from '../../notes/notes-cleanup.service';
+import { answerWith, collapseSql } from './test-helpers';
 import { YoutubeTranscriptionsService } from './youtube-transcriptions.service';
 
 describe('YoutubeTranscriptionsService', () => {
@@ -167,12 +168,7 @@ describe('YoutubeTranscriptionsService', () => {
     });
 
     it('resolves an empty set when the driver passes no rows', async () => {
-      const mockDb = {
-        all: jest.fn(
-          (_sql: string, _params: string[], cb: (e: Error | null) => void) =>
-            cb(null),
-        ),
-      };
+      const mockDb = { all: answerWith(null) };
       mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
 
       const found = await service.findExistingVideoUrls(['u1']);
@@ -181,12 +177,7 @@ describe('YoutubeTranscriptionsService', () => {
     });
 
     it('rejects with the database error', async () => {
-      const mockDb = {
-        all: jest.fn(
-          (_sql: string, _params: string[], cb: (e: Error | null) => void) =>
-            cb(new Error('all failed')),
-        ),
-      };
+      const mockDb = { all: answerWith(new Error('all failed')) };
       mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
 
       await expect(service.findExistingVideoUrls(['u1'])).rejects.toThrow(
@@ -213,10 +204,7 @@ describe('YoutubeTranscriptionsService', () => {
 
       await service.updateTranscriptionSummary('t-1', 'A summary');
 
-      const sql = (mockDb.prepare.mock.calls[0][0] as string).replace(
-        /\s+/g,
-        ' ',
-      );
+      const sql = collapseSql(mockDb.prepare.mock.calls[0][0] as string);
       expect(sql.trim()).toBe(
         'UPDATE youtube_transcriptions SET transcription_summary = ? WHERE id = ?',
       );

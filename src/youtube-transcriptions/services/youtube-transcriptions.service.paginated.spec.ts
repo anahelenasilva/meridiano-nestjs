@@ -1,31 +1,4 @@
-import { DatabaseService } from '@libs/database';
-import { mock } from 'jest-mock-extended';
-import { AudioFilesCleanupService } from '../../audio-files/audio-files-cleanup.service';
-import { NotesCleanupService } from '../../notes/notes-cleanup.service';
-import { YoutubeTranscriptionsService } from './youtube-transcriptions.service';
-
-type Callback = (err: Error | null, result?: unknown) => void;
-
-function fakeDb(err: Error | null, result?: unknown) {
-  const answer = jest.fn((_sql: string, _params: unknown[], cb: Callback) =>
-    cb(err, result),
-  );
-  return { all: answer, get: answer };
-}
-
-function setup(db: ReturnType<typeof fakeDb>) {
-  const databaseService = mock<DatabaseService>();
-  databaseService.getDbConnection.mockReturnValue(db as never);
-  return new YoutubeTranscriptionsService(
-    databaseService,
-    mock<NotesCleanupService>(),
-    mock<AudioFilesCleanupService>(),
-  );
-}
-
-const sqlOf = (db: ReturnType<typeof fakeDb>) =>
-  db.all.mock.calls[0][0].replace(/\s+/g, ' ');
-const paramsOf = (db: ReturnType<typeof fakeDb>) => db.all.mock.calls[0][1];
+import { fakeDb, makeService, paramsOf, sqlOf } from './test-helpers';
 
 const allFilters = {
   channel_id: 'c-1',
@@ -53,26 +26,26 @@ describe('YoutubeTranscriptionsService paginated reads', () => {
     it('defaults to page 1 of 20, newest posted first, with no filter', async () => {
       const db = fakeDb(null, []);
 
-      await setup(db).getTranscriptionsPaginated({});
+      await makeService(db).getTranscriptionsPaginated({});
 
-      expect(sqlOf(db)).toMatch(
+      expect(sqlOf(db.all)).toMatch(
         /WHERE 1=1 ORDER BY yt\.posted_at DESC LIMIT \? OFFSET \?$/,
       );
-      expect(sqlOf(db)).toContain('JOIN youtube_channels c');
-      expect(paramsOf(db)).toEqual([20, 0]);
+      expect(sqlOf(db.all)).toContain('JOIN youtube_channels c');
+      expect(paramsOf(db.all)).toEqual([20, 0]);
     });
 
     it('adds a clause and its params for every filter, in order', async () => {
       const db = fakeDb(null, []);
 
-      await setup(db).getTranscriptionsPaginated({
+      await makeService(db).getTranscriptionsPaginated({
         ...allFilters,
         page: 3,
         perPage: 10,
       });
 
-      expect(sqlOf(db)).toContain(`${allFiltersWhere} ORDER BY`);
-      expect(paramsOf(db)).toEqual([...allFiltersParams, 10, 20]);
+      expect(sqlOf(db.all)).toContain(`${allFiltersWhere} ORDER BY`);
+      expect(paramsOf(db.all)).toEqual([...allFiltersParams, 10, 20]);
     });
 
     it.each([
@@ -84,12 +57,12 @@ describe('YoutubeTranscriptionsService paginated reads', () => {
     ])('sorts by %s %s as ORDER BY %s', async (sort_by, direction, orderBy) => {
       const db = fakeDb(null, []);
 
-      await setup(db).getTranscriptionsPaginated({
+      await makeService(db).getTranscriptionsPaginated({
         sort_by,
         direction,
       } as never);
 
-      expect(sqlOf(db)).toContain(`ORDER BY ${orderBy} LIMIT`);
+      expect(sqlOf(db.all)).toContain(`ORDER BY ${orderBy} LIMIT`);
     });
 
     it('parses the dates of each row', async () => {
@@ -102,7 +75,7 @@ describe('YoutubeTranscriptionsService paginated reads', () => {
         { id: 't-2', postedAt: null, processedAt: '2026-08-03T11:00:00.000Z' },
       ]);
 
-      const result = await setup(db).getTranscriptionsPaginated({});
+      const result = await makeService(db).getTranscriptionsPaginated({});
 
       expect(result).toEqual([
         expect.objectContaining({
@@ -121,9 +94,9 @@ describe('YoutubeTranscriptionsService paginated reads', () => {
     it('rejects with the database error', async () => {
       const db = fakeDb(new Error('all failed'));
 
-      await expect(setup(db).getTranscriptionsPaginated({})).rejects.toThrow(
-        'all failed',
-      );
+      await expect(
+        makeService(db).getTranscriptionsPaginated({}),
+      ).rejects.toThrow('all failed');
     });
   });
 
@@ -131,38 +104,40 @@ describe('YoutubeTranscriptionsService paginated reads', () => {
     it('counts every row when no filter is given', async () => {
       const db = fakeDb(null, { count: 7 });
 
-      const total = await setup(db).countTotalTranscriptions({});
+      const total = await makeService(db).countTotalTranscriptions({});
 
       expect(total).toBe(7);
-      expect(sqlOf(db)).toMatch(
+      expect(sqlOf(db.get)).toMatch(
         /^ SELECT COUNT\(\*\) as count FROM youtube_transcriptions yt JOIN youtube_channels c ON c\.id = yt\.channel_id WHERE 1=1$/,
       );
-      expect(paramsOf(db)).toEqual([]);
+      expect(paramsOf(db.get)).toEqual([]);
     });
 
     it('adds a clause and its params for every filter, in order', async () => {
       const db = fakeDb(null, { count: 2 });
 
-      await setup(db).countTotalTranscriptions(allFilters);
+      await makeService(db).countTotalTranscriptions(allFilters);
 
-      expect(sqlOf(db)).toMatch(
+      expect(sqlOf(db.get)).toMatch(
         new RegExp(`${escapeRegExp(allFiltersWhere)}$`),
       );
-      expect(paramsOf(db)).toEqual(allFiltersParams);
+      expect(paramsOf(db.get)).toEqual(allFiltersParams);
     });
 
     it('resolves 0 when the query returns no row', async () => {
       const db = fakeDb(null, undefined);
 
-      await expect(setup(db).countTotalTranscriptions({})).resolves.toBe(0);
+      await expect(makeService(db).countTotalTranscriptions({})).resolves.toBe(
+        0,
+      );
     });
 
     it('rejects with the database error', async () => {
       const db = fakeDb(new Error('get failed'));
 
-      await expect(setup(db).countTotalTranscriptions({})).rejects.toThrow(
-        'get failed',
-      );
+      await expect(
+        makeService(db).countTotalTranscriptions({}),
+      ).rejects.toThrow('get failed');
     });
   });
 });

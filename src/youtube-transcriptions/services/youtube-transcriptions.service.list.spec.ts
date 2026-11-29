@@ -1,85 +1,68 @@
-import { DatabaseService } from '@libs/database';
-import { mock } from 'jest-mock-extended';
-import { AudioFilesCleanupService } from '../../audio-files/audio-files-cleanup.service';
-import { NotesCleanupService } from '../../notes/notes-cleanup.service';
-import { YoutubeTranscriptionsService } from './youtube-transcriptions.service';
-
-type Callback = (err: Error | null, result?: unknown) => void;
+import {
+  answerWith,
+  FakeDb,
+  makeService,
+  paramsOf,
+  sqlOf,
+} from './test-helpers';
 
 // db.all answers the page query, db.get the count query.
-function fakeDb(rows: unknown[], countRow: unknown) {
-  return {
-    all: jest.fn((_sql: string, _params: unknown[], cb: Callback) =>
-      cb(null, rows),
-    ),
-    get: jest.fn((_sql: string, _params: unknown[], cb: Callback) =>
-      cb(null, countRow),
-    ),
-  };
+function fakeDb(rows: unknown[], countRow: unknown): FakeDb {
+  return { all: answerWith(null, rows), get: answerWith(null, countRow) };
 }
 
-function setup(db: ReturnType<typeof fakeDb>) {
-  const databaseService = mock<DatabaseService>();
-  databaseService.getDbConnection.mockReturnValue(db as never);
-  return new YoutubeTranscriptionsService(
-    databaseService,
-    mock<NotesCleanupService>(),
-    mock<AudioFilesCleanupService>(),
-  );
-}
-
-const collapse = (sql: string) => sql.replace(/\s+/g, ' ');
-const DATE = 'COALESCE(yt.posted_at::timestamp, yt.processed_at)';
+const TRANSCRIPTION_DATE_SQL =
+  'COALESCE(yt.posted_at::timestamp, yt.processed_at)';
 
 describe('YoutubeTranscriptionsService.listTranscriptions', () => {
   it('matches every row with no filter and pages from offset 0', async () => {
     const db = fakeDb([], { count: '0' });
 
-    await setup(db).listTranscriptions({}, { page: 1, perPage: 10 });
+    await makeService(db).listTranscriptions({}, { page: 1, perPage: 10 });
 
-    const [pageSql, pageParams] = db.all.mock.calls[0];
-    const [countSql, countParams] = db.get.mock.calls[0];
-    expect(collapse(pageSql)).toContain('WHERE TRUE ORDER BY');
-    expect(collapse(pageSql)).toContain(
-      `ORDER BY ${DATE} DESC, yt.id DESC LIMIT ? OFFSET ?`,
+    const pageSql = sqlOf(db.all);
+    const countSql = sqlOf(db.get);
+    expect(pageSql).toContain('WHERE TRUE ORDER BY');
+    expect(pageSql).toContain(
+      `ORDER BY ${TRANSCRIPTION_DATE_SQL} DESC, yt.id DESC LIMIT ? OFFSET ?`,
     );
-    expect(collapse(pageSql)).toContain('AS has_audio');
-    expect(pageParams).toEqual([10, 0]);
-    expect(collapse(countSql)).toContain('SELECT COUNT(*) AS count');
-    expect(collapse(countSql)).toMatch(/WHERE TRUE\s*$/);
-    expect(countParams).toEqual([]);
+    expect(pageSql).toContain('AS has_audio');
+    expect(paramsOf(db.all)).toEqual([10, 0]);
+    expect(countSql).toContain('SELECT COUNT(*) AS count');
+    expect(countSql).toMatch(/WHERE TRUE\s*$/);
+    expect(paramsOf(db.get)).toEqual([]);
   });
 
   it('joins every filter with AND and passes the channel id for both columns', async () => {
     const db = fakeDb([], { count: '0' });
 
-    await setup(db).listTranscriptions(
+    await makeService(db).listTranscriptions(
       { channelId: 'UC123', startDate: '2026-08-01', endDate: '2026-08-31' },
       { page: 3, perPage: 25 },
     );
 
     const where =
       `WHERE (yt.channel_id::text = ? OR c.channel_id = ?)` +
-      ` AND DATE(${DATE}) >= ? AND DATE(${DATE}) <= ?`;
+      ` AND DATE(${TRANSCRIPTION_DATE_SQL}) >= ? AND DATE(${TRANSCRIPTION_DATE_SQL}) <= ?`;
     const filterParams = ['UC123', 'UC123', '2026-08-01', '2026-08-31'];
-    expect(collapse(db.all.mock.calls[0][0])).toContain(where);
-    expect(db.all.mock.calls[0][1]).toEqual([...filterParams, 25, 50]);
-    expect(collapse(db.get.mock.calls[0][0])).toContain(where);
-    expect(db.get.mock.calls[0][1]).toEqual(filterParams);
+    expect(sqlOf(db.all)).toContain(where);
+    expect(paramsOf(db.all)).toEqual([...filterParams, 25, 50]);
+    expect(sqlOf(db.get)).toContain(where);
+    expect(paramsOf(db.get)).toEqual(filterParams);
   });
 
   it('adds only the end date clause when that is the only filter', async () => {
     const db = fakeDb([], { count: '0' });
 
-    await setup(db).listTranscriptions(
+    await makeService(db).listTranscriptions(
       { endDate: '2026-08-31' },
       { page: 1, perPage: 10 },
     );
 
-    expect(collapse(db.get.mock.calls[0][0])).toMatch(
+    expect(sqlOf(db.get)).toMatch(
       new RegExp(`WHERE DATE\\(COALESCE\\(.*\\)\\) <= \\?\\s*$`),
     );
-    expect(db.get.mock.calls[0][1]).toEqual(['2026-08-31']);
+    expect(paramsOf(db.get)).toEqual(['2026-08-31']);
   });
 
   it('returns the page with parsed dates and the total as a number', async () => {
@@ -95,7 +78,7 @@ describe('YoutubeTranscriptionsService.listTranscriptions', () => {
       { count: '42' },
     );
 
-    const result = await setup(db).listTranscriptions(
+    const result = await makeService(db).listTranscriptions(
       {},
       { page: 1, perPage: 10 },
     );
@@ -118,7 +101,7 @@ describe('YoutubeTranscriptionsService.listTranscriptions', () => {
   it('reports a total of 0 when the count query returns no row', async () => {
     const db = fakeDb([], undefined);
 
-    const result = await setup(db).listTranscriptions(
+    const result = await makeService(db).listTranscriptions(
       {},
       { page: 1, perPage: 10 },
     );
