@@ -25,7 +25,9 @@ const trackedWithoutUnitTests = ['/infrastructure'];
 export default {
   testRunner: 'jest',
   // pnpm keeps the runner and the checker out of core's node_modules, where
-  // Stryker's default `@stryker-mutator/*` plugin glob looks, so name them.
+  // Stryker's default `@stryker-mutator/*` plugin glob looks, so name them:
+  // resolvePluginModules in
+  // node_modules/@stryker-mutator/core/dist/src/di/plugin-loader.js
   plugins: [
     '@stryker-mutator/jest-runner',
     '@stryker-mutator/typescript-checker',

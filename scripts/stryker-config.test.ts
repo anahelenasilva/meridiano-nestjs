@@ -20,9 +20,10 @@ describe('stryker.config.mjs', () => {
     assert.ok(config.plugins.includes('@stryker-mutator/typescript-checker'));
   });
 
-  // Stryker's default plugin glob misses packages pnpm keeps out of core's
-  // node_modules, so a named plugin that is not installed fails only when a
-  // mutation run starts.
+  // Stryker resolves named plugins only once a mutation run starts, so one
+  // that is not installed fails there first (resolvePluginModules in
+  // node_modules/@stryker-mutator/core/dist/src/di/plugin-loader.js). Why
+  // plugins are named at all: the comment above `plugins` in stryker.config.mjs.
   it('names only plugins that resolve from the repo root', async () => {
     const config = await loadConfig();
     const requireFromRoot = createRequire(resolve(repoRoot, 'package.json'));
