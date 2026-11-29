@@ -35,6 +35,12 @@ export default {
   // test for each such static mutant.
   ignoreStatic: true,
   timeoutMS: 60000,
+  // Reuses each mutant's result from reports/stryker-incremental.json when
+  // neither its code nor the tests covering it changed, so rerunning a file
+  // after adding tests only tests the mutants those tests touch. Edits to any
+  // other file, such as a helper or a dependency, go unnoticed, so delete that
+  // file for a full run: https://stryker-mutator.io/docs/stryker-js/incremental/#limitations
+  incremental: true,
   reporters: ['clear-text', 'progress', 'html', 'json'],
   ignorePatterns: [...gitignored, ...trackedWithoutUnitTests],
 };
