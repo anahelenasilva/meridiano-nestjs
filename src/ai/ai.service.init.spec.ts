@@ -11,8 +11,10 @@ import {
 } from './adapters/openai.adapter';
 import { AiService } from './ai.service';
 
-// A real init, then a look at what it built: no network call is made, so the
-// SDK clients and policies are inspected in place instead of mocked.
+// A real init, then a look at what it built: the OpenAI constructor only stores
+// its options and makes no network call (node_modules/openai/index.js, and
+// node_modules/openai/core.js APIClient constructor), so the SDK clients and
+// policies are inspected in place instead of mocked.
 describe('AiService initializeClients', () => {
   const modelConfig = {
     embeddingModel: 'text-embedding-3-small',
@@ -61,60 +63,65 @@ describe('AiService initializeClients', () => {
     return mod.get(AiService);
   };
 
-  // Private fields, read the way the other AiService specs write them.
-  const field = (target: object, name: string): any =>
+  const readPrivateField = (target: object, name: string): any =>
     (target as Record<string, unknown>)[name];
 
   it('throws BadRequestException naming DEEPSEEK_API_KEY when it is missing', async () => {
     const promise = init({ ...allKeys, deepseekApiKey: undefined });
 
-    await expect(promise).rejects.toThrow(BadRequestException);
     await expect(promise).rejects.toThrow(
-      'DEEPSEEK_API_KEY not found in environment variables',
+      new BadRequestException(
+        'DEEPSEEK_API_KEY not found in environment variables',
+      ),
     );
   });
 
   it('throws BadRequestException naming OPENAI_API_KEY when it is missing', async () => {
     const promise = init({ ...allKeys, openaiApiKey: undefined });
 
-    await expect(promise).rejects.toThrow(BadRequestException);
     await expect(promise).rejects.toThrow(
-      'OPENAI_API_KEY not found in environment variables. It is required for embeddings.',
+      new BadRequestException(
+        'OPENAI_API_KEY not found in environment variables. It is required for embeddings.',
+      ),
     );
   });
 
   it('points the DeepSeek client at the DeepSeek API with its own key and model config', async () => {
     const service = await init(allKeys);
 
-    const adapter = field(service, 'deepseekAdapter');
-    expect(field(adapter, 'client').apiKey).toBe('ds-key');
-    expect(field(adapter, 'client').baseURL).toBe(
+    const adapter = readPrivateField(service, 'deepseekAdapter');
+    expect(readPrivateField(adapter, 'client').apiKey).toBe('ds-key');
+    expect(readPrivateField(adapter, 'client').baseURL).toBe(
       'https://api.deepseek.com/v1',
     );
-    expect(field(adapter, 'defaultModel')).toBe('deepseek-chat');
-    expect(field(adapter, 'maxTokens')).toBe(2048);
-    expect(field(adapter, 'temperature')).toBe(0.7);
+    expect(readPrivateField(adapter, 'defaultModel')).toBe('deepseek-chat');
+    expect(readPrivateField(adapter, 'maxTokens')).toBe(2048);
+    expect(readPrivateField(adapter, 'temperature')).toBe(0.7);
   });
 
   it('builds the OpenAI adapter on one OpenAI client with the model config', async () => {
     const service = await init(allKeys);
 
-    const adapter = field(service, 'openaiAdapter');
-    const client = field(adapter, 'chatClient');
+    const adapter = readPrivateField(service, 'openaiAdapter');
+    const client = readPrivateField(adapter, 'chatClient');
     expect(client.apiKey).toBe('openai-key');
-    expect(field(adapter, 'ttsClient')).toBe(client);
-    expect(field(adapter, 'defaultChatModel')).toBe('gpt-6-luna');
-    expect(field(adapter, 'maxTokens')).toBe(2048);
-    expect(field(adapter, 'defaultVoice')).toBe('alloy');
-    expect(field(adapter, 'embeddingModel')).toBe('text-embedding-3-small');
+    expect(readPrivateField(adapter, 'ttsClient')).toBe(client);
+    expect(readPrivateField(adapter, 'defaultChatModel')).toBe('gpt-6-luna');
+    expect(readPrivateField(adapter, 'maxTokens')).toBe(2048);
+    expect(readPrivateField(adapter, 'defaultVoice')).toBe('alloy');
+    expect(readPrivateField(adapter, 'embeddingModel')).toBe(
+      'text-embedding-3-small',
+    );
   });
 
   it('chunks embeddings at three quarters of the OpenAI token limit', async () => {
     const service = await init(allKeys);
 
-    const policy = field(service, 'embedPolicyService');
-    expect(field(policy, 'adapter')).toBe(field(service, 'openaiAdapter'));
-    expect(field(policy, 'embeddingChunkTokenLimit')).toBe(
+    const policy = readPrivateField(service, 'embedPolicyService');
+    expect(readPrivateField(policy, 'adapter')).toBe(
+      readPrivateField(service, 'openaiAdapter'),
+    );
+    expect(readPrivateField(policy, 'embeddingChunkTokenLimit')).toBe(
       Math.floor(OPENAI_EMBEDDING_MAX_TOKENS * 0.75),
     );
   });
@@ -122,10 +129,12 @@ describe('AiService initializeClients', () => {
   it('caps OpenAI TTS chunks at the OpenAI character limit', async () => {
     const service = await init(allKeys);
 
-    const policy = field(service, 'openaiTtsPolicyService');
-    expect(field(policy, 'adapter')).toBe(field(service, 'openaiAdapter'));
-    expect(field(policy, 'ttsMaxChars')).toBe(OPENAI_TTS_MAX_CHARS);
-    expect(field(policy, 'ttsInterChunkDelayMs')).toBe(0);
+    const policy = readPrivateField(service, 'openaiTtsPolicyService');
+    expect(readPrivateField(policy, 'adapter')).toBe(
+      readPrivateField(service, 'openaiAdapter'),
+    );
+    expect(readPrivateField(policy, 'ttsMaxChars')).toBe(OPENAI_TTS_MAX_CHARS);
+    expect(readPrivateField(policy, 'ttsInterChunkDelayMs')).toBe(0);
   });
 
   it('logs the OpenAI chat and embedding models', async () => {
@@ -139,13 +148,13 @@ describe('AiService initializeClients', () => {
   it('builds the Groq TTS policy with its key, voice, chunk limit and delay when GROQ_API_KEY is set', async () => {
     const service = await init(allKeys);
 
-    const adapter = field(service, 'groqAdapter');
-    expect(field(adapter, 'client').apiKey).toBe('groq-key');
-    expect(field(adapter, 'defaultVoice')).toBe('hannah');
-    const policy = field(service, 'groqTtsPolicyService');
-    expect(field(policy, 'adapter')).toBe(adapter);
-    expect(field(policy, 'ttsMaxChars')).toBe(GROQ_TTS_MAX_CHARS);
-    expect(field(policy, 'ttsInterChunkDelayMs')).toBe(
+    const adapter = readPrivateField(service, 'groqAdapter');
+    expect(readPrivateField(adapter, 'client').apiKey).toBe('groq-key');
+    expect(readPrivateField(adapter, 'defaultVoice')).toBe('hannah');
+    const policy = readPrivateField(service, 'groqTtsPolicyService');
+    expect(readPrivateField(policy, 'adapter')).toBe(adapter);
+    expect(readPrivateField(policy, 'ttsMaxChars')).toBe(GROQ_TTS_MAX_CHARS);
+    expect(readPrivateField(policy, 'ttsInterChunkDelayMs')).toBe(
       GROQ_TTS_INTER_CHUNK_DELAY_MS,
     );
     expect(logSpy).toHaveBeenCalledWith(
@@ -157,8 +166,8 @@ describe('AiService initializeClients', () => {
   it('leaves Groq TTS unconfigured and warns when GROQ_API_KEY is missing', async () => {
     const service = await init({ ...allKeys, groqApiKey: undefined });
 
-    expect(field(service, 'groqAdapter')).toBeNull();
-    expect(field(service, 'groqTtsPolicyService')).toBeNull();
+    expect(readPrivateField(service, 'groqAdapter')).toBeNull();
+    expect(readPrivateField(service, 'groqTtsPolicyService')).toBeNull();
     expect(warnSpy).toHaveBeenCalledWith(
       'GROQ_API_KEY not found in environment variables. Groq TTS functionality will not be available.',
     );
@@ -167,20 +176,20 @@ describe('AiService initializeClients', () => {
   it('gives each chat provider its own policy over its own adapter', async () => {
     const service = await init(allKeys);
 
-    const policies = field(service, 'chatPolicies');
-    expect(field(policies.deepseek, 'adapter')).toBe(
-      field(service, 'deepseekAdapter'),
+    const policies = readPrivateField(service, 'chatPolicies');
+    expect(readPrivateField(policies.deepseek, 'adapter')).toBe(
+      readPrivateField(service, 'deepseekAdapter'),
     );
-    expect(field(policies.openai, 'adapter')).toBe(
-      field(service, 'openaiAdapter'),
+    expect(readPrivateField(policies.openai, 'adapter')).toBe(
+      readPrivateField(service, 'openaiAdapter'),
     );
   });
 
   it('uses the DeepSeek policy for chat when DeepSeek is the enabled chat model', async () => {
     const service = await init(allKeys, 'deepseek');
 
-    expect(field(service, 'chatPolicyService')).toBe(
-      field(service, 'chatPolicies').deepseek,
+    expect(readPrivateField(service, 'chatPolicyService')).toBe(
+      readPrivateField(service, 'chatPolicies').deepseek,
     );
     expect(logSpy).toHaveBeenCalledWith(
       'API clients initialized successfully (chat provider: deepseek, model: deepseek-chat)',
@@ -190,8 +199,8 @@ describe('AiService initializeClients', () => {
   it('uses the OpenAI policy for chat when OpenAI is the enabled chat model', async () => {
     const service = await init(allKeys, 'openai');
 
-    expect(field(service, 'chatPolicyService')).toBe(
-      field(service, 'chatPolicies').openai,
+    expect(readPrivateField(service, 'chatPolicyService')).toBe(
+      readPrivateField(service, 'chatPolicies').openai,
     );
     expect(logSpy).toHaveBeenCalledWith(
       'API clients initialized successfully (chat provider: openai, model: gpt-6-luna)',
