@@ -41,6 +41,12 @@ describe(`.dependency-cruiser.cjs ${RULE}`, () => {
       cwd: repo,
       encoding: 'utf8',
     });
+    // depcruise exits non-zero when it finds violations, so only a missing
+    // stdout means it failed to run.
+    assert.ok(
+      result.stdout,
+      `depcruise ${importer} printed nothing (status ${result.status}): ${result.stderr}`,
+    );
     const output = JSON.parse(result.stdout) as {
       summary: { violations: Violation[] };
     };
@@ -53,6 +59,8 @@ describe(`.dependency-cruiser.cjs ${RULE}`, () => {
       join(repoRoot, '.dependency-cruiser.cjs'),
       join(repo, '.dependency-cruiser.cjs'),
     );
+    // The config's options.tsConfig names tsconfig.json, and depcruise
+    // fails to start without it.
     writeFileSync(
       join(repo, 'tsconfig.json'),
       JSON.stringify({ compilerOptions: { baseUrl: './' } }),
