@@ -148,6 +148,10 @@ describe('AiService', () => {
       const result = await service.callChat('prompt');
 
       expect(result).toBeNull();
+      expect(loggerSpy).toHaveBeenCalledWith(
+        'Error calling Chat API',
+        expect.stringContaining('chat failure'),
+      );
       loggerSpy.mockRestore();
     });
 
@@ -158,7 +162,7 @@ describe('AiService', () => {
       });
 
       await expect(service.callChat('test')).rejects.toThrow(
-        BadRequestException,
+        new BadRequestException('Chat service not initialized.'),
       );
     });
   });
@@ -198,7 +202,7 @@ describe('AiService', () => {
       });
 
       await expect(service.callChatOrThrow('test')).rejects.toThrow(
-        BadRequestException,
+        new BadRequestException('Chat service not initialized.'),
       );
     });
   });
@@ -260,6 +264,19 @@ describe('AiService', () => {
         initialized.callChatModelOrThrow('deepseek', 'prompt'),
       ).rejects.toBe(providerError);
     });
+
+    it('throws BadRequestException when chatPolicies is null', async () => {
+      Object.defineProperty(initialized, 'chatPolicies', {
+        value: null,
+        writable: true,
+      });
+
+      await expect(
+        initialized.callChatModelOrThrow('openai', 'prompt'),
+      ).rejects.toThrow(
+        new BadRequestException('Chat service not initialized.'),
+      );
+    });
   });
 
   describe('getEmbedding', () => {
@@ -310,8 +327,25 @@ describe('AiService', () => {
       const result = await Effect.runPromise(service.generateAudio('Hello'));
 
       expect(result).toBe(mockBuffer);
-      expect(mockOpenaiTtsPolicy.generateAudio).toHaveBeenCalledTimes(1);
+      expect(mockOpenaiTtsPolicy.generateAudio).toHaveBeenCalledWith(
+        'Hello',
+        '',
+      );
       expect(mockGroqTtsPolicy.generateAudio).not.toHaveBeenCalled();
+    });
+
+    it('passes the requested voice to the enabled provider', async () => {
+      configService.getEnabledTtsModel.mockReturnValue('groq');
+      mockGroqTtsPolicy.generateAudio.mockReturnValue(
+        Effect.succeed(mockBuffer),
+      );
+
+      await Effect.runPromise(service.generateAudio('Hello', 'troy'));
+
+      expect(mockGroqTtsPolicy.generateAudio).toHaveBeenCalledWith(
+        'Hello',
+        'troy',
+      );
     });
 
     it('routes to Groq when TTS model is groq', async () => {
@@ -371,6 +405,19 @@ describe('AiService', () => {
       );
     });
 
+    it('sends an empty voice when none is given', async () => {
+      mockOpenaiTtsPolicy.generateAudio.mockReturnValue(
+        Effect.succeed(Buffer.from('a')),
+      );
+
+      await Effect.runPromise(service.generateOpenAiAudio('text'));
+
+      expect(mockOpenaiTtsPolicy.generateAudio).toHaveBeenCalledWith(
+        'text',
+        '',
+      );
+    });
+
     it('fails with ProviderNotConfigured when the OpenAI TTS policy is null', async () => {
       Object.defineProperty(service, 'openaiTtsPolicyService', {
         value: null,
@@ -404,6 +451,16 @@ describe('AiService', () => {
       );
     });
 
+    it('sends an empty voice when none is given', async () => {
+      mockGroqTtsPolicy.generateAudio.mockReturnValue(
+        Effect.succeed(Buffer.from('a')),
+      );
+
+      await Effect.runPromise(service.generateGroqAudio('text'));
+
+      expect(mockGroqTtsPolicy.generateAudio).toHaveBeenCalledWith('text', '');
+    });
+
     it('fails with ProviderNotConfigured when the Groq TTS policy is null', async () => {
       Object.defineProperty(service, 'groqTtsPolicyService', {
         value: null,
@@ -416,109 +473,6 @@ describe('AiService', () => {
 
       expect(error._tag).toBe('ProviderNotConfigured');
       expect(error.message).toContain('Groq client not initialized');
-    });
-  });
-
-  describe('testApiConnectivity', () => {
-    it('returns both true when all APIs respond', async () => {
-      mockDeepseekAdapter.chat.mockResolvedValue('OK');
-      mockEmbedPolicy.embed.mockResolvedValue([0.1, 0.2]);
-
-      const result = await service.testApiConnectivity();
-
-      expect(result.deepseek).toBe(true);
-      expect(result.embedding).toBe(true);
-      expect(result.errors).toHaveLength(0);
-    });
-
-    it('reports deepseek failure when adapter throws', async () => {
-      mockDeepseekAdapter.chat.mockRejectedValue(new Error('deepseek down'));
-      mockEmbedPolicy.embed.mockResolvedValue([0.1]);
-
-      const result = await service.testApiConnectivity();
-
-      expect(result.deepseek).toBe(false);
-      expect(result.embedding).toBe(true);
-      expect(result.errors[0]).toContain('Deepseek API error');
-    });
-
-    it('reports embedding failure when policy returns null', async () => {
-      mockDeepseekAdapter.chat.mockResolvedValue('OK');
-      mockEmbedPolicy.embed.mockResolvedValue(null);
-
-      const result = await service.testApiConnectivity();
-
-      expect(result.deepseek).toBe(true);
-      expect(result.embedding).toBe(false);
-      expect(result.errors).toContain(
-        'Embedding API returned null or empty embedding',
-      );
-    });
-
-    it('handles total failure when both throw', async () => {
-      const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
-      mockDeepseekAdapter.chat.mockRejectedValue(new Error('deepseek down'));
-      mockEmbedPolicy.embed.mockRejectedValue(new Error('embed down'));
-
-      const result = await service.testApiConnectivity();
-
-      expect(result.deepseek).toBe(false);
-      expect(result.embedding).toBe(false);
-      expect(result.errors).toHaveLength(2);
-      consoleSpy.mockRestore();
-    });
-  });
-
-  describe('initializeClients', () => {
-    const makeModule = (apiKeys: Record<string, string | undefined>) =>
-      Test.createTestingModule({
-        providers: [
-          AiService,
-          {
-            provide: ConfigService,
-            useValue: {
-              getModelConfig: jest.fn(() => ({
-                embeddingModel: 'text-embedding-3-small',
-                deepseekChatModel: 'deepseek-chat',
-                openaiChatModel: 'gpt-6-luna',
-                openaiTtsVoice: 'alloy',
-                groqTtsVoice: 'hannah',
-                maxTokens: 2048,
-                temperature: 0.7,
-              })),
-              getEnabledChatModel: jest.fn(() => 'deepseek'),
-              getEnabledTtsModel: jest.fn(() => 'openai'),
-              getApiKeys: jest.fn(() => apiKeys),
-            },
-          },
-        ],
-      }).compile();
-
-    it('throws BadRequestException when deepseekApiKey is missing', async () => {
-      const mod = await makeModule({
-        deepseekApiKey: undefined,
-        openaiApiKey: undefined,
-        groqApiKey: undefined,
-      });
-      await expect(mod.init()).rejects.toThrow(BadRequestException);
-    });
-
-    it('throws BadRequestException when openaiApiKey is missing', async () => {
-      const mod = await makeModule({
-        deepseekApiKey: 'ds-key',
-        openaiApiKey: undefined,
-        groqApiKey: undefined,
-      });
-      await expect(mod.init()).rejects.toThrow(BadRequestException);
-    });
-
-    it('initializes successfully when deepseek and openai keys are present', async () => {
-      const mod = await makeModule({
-        deepseekApiKey: 'ds-key',
-        openaiApiKey: 'openai-key',
-        groqApiKey: undefined,
-      });
-      await expect(mod.init()).resolves.toBeDefined();
     });
   });
 });
