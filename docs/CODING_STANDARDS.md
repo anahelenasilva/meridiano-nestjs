@@ -20,7 +20,8 @@ The judgement rules no tool can check. The mechanical rules run in PR checks: `p
 ## Tests
 - Tests cover public methods, error and edge cases, and fallback paths, not only the happy path.
 - A wrapper function gets a test that calls the wrapper itself, not only the functions it delegates to. If real I/O makes that look unsafe, use a fixture (tmp dir, mock) instead of excluding the wrapper from coverage.
-- An assertion on a mock call or a result names only the fields the test is about. Use `expect.objectContaining` unless the test checks the exact set of keys.
+- An assertion on a mock call or a result names only the fields the test is about. Use `expect.objectContaining` unless the test checks the exact set of keys. Each field it names is asserted at its exact value when the code produces a known one: not `expect.stringContaining`, and not a bare exception class in `toThrow`. Use `toStrictEqual` when a field can be `undefined`, since `toEqual` treats a missing key and an `undefined` one as equal.
+- Spec files for one unit share their fakes and fixtures through a `test-helpers.ts` next to them, like `src/articles/test-helpers.ts`. A split that `scripts/check-staged-file-size.sh` forces moves the shared setup there, and the helper counts as a spec file for any "spec files only" ticket item.
 
 ## Comments
 Comment **why**, not **what**: the code already says what it does. Skip comments that restate code (`// increment counter`) or a doc block that echoes the type or signature. Keep only non-obvious context: rationale, constraints, tradeoffs, warnings, issue links. Prefer a better name over a comment. If deleting a comment loses no info, delete it.
