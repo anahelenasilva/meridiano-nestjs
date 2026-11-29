@@ -21,7 +21,6 @@ const gitignored = execFileSync(
   .filter((path) => path !== '')
   .map((path) => `/${path}`);
 const trackedWithoutUnitTests = ['/infrastructure'];
-const untrackedAgentWorktrees = ['/.sandcastle/worktrees'];
 
 export default {
   testRunner: 'jest',
@@ -37,9 +36,5 @@ export default {
   ignoreStatic: true,
   timeoutMS: 60000,
   reporters: ['clear-text', 'progress', 'html', 'json'],
-  ignorePatterns: [
-    ...gitignored,
-    ...trackedWithoutUnitTests,
-    ...untrackedAgentWorktrees,
-  ],
+  ignorePatterns: [...gitignored, ...trackedWithoutUnitTests],
 };
