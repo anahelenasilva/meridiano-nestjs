@@ -297,4 +297,52 @@ describe('ListArticlesQuery', () => {
 
     expect(mockService.getDistinctFeedSources).toHaveBeenCalledWith('archived');
   });
+
+  describe('filters echo', () => {
+    beforeEach(() => {
+      mockService.listArticles.mockResolvedValue({ articles: [], total: 0 });
+    });
+
+    it('echoes every unset filter as an empty string, not undefined', async () => {
+      const result = await query.execute(userId, {});
+
+      expect(result?.filters).toEqual({
+        sort_by: 'published_date',
+        direction: 'desc',
+        feed_profile: '',
+        feed_source: '',
+        search_term: '',
+        start_date: '',
+        end_date: '',
+        preset: '',
+        category: '',
+      });
+    });
+
+    it('echoes every set filter unchanged', async () => {
+      const result = await query.execute(userId, {
+        feedProfile: FeedProfile.TECHNOLOGY,
+        feedSource: 'Will Larson',
+        searchTerm: 'rust',
+        startDate: '2026-01-01',
+        endDate: '2026-01-31',
+        preset: 'last_week',
+        category: 'news',
+        sortBy: 'impact_rating',
+        direction: 'asc',
+      });
+
+      expect(result?.filters).toEqual({
+        sort_by: 'impact_rating',
+        direction: 'asc',
+        feed_profile: FeedProfile.TECHNOLOGY,
+        feed_source: 'Will Larson',
+        search_term: 'rust',
+        start_date: '2026-01-01',
+        end_date: '2026-01-31',
+        preset: 'last_week',
+        category: 'news',
+      });
+    });
+  });
 });
