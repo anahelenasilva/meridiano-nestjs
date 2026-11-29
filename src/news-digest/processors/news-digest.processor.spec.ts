@@ -52,6 +52,17 @@ describe('NewsDigestProcessor', () => {
       );
     });
 
+    it('rejects from the worker handler when the digest fails, so BullMQ retries the job', async () => {
+      const error = new Error('saveDigest failed');
+      mockNewsDigestService.runDigest.mockRejectedValue(error);
+
+      processor.onModuleInit();
+
+      const handler = jest.mocked(createWorker).mock
+        .calls[0][1] as () => Promise<void>;
+      await expect(handler()).rejects.toBe(error);
+    });
+
     it('seeds a daily repeatable job at 10:00 UTC without retry options on add', async () => {
       const loggerLogSpy = jest
         .spyOn(Logger.prototype, 'log')
