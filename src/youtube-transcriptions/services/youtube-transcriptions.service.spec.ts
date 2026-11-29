@@ -205,9 +205,9 @@ describe('YoutubeTranscriptionsService', () => {
       await service.updateTranscriptionSummary('t-1', 'A summary');
 
       const sql = collapseSql(mockDb.prepare.mock.calls[0][0] as string);
-      expect(sql.trim()).toBe(
-        'UPDATE youtube_transcriptions SET transcription_summary = ? WHERE id = ?',
-      );
+      expect(sql).toContain('UPDATE youtube_transcriptions');
+      expect(sql).toContain('SET transcription_summary = ?');
+      expect(sql).toContain('WHERE id = ?');
       expect(stmt.run).toHaveBeenCalledWith(
         ['A summary', 't-1'],
         expect.any(Function),

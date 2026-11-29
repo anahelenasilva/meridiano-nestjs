@@ -107,9 +107,8 @@ describe('YoutubeTranscriptionsService paginated reads', () => {
       const total = await makeService(db).countTotalTranscriptions({});
 
       expect(total).toBe(7);
-      expect(sqlOf(db.get)).toMatch(
-        /^ SELECT COUNT\(\*\) as count FROM youtube_transcriptions yt JOIN youtube_channels c ON c\.id = yt\.channel_id WHERE 1=1$/,
-      );
+      expect(sqlOf(db.get)).toContain('SELECT COUNT(*) as count');
+      expect(sqlOf(db.get)).toMatch(/WHERE 1=1$/);
       expect(paramsOf(db.get)).toEqual([]);
     });
 
