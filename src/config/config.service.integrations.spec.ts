@@ -245,7 +245,11 @@ describe('ConfigService integrations and flags', () => {
       delete process.env.MAILGUN_DOMAIN;
       delete process.env.MAILGUN_URL;
 
-      expect(service.getMailgunConfig()).toEqual({});
+      expect(service.getMailgunConfig()).toStrictEqual({
+        apiKey: undefined,
+        domain: undefined,
+        url: undefined,
+      });
     });
   });
 
