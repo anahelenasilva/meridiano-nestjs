@@ -33,7 +33,7 @@ describe('ConfigService integrations and flags', () => {
     });
   });
 
-  describe('getNewsDigestConfig', () => {
+  describe('getNewsDigestPrompt', () => {
     afterEach(() => {
       delete process.env.NEWS_DIGEST_PROMPT;
     });
