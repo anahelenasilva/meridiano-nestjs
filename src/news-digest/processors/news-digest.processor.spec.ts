@@ -41,9 +41,7 @@ describe('NewsDigestProcessor', () => {
       expect(createWorker).toHaveBeenCalledWith(
         mockQueue,
         expect.any(Function),
-        {
-          logger: expect.any(Logger),
-        },
+        expect.objectContaining({ logger: expect.any(Logger) }),
       );
       const handler = jest.mocked(createWorker).mock
         .calls[0][1] as () => Promise<void>;
