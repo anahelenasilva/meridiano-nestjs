@@ -8,6 +8,10 @@ describe('ConfigService runtime tuning', () => {
   });
 
   describe('getPresignedUrlExpirySeconds', () => {
+    afterEach(() => {
+      delete process.env.PRESIGNED_URL_EXPIRY_SECONDS;
+    });
+
     it('should return 3600 when env var is not set', () => {
       delete process.env.PRESIGNED_URL_EXPIRY_SECONDS;
 
@@ -22,8 +26,6 @@ describe('ConfigService runtime tuning', () => {
       const result = service.getPresignedUrlExpirySeconds();
 
       expect(result).toBe(7200);
-
-      delete process.env.PRESIGNED_URL_EXPIRY_SECONDS;
     });
 
     it('should return 3600 when env var is invalid', () => {
@@ -32,8 +34,6 @@ describe('ConfigService runtime tuning', () => {
       const result = service.getPresignedUrlExpirySeconds();
 
       expect(result).toBe(3600);
-
-      delete process.env.PRESIGNED_URL_EXPIRY_SECONDS;
     });
 
     it('should return 3600 when env var is zero', () => {
@@ -42,16 +42,12 @@ describe('ConfigService runtime tuning', () => {
       const result = service.getPresignedUrlExpirySeconds();
 
       expect(result).toBe(3600);
-
-      delete process.env.PRESIGNED_URL_EXPIRY_SECONDS;
     });
 
     it('accepts 1 second, the smallest expiry', () => {
       process.env.PRESIGNED_URL_EXPIRY_SECONDS = '1';
 
       expect(service.getPresignedUrlExpirySeconds()).toBe(1);
-
-      delete process.env.PRESIGNED_URL_EXPIRY_SECONDS;
     });
   });
 
