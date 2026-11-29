@@ -7,7 +7,7 @@ import {
   IsUrl,
   Min,
 } from 'class-validator';
-import { IsCategoryNamesArray } from '../../categories/category-names';
+import { IsCategoryNamesArray } from '../../categories/category-names.decorator';
 import { CategoryResponseDto, Category } from '../../categories/category';
 import { YoutubeChannel } from '../domain/youtube-channel';
 

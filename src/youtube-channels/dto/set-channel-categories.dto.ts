@@ -1,4 +1,4 @@
-import { IsCategoryNamesArray } from '../../categories/category-names';
+import { IsCategoryNamesArray } from '../../categories/category-names.decorator';
 
 export class SetChannelCategoriesDto {
   @IsCategoryNamesArray()
