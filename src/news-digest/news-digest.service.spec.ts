@@ -1,15 +1,10 @@
-import { NEWS_DIGEST_JOB } from '@libs/queue';
-import { createWorker } from '@libs/queue/create-worker';
 import { Logger } from '@nestjs/common';
-import { Queue, Worker } from 'bullmq';
 import { mock } from 'jest-mock-extended';
 import { ArticlesService } from '../articles/articles.service';
 import { DBArticle } from '../articles/article.entity';
 import { DigestArticleSelectorService } from './digest-article-selector.service';
 import { DigestsService } from './digests.service';
 import { NewsDigestService } from './news-digest.service';
-
-jest.mock('@libs/queue/create-worker');
 
 function makeArticle(overrides: Partial<DBArticle> = {}): DBArticle {
   return {
@@ -32,20 +27,13 @@ describe('NewsDigestService', () => {
     typeof mock<DigestArticleSelectorService>
   >;
   let mockDigestsService: ReturnType<typeof mock<DigestsService>>;
-  let mockQueue: ReturnType<typeof mock<Queue>>;
-  let mockWorker: ReturnType<typeof mock<Worker>>;
 
   beforeEach(() => {
     mockArticlesService = mock<ArticlesService>();
     mockSelectorService = mock<DigestArticleSelectorService>();
     mockDigestsService = mock<DigestsService>();
-    mockQueue = mock<Queue>();
-    mockWorker = mock<Worker>();
-
-    jest.mocked(createWorker).mockReturnValue(mockWorker);
 
     service = new NewsDigestService(
-      mockQueue,
       mockArticlesService,
       mockSelectorService,
       mockDigestsService,
@@ -53,57 +41,8 @@ describe('NewsDigestService', () => {
   });
 
   afterEach(() => {
+    jest.restoreAllMocks();
     jest.clearAllMocks();
-  });
-
-  describe('onModuleInit', () => {
-    it('starts a worker on the news digest queue that runs the digest', async () => {
-      const runDigestSpy = jest.spyOn(service, 'runDigest').mockResolvedValue();
-
-      service.onModuleInit();
-
-      expect(createWorker).toHaveBeenCalledWith(
-        mockQueue,
-        expect.any(Function),
-        {
-          logger: expect.any(Logger),
-        },
-      );
-      const handler = jest.mocked(createWorker).mock
-        .calls[0][1] as () => Promise<void>;
-      await handler();
-      expect(runDigestSpy).toHaveBeenCalled();
-    });
-
-    it('seeds a daily repeatable job at 10:00 UTC without retry options on add', async () => {
-      service.onModuleInit();
-
-      await Promise.resolve();
-
-      expect(mockQueue.add).toHaveBeenCalledWith(
-        NEWS_DIGEST_JOB,
-        {},
-        {
-          repeat: { pattern: '0 10 * * *' },
-        },
-      );
-    });
-
-    it('logs error when seed fails', async () => {
-      const loggerErrorSpy = jest
-        .spyOn(Logger.prototype, 'error')
-        .mockImplementation();
-      mockQueue.add.mockRejectedValueOnce(new Error('Redis unavailable'));
-
-      service.onModuleInit();
-      await Promise.resolve();
-      await Promise.resolve();
-
-      expect(loggerErrorSpy).toHaveBeenCalledWith(
-        'Failed to seed news digest repeatable job',
-        expect.anything(),
-      );
-    });
   });
 
   describe('buildDigest', () => {
@@ -170,6 +109,9 @@ describe('NewsDigestService', () => {
     });
 
     it('skips persistence when no articles are selected', async () => {
+      const loggerLogSpy = jest
+        .spyOn(Logger.prototype, 'log')
+        .mockImplementation();
       mockArticlesService.getYesterdayArticlesByProfile.mockResolvedValue([
         makeArticle(),
       ]);
@@ -178,6 +120,9 @@ describe('NewsDigestService', () => {
       await service.runDigest();
 
       expect(mockDigestsService.saveDigest).not.toHaveBeenCalled();
+      expect(loggerLogSpy).toHaveBeenCalledWith(
+        'No articles selected; skipping digest',
+      );
     });
 
     it('throws when saveDigest fails, allowing BullMQ to retry', async () => {
@@ -263,15 +208,6 @@ describe('NewsDigestService', () => {
       const result = await service.getLatestDigest();
 
       expect(result).toEqual([]);
-    });
-  });
-
-  describe('onModuleDestroy', () => {
-    it('closes the worker on destroy', async () => {
-      service.onModuleInit();
-      await service.onModuleDestroy();
-
-      expect(mockWorker.close).toHaveBeenCalled();
     });
   });
 });
