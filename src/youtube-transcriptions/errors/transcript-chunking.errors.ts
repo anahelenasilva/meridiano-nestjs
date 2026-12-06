@@ -76,7 +76,10 @@ export class ChunkStorageFailed extends Data.TaggedError('ChunkStorageFailed')<{
   }
 }
 
-/** What `processTranscript` rejects with once simple chunking has taken over. */
+/**
+ * What `processTranscript` rejects with: `StructureExtractionFailed` never
+ * escapes, since chunked mode catches it and falls back to simple chunking.
+ */
 export type TranscriptChunkingFailure =
   | FullContextSummaryFailed
   | ChunkSummaryFailed

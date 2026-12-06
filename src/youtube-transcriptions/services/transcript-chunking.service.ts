@@ -394,7 +394,13 @@ export class TranscriptChunkingService {
     transcriptionId: string,
     jobId: string,
     customPrompt?: string | null,
-  ) {
+  ): Effect.Effect<
+    string,
+    | StructureExtractionFailed
+    | ChunkSummaryFailed
+    | ChunkStorageFailed
+    | SynthesisFailed
+  > {
     return Effect.gen(this, function* () {
       console.log(
         JSON.stringify({
@@ -490,7 +496,10 @@ export class TranscriptChunkingService {
     transcriptionId: string,
     jobId: string,
     customPrompt?: string | null,
-  ) {
+  ): Effect.Effect<
+    string,
+    ChunkSummaryFailed | SynthesisFailed | ChunkStorageFailed
+  > {
     return Effect.gen(this, function* () {
       const chunks = this.splitIntoChunks(transcriptText);
 
