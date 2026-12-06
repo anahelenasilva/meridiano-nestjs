@@ -472,4 +472,41 @@ describe('TranscriptChunkingService', () => {
       );
     });
   });
+
+  describe('summariseChunks', () => {
+    it("stores only its own run's summaries when the same Effect runs again", async () => {
+      const chunks = [
+        { text: 'One.', tokenCount: 1, startIndex: 0 },
+        { text: 'Two.', tokenCount: 1, startIndex: 1 },
+      ];
+      const summarise = service['summariseChunks'](
+        chunks,
+        transcriptionId,
+        jobId,
+        'transcript_chunk_processed',
+        (chunk) => chunk.text,
+      );
+      mockAiService.callChatOrThrow
+        .mockResolvedValueOnce('First run summary')
+        .mockResolvedValueOnce('')
+        .mockResolvedValueOnce('');
+
+      await Effect.runPromise(Effect.either(summarise));
+      await Effect.runPromise(Effect.either(summarise));
+
+      const key = `transcript:chunk:${transcriptionId}:${jobId}`;
+      expect(mockRedisClient.setex).toHaveBeenNthCalledWith(
+        1,
+        key,
+        24 * 60 * 60,
+        JSON.stringify(['First run summary']),
+      );
+      expect(mockRedisClient.setex).toHaveBeenNthCalledWith(
+        2,
+        key,
+        24 * 60 * 60,
+        JSON.stringify([]),
+      );
+    });
+  });
 });

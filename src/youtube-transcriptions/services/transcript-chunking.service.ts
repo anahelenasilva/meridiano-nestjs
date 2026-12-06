@@ -542,53 +542,56 @@ export class TranscriptChunkingService {
     event: string,
     promptFor: (chunk: TranscriptChunk, index: number) => string,
   ): Effect.Effect<string[], ChunkSummaryFailed> {
-    const done: string[] = [];
-    return Effect.forEach(chunks, (chunk, i) =>
-      Effect.gen(this, function* () {
-        const startTime = Date.now();
-        const summary = yield* this.chat(
-          promptFor(chunk, i),
-          (cause) =>
-            new ChunkSummaryFailed({
-              transcriptionId,
-              jobId,
-              chunkNumber: i + 1,
-              cause,
-            }),
-        );
-        done.push(summary);
+    // Built per run, so a re-run never stores another run's summaries.
+    return Effect.suspend(() => {
+      const done: string[] = [];
+      return Effect.forEach(chunks, (chunk, i) =>
+        Effect.gen(this, function* () {
+          const startTime = Date.now();
+          const summary = yield* this.chat(
+            promptFor(chunk, i),
+            (cause) =>
+              new ChunkSummaryFailed({
+                transcriptionId,
+                jobId,
+                chunkNumber: i + 1,
+                cause,
+              }),
+          );
+          done.push(summary);
 
-        console.log(
-          JSON.stringify({
-            event,
-            transcriptionId,
-            chunkIndex: i,
-            chunkTokens: chunk.tokenCount,
-            processingTimeMs: Date.now() - startTime,
-          }),
-        );
-        return summary;
-      }),
-    ).pipe(
-      Effect.tapError(() =>
-        this.storeChunkSummaries(transcriptionId, jobId, done).pipe(
-          // The chunk's provider error is the one worth reporting, so a
-          // failed partial write is logged rather than replacing it.
-          Effect.catchTag('ChunkStorageFailed', (error) =>
-            Effect.sync(() =>
-              console.error(
-                JSON.stringify({
-                  event: 'transcript_partial_summaries_store_failed',
-                  transcriptionId,
-                  jobId,
-                  reason: error.message,
-                }),
+          console.log(
+            JSON.stringify({
+              event,
+              transcriptionId,
+              chunkIndex: i,
+              chunkTokens: chunk.tokenCount,
+              processingTimeMs: Date.now() - startTime,
+            }),
+          );
+          return summary;
+        }),
+      ).pipe(
+        Effect.tapError(() =>
+          this.storeChunkSummaries(transcriptionId, jobId, done).pipe(
+            // The chunk's provider error is the one worth reporting, so a
+            // failed partial write is logged rather than replacing it.
+            Effect.catchTag('ChunkStorageFailed', (error) =>
+              Effect.sync(() =>
+                console.error(
+                  JSON.stringify({
+                    event: 'transcript_partial_summaries_store_failed',
+                    transcriptionId,
+                    jobId,
+                    reason: error.message,
+                  }),
+                ),
               ),
             ),
           ),
         ),
-      ),
-    );
+      );
+    });
   }
 
   /**
