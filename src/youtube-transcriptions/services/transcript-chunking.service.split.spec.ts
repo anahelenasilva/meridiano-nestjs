@@ -46,10 +46,25 @@ describe('TranscriptChunkingService.splitIntoChunks', () => {
     ]);
   });
 
-  it('cuts the overlap at the sentence boundary inside it', () => {
+  it('keeps the raw overlap window when it holds no sentence end', () => {
     expect(split(6, 3, 'One two. Three four. Five six.')).toStrictEqual([
       { text: 'One two. Three four.', tokenCount: 5, startIndex: 0 },
       { text: ' Three four. Five six.', tokenCount: 6, startIndex: 1 },
+    ]);
+  });
+
+  it('starts the overlap after the first sentence end inside it', () => {
+    expect(
+      split(9, 4, 'Alpha beta gamma. Hi. Yo. Delta epsilon zeta.'),
+    ).toStrictEqual([
+      { text: 'Alpha beta gamma. Hi. Yo.', tokenCount: 7, startIndex: 0 },
+      { text: 'Hi. Yo. Delta epsilon zeta.', tokenCount: 7, startIndex: 1 },
+    ]);
+  });
+
+  it('collapses whitespace inside a sentence', () => {
+    expect(split(100, 0, 'One\n\n two.')).toStrictEqual([
+      { text: 'One two.', tokenCount: 3, startIndex: 0 },
     ]);
   });
 

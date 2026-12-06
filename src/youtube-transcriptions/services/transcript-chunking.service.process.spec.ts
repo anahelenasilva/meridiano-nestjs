@@ -348,7 +348,7 @@ describe('TranscriptChunkingService.processTranscript', () => {
         const prompts = chatPrompts();
         expect(prompts).toHaveLength(chunkCount + 2);
         expect(prompts[1]).toContain(
-          'You are summarizing a section of a YouTube video transcript.',
+          `You are summarizing a section of a YouTube video transcript.\n\nTranscript section:\n${service.splitIntoChunks(longText)[0].text}\n`,
         );
         expect(prompts[chunkCount + 1]).toContain(
           'Key Themes: \nSections:\n\n',
