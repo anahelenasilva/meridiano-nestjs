@@ -488,4 +488,109 @@ describe('AudioJobService', () => {
       await expect(service.getJobStatus('5')).resolves.toBeNull();
     });
   });
+
+  describe('getJobsBySource', () => {
+    const job = (
+      sourceType: 'article' | 'transcription',
+      sourceId: string,
+      id: string,
+    ) =>
+      fakeJob(
+        { sourceType, sourceId, text: 't', date: '2026-12-06' },
+        'failed',
+        {
+          id,
+        },
+      );
+
+    it('scans every state, completed included', async () => {
+      mockAudioQueue.getJobs.mockResolvedValue([]);
+
+      await service.getJobsBySource('article', 'art-1');
+
+      expect(mockAudioQueue.getJobs).toHaveBeenCalledWith([
+        'waiting',
+        'active',
+        'completed',
+        'failed',
+        'delayed',
+        'paused',
+      ]);
+    });
+
+    it('returns the status of only the jobs matching both source type and source id', async () => {
+      mockAudioQueue.getJobs.mockResolvedValue([
+        job('article', 'art-1', '1'),
+        job('article', 'art-2', '2'),
+        job('transcription', 'art-1', '3'),
+      ]);
+
+      const result = await service.getJobsBySource('article', 'art-1');
+
+      expect(result).toEqual([
+        expect.objectContaining({ jobId: '1', state: 'failed' }),
+      ]);
+    });
+
+    it('returns an empty list without throwing when the queue scan rejects', async () => {
+      mockAudioQueue.getJobs.mockRejectedValue(new Error('redis unavailable'));
+
+      await expect(
+        service.getJobsBySource('article', 'art-1'),
+      ).resolves.toStrictEqual([]);
+    });
+  });
+
+  describe('cancelJob', () => {
+    const cancellableJob = (state: JobState) => {
+      const job = fakeJob(
+        {
+          sourceType: 'article',
+          sourceId: 'art-1',
+          text: 't',
+          date: '2026-12-06',
+        },
+        state,
+      );
+      job.remove = jest.fn().mockResolvedValue(undefined);
+      return job;
+    };
+
+    it.each<JobState>(['waiting', 'delayed'])(
+      'removes a %s job and returns true',
+      async (state) => {
+        const job = cancellableJob(state);
+        mockAudioQueue.getJob.mockResolvedValue(job);
+
+        await expect(service.cancelJob('5')).resolves.toBe(true);
+        expect(mockAudioQueue.getJob).toHaveBeenCalledWith('5');
+        expect(job.remove).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it.each<JobState>(['active', 'completed', 'failed'])(
+      'leaves a %s job in place and returns false',
+      async (state) => {
+        const job = cancellableJob(state);
+        mockAudioQueue.getJob.mockResolvedValue(job);
+
+        await expect(service.cancelJob('5')).resolves.toBe(false);
+        expect(job.remove).not.toHaveBeenCalled();
+      },
+    );
+
+    it('returns false when the job does not exist', async () => {
+      mockAudioQueue.getJob.mockResolvedValue(undefined);
+
+      await expect(service.cancelJob('5')).resolves.toBe(false);
+    });
+
+    it('returns false without throwing when removing the job rejects', async () => {
+      const job = cancellableJob('waiting');
+      job.remove = jest.fn().mockRejectedValue(new Error('locked'));
+      mockAudioQueue.getJob.mockResolvedValue(job);
+
+      await expect(service.cancelJob('5')).resolves.toBe(false);
+    });
+  });
 });
