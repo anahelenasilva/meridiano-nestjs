@@ -244,9 +244,13 @@ describe('NotesService', () => {
     const conflict = Object.assign(new Error('conflict'), {
       code: PG_UNIQUE_VIOLATION,
     });
-    mockDb.get.mockImplementation((query, params, callback) => {
-      callback(conflict);
-    });
+    mockDb.get
+      .mockImplementationOnce((query, params, callback) => {
+        callback(conflict);
+      })
+      .mockImplementationOnce((query, params, callback) => {
+        callback(conflict);
+      });
 
     await expect(
       service.saveNote('user-1', {
