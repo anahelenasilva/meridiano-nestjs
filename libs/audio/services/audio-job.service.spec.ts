@@ -6,16 +6,18 @@ import { mock, mockReset } from 'jest-mock-extended';
 import { GenerateAudioJobData } from '../interfaces/audio-job.interface';
 import { AudioJobService } from './audio-job.service';
 
-// Builds a minimal fake job: only the surface listActiveAndFailedJobs reads
-// (data, getState, failedReason).
+// Builds a minimal fake job: data and getState, plus whichever of the fields
+// AudioJobService reads (id, failedReason, progress, returnvalue) a test needs.
 function fakeJob(
   data: GenerateAudioJobData,
   state: JobState,
-  failedReason?: string,
+  fields: Partial<
+    Pick<Job, 'id' | 'failedReason' | 'progress' | 'returnvalue'>
+  > = {},
 ): Job {
   return {
     data,
-    failedReason,
+    ...fields,
     getState: jest.fn().mockResolvedValue(state),
   } as unknown as Job;
 }
@@ -211,7 +213,7 @@ describe('AudioJobService', () => {
             date: new Date(),
           },
           'failed',
-          'TTS provider timed out',
+          { failedReason: 'TTS provider timed out' },
         ),
       ]);
 
@@ -237,7 +239,7 @@ describe('AudioJobService', () => {
             date: new Date(),
           },
           'active',
-          'stale reason from an earlier attempt',
+          { failedReason: 'stale reason from an earlier attempt' },
         ),
       ]);
 
@@ -302,11 +304,12 @@ describe('AudioJobService', () => {
 
       const result = await service.enqueueAudioJob(data);
 
-      expect(mockAudioQueue.add).toHaveBeenCalledWith(
+      expect(mockAudioQueue.add).toHaveBeenCalledTimes(1);
+      expect(mockAudioQueue.add.mock.calls[0]).toStrictEqual([
         GENERATE_AUDIO_JOB,
         data,
-        {},
-      );
+        { priority: undefined, delay: undefined },
+      ]);
       expect(mockAudioQueue.getJob).not.toHaveBeenCalled();
       expect(result).toStrictEqual({ jobId: '7', status: 'queued' });
     });
@@ -377,11 +380,12 @@ describe('AudioJobService', () => {
         priority: 1,
       });
 
-      expect(mockAudioQueue.add).toHaveBeenCalledWith(
+      expect(mockAudioQueue.add).toHaveBeenCalledTimes(1);
+      expect(mockAudioQueue.add.mock.calls[0]).toStrictEqual([
         GENERATE_AUDIO_JOB,
         data,
-        { priority: 1 },
-      );
+        { priority: 1, delay: undefined },
+      ]);
       expect(result).toStrictEqual({ jobId: '9', status: 'queued' });
       expect(redisClient.del).toHaveBeenCalledWith(lockKey);
     });
@@ -389,10 +393,11 @@ describe('AudioJobService', () => {
     it('releases the lock when enqueueing throws', async () => {
       redisClient.set.mockResolvedValue('OK');
       mockAudioQueue.getJobs.mockResolvedValue([]);
-      mockAudioQueue.add.mockRejectedValue(new Error('queue down'));
+      const failure = new Error('queue down');
+      mockAudioQueue.add.mockRejectedValue(failure);
 
-      await expect(service.enqueueAudioJobIfNotDuplicate(data)).rejects.toThrow(
-        'queue down',
+      await expect(service.enqueueAudioJobIfNotDuplicate(data)).rejects.toBe(
+        failure,
       );
       expect(redisClient.del).toHaveBeenCalledWith(lockKey);
     });
@@ -407,14 +412,8 @@ describe('AudioJobService', () => {
     };
     const statusJob = (
       state: JobState,
-      fields: Partial<Pick<Job, 'failedReason' | 'progress' | 'returnvalue'>>,
-    ) =>
-      ({
-        id: 5,
-        data,
-        ...fields,
-        getState: jest.fn().mockResolvedValue(state),
-      }) as unknown as Job;
+      fields: Parameters<typeof fakeJob>[2],
+    ) => fakeJob(data, state, { id: '5', ...fields });
 
     it('maps a completed job, carrying its progress and result', async () => {
       mockAudioQueue.getJob.mockResolvedValue(
