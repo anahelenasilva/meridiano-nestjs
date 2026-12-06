@@ -25,8 +25,6 @@ export interface AudioJobStatus {
 export interface EnqueueOptions {
   priority?: number;
   delay?: number;
-  waitForCompletion?: boolean;
-  timeout?: number;
 }
 
 // Snapshot of one non-completed queue job, used by GET /api/audio/jobs. Separate

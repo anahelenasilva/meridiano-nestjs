@@ -1,4 +1,4 @@
-import { AUDIO_GENERATION_QUEUE } from '@libs/queue';
+import { AUDIO_GENERATION_QUEUE, GENERATE_AUDIO_JOB } from '@libs/queue';
 import { RedisService } from '@libs/redis';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Job, JobState, Queue } from 'bullmq';
@@ -38,6 +38,51 @@ describe('AudioJobService', () => {
     }).compile();
 
     service = module.get(AudioJobService);
+  });
+
+  describe('hasPendingAudioJob', () => {
+    const job = (sourceType: 'article' | 'transcription', sourceId: string) =>
+      fakeJob({ sourceType, sourceId, text: 't', date: new Date() }, 'waiting');
+
+    it('scans only the not-yet-finished states', async () => {
+      mockAudioQueue.getJobs.mockResolvedValue([]);
+
+      await service.hasPendingAudioJob('article', 'art-1');
+
+      expect(mockAudioQueue.getJobs).toHaveBeenCalledWith([
+        'waiting',
+        'active',
+        'delayed',
+        'paused',
+      ]);
+    });
+
+    it('is true when a job matches both source type and source id', async () => {
+      mockAudioQueue.getJobs.mockResolvedValue([job('article', 'art-1')]);
+
+      await expect(
+        service.hasPendingAudioJob('article', 'art-1'),
+      ).resolves.toBe(true);
+    });
+
+    it('is false when jobs match only the source type or only the source id', async () => {
+      mockAudioQueue.getJobs.mockResolvedValue([
+        job('article', 'art-2'),
+        job('transcription', 'art-1'),
+      ]);
+
+      await expect(
+        service.hasPendingAudioJob('article', 'art-1'),
+      ).resolves.toBe(false);
+    });
+
+    it('is false without throwing when the queue scan rejects', async () => {
+      mockAudioQueue.getJobs.mockRejectedValue(new Error('redis unavailable'));
+
+      await expect(
+        service.hasPendingAudioJob('article', 'art-1'),
+      ).resolves.toBe(false);
+    });
   });
 
   describe('listActiveAndFailedJobs', () => {
@@ -192,6 +237,7 @@ describe('AudioJobService', () => {
             date: new Date(),
           },
           'active',
+          'stale reason from an earlier attempt',
         ),
       ]);
 
@@ -224,6 +270,223 @@ describe('AudioJobService', () => {
       const result = await service.listActiveAndFailedJobs();
 
       expect(result).toEqual([]);
+    });
+  });
+
+  describe('enqueueAudioJob', () => {
+    const data: GenerateAudioJobData = {
+      sourceType: 'article',
+      sourceId: 'article-1',
+      text: 'summary',
+      date: '2026-12-06',
+    };
+
+    it('adds the job with the given priority and delay and returns its JobInfo', async () => {
+      mockAudioQueue.add.mockResolvedValue({ id: 42 } as unknown as Job);
+
+      const result = await service.enqueueAudioJob(data, {
+        priority: 3,
+        delay: 1000,
+      });
+
+      expect(mockAudioQueue.add).toHaveBeenCalledWith(
+        GENERATE_AUDIO_JOB,
+        data,
+        { priority: 3, delay: 1000 },
+      );
+      expect(result).toStrictEqual({ jobId: '42', status: 'queued' });
+    });
+
+    it('returns as soon as the job is added, without reading it back from the queue', async () => {
+      mockAudioQueue.add.mockResolvedValue({ id: '7' } as unknown as Job);
+
+      const result = await service.enqueueAudioJob(data);
+
+      expect(mockAudioQueue.add).toHaveBeenCalledWith(
+        GENERATE_AUDIO_JOB,
+        data,
+        {},
+      );
+      expect(mockAudioQueue.getJob).not.toHaveBeenCalled();
+      expect(result).toStrictEqual({ jobId: '7', status: 'queued' });
+    });
+
+    it('rethrows when the queue rejects the job', async () => {
+      const failure = new Error('queue down');
+      mockAudioQueue.add.mockRejectedValue(failure);
+
+      await expect(service.enqueueAudioJob(data)).rejects.toBe(failure);
+    });
+  });
+
+  describe('enqueueAudioJobIfNotDuplicate', () => {
+    const data: GenerateAudioJobData = {
+      sourceType: 'transcription',
+      sourceId: 'tr-1',
+      text: 'summary',
+      date: '2026-12-06',
+    };
+    const lockKey = 'audio:enqueue-lock:transcription:tr-1';
+    const redisClient = { set: jest.fn(), del: jest.fn() };
+
+    beforeEach(() => {
+      redisClient.set.mockReset();
+      redisClient.del.mockReset().mockResolvedValue(1);
+      mockRedisService.getClient.mockReturnValue(
+        redisClient as unknown as ReturnType<RedisService['getClient']>,
+      );
+    });
+
+    it('returns null without touching the queue when the lock is held', async () => {
+      redisClient.set.mockResolvedValue(null);
+
+      const result = await service.enqueueAudioJobIfNotDuplicate(data);
+
+      expect(redisClient.set).toHaveBeenCalledWith(
+        lockKey,
+        '1',
+        'EX',
+        60,
+        'NX',
+      );
+      expect(result).toBeNull();
+      expect(mockAudioQueue.getJobs).not.toHaveBeenCalled();
+      expect(mockAudioQueue.add).not.toHaveBeenCalled();
+      expect(redisClient.del).not.toHaveBeenCalled();
+    });
+
+    it('returns null and releases the lock when a job for the source is pending', async () => {
+      redisClient.set.mockResolvedValue('OK');
+      mockAudioQueue.getJobs.mockResolvedValue([fakeJob(data, 'waiting')]);
+
+      const result = await service.enqueueAudioJobIfNotDuplicate(data);
+
+      expect(result).toBeNull();
+      expect(mockAudioQueue.add).not.toHaveBeenCalled();
+      expect(redisClient.del).toHaveBeenCalledWith(lockKey);
+    });
+
+    it('enqueues, returns the JobInfo and releases the lock when no job is pending', async () => {
+      redisClient.set.mockResolvedValue('OK');
+      mockAudioQueue.getJobs.mockResolvedValue([
+        fakeJob({ ...data, sourceId: 'other' }, 'waiting'),
+      ]);
+      mockAudioQueue.add.mockResolvedValue({ id: '9' } as unknown as Job);
+
+      const result = await service.enqueueAudioJobIfNotDuplicate(data, {
+        priority: 1,
+      });
+
+      expect(mockAudioQueue.add).toHaveBeenCalledWith(
+        GENERATE_AUDIO_JOB,
+        data,
+        { priority: 1 },
+      );
+      expect(result).toStrictEqual({ jobId: '9', status: 'queued' });
+      expect(redisClient.del).toHaveBeenCalledWith(lockKey);
+    });
+
+    it('releases the lock when enqueueing throws', async () => {
+      redisClient.set.mockResolvedValue('OK');
+      mockAudioQueue.getJobs.mockResolvedValue([]);
+      mockAudioQueue.add.mockRejectedValue(new Error('queue down'));
+
+      await expect(service.enqueueAudioJobIfNotDuplicate(data)).rejects.toThrow(
+        'queue down',
+      );
+      expect(redisClient.del).toHaveBeenCalledWith(lockKey);
+    });
+  });
+
+  describe('getJobStatus', () => {
+    const data: GenerateAudioJobData = {
+      sourceType: 'article',
+      sourceId: 'art-1',
+      text: 't',
+      date: '2026-12-06',
+    };
+    const statusJob = (
+      state: JobState,
+      fields: Partial<Pick<Job, 'failedReason' | 'progress' | 'returnvalue'>>,
+    ) =>
+      ({
+        id: 5,
+        data,
+        ...fields,
+        getState: jest.fn().mockResolvedValue(state),
+      }) as unknown as Job;
+
+    it('maps a completed job, carrying its progress and result', async () => {
+      mockAudioQueue.getJob.mockResolvedValue(
+        statusJob('completed', {
+          progress: 100,
+          returnvalue: { audioKey: 'a.mp3', duration: 12 },
+        }),
+      );
+
+      const result = await service.getJobStatus('5');
+
+      expect(mockAudioQueue.getJob).toHaveBeenCalledWith('5');
+      expect(result).toStrictEqual({
+        jobId: '5',
+        state: 'completed',
+        progress: 100,
+        result: { audioKey: 'a.mp3', duration: 12 },
+        error: undefined,
+        data,
+      });
+    });
+
+    it('maps a failed job to failed with its failedReason', async () => {
+      mockAudioQueue.getJob.mockResolvedValue(
+        statusJob('failed', { failedReason: 'tts error' }),
+      );
+
+      const result = await service.getJobStatus('5');
+
+      expect(result).toEqual(
+        expect.objectContaining({ state: 'failed', error: 'tts error' }),
+      );
+    });
+
+    it('maps a failed job to failed even without a failedReason', async () => {
+      mockAudioQueue.getJob.mockResolvedValue(statusJob('failed', {}));
+
+      const result = await service.getJobStatus('5');
+
+      expect(result).toEqual(expect.objectContaining({ state: 'failed' }));
+    });
+
+    it('maps a job in any other state to failed when it carries a failedReason', async () => {
+      mockAudioQueue.getJob.mockResolvedValue(
+        statusJob('waiting', { failedReason: 'earlier attempt failed' }),
+      );
+
+      const result = await service.getJobStatus('5');
+
+      expect(result).toEqual(expect.objectContaining({ state: 'failed' }));
+    });
+
+    it('maps a job in any other state without a failedReason to unknown with progress 0', async () => {
+      mockAudioQueue.getJob.mockResolvedValue(statusJob('active', {}));
+
+      const result = await service.getJobStatus('5');
+
+      expect(result).toEqual(
+        expect.objectContaining({ state: 'unknown', progress: 0 }),
+      );
+    });
+
+    it('returns null when the job does not exist', async () => {
+      mockAudioQueue.getJob.mockResolvedValue(undefined);
+
+      await expect(service.getJobStatus('5')).resolves.toBeNull();
+    });
+
+    it('returns null without throwing when the queue lookup rejects', async () => {
+      mockAudioQueue.getJob.mockRejectedValue(new Error('redis unavailable'));
+
+      await expect(service.getJobStatus('5')).resolves.toBeNull();
     });
   });
 });
