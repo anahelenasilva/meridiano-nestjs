@@ -46,11 +46,12 @@ client and every other Nest module stay Promise-based.
   error in `cause`. Chat goes through `AiService.callChatOrThrow` in
   `Effect.tryPromise`, since `callChat` returns `null` and loses the reason. The
   chunk loop is a sequential `Effect.forEach`. Only `StructureExtractionFailed`
-  sends chunked mode to simple chunking (`Effect.catchTag`); a failure after the
-  chunks were summarised used to re-summarise every chunk. `processTranscript`
-  still returns a Promise to `YoutubeTranscriptionProcessor`, running its program
-  through `runPromiseOrThrow`, so the job rejects with the tagged error and BullMQ
-  retries it.
+  sends chunked mode to simple chunking (`Effect.catchTag`). Before, any error
+  that was not a `TranscriptChunkingError`, such as a Redis write failing after
+  the chunks were summarised, fell back and re-summarised every chunk.
+  `processTranscript` still returns a Promise to `YoutubeTranscriptionProcessor`,
+  running its program through `runPromiseOrThrow`, so the job rejects with the
+  tagged error and BullMQ retries it.
 - **Typed provider errors.** `toProviderError` maps the SDKs' error classes to five
   tags: `RateLimited` (`RateLimitError`), `ProviderUnreachable`
   (`APIConnectionError`, or a `FetchError` whose `code` is `ECONNRESET`,
