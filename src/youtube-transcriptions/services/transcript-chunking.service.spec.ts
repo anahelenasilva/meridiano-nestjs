@@ -1,51 +1,34 @@
-import { mock } from 'jest-mock-extended';
-import { AiService } from '../../ai/ai.service';
-import { ConfigService } from '../../config/config.service';
-import { RedisService } from '@libs/redis';
+import { Effect, Either } from 'effect';
 import {
-  StructureExtractionError,
-  TranscriptChunkingError,
+  ChunkStorageFailed,
+  StructureExtractionFailed,
+  SynthesisFailed,
 } from '../errors/transcript-chunking.errors';
 import {
   TranscriptChunkingService,
   VideoStructure,
 } from './transcript-chunking.service';
+import { defaultChunkingConfig, makeChunkingService } from './test-helpers';
 
 describe('TranscriptChunkingService', () => {
   let service: TranscriptChunkingService;
-  const mockAiService = mock<AiService>();
-  const mockConfigService = mock<ConfigService>();
-  const mockRedisService = mock<RedisService>();
-  const mockRedisClient = {
-    setex: jest.fn().mockResolvedValue(undefined),
-    get: jest.fn().mockResolvedValue(null),
-    del: jest.fn().mockResolvedValue(undefined),
-  };
+  let mockAiService: ReturnType<typeof makeChunkingService>['aiService'];
+  let mockConfigService: ReturnType<
+    typeof makeChunkingService
+  >['configService'];
+  let mockRedisClient: ReturnType<typeof makeChunkingService>['redisClient'];
 
   const transcriptionId = 'test-transcription-id';
   const jobId = 'test-job-id';
   const channelId = 'test-channel-id';
 
-  const defaultChunkingConfig = {
-    maxTranscriptionTokens: 100000,
-    transcriptionChunkSize: 50000,
-    transcriptionChunkOverlap: 500,
-  };
-
   beforeEach(() => {
-    jest.clearAllMocks();
-
-    mockConfigService.getYoutubeTranscriptionsChunkingConfig.mockReturnValue(
-      defaultChunkingConfig,
-    );
-    mockConfigService.getProcessingModeForChannel.mockReturnValue('chunked');
-    mockRedisService.getClient.mockReturnValue(mockRedisClient as never);
-
-    service = new TranscriptChunkingService(
-      mockConfigService,
-      mockAiService,
-      mockRedisService,
-    );
+    ({
+      service,
+      aiService: mockAiService,
+      configService: mockConfigService,
+      redisClient: mockRedisClient,
+    } = makeChunkingService());
   });
 
   describe('needsChunking', () => {
@@ -163,64 +146,171 @@ describe('TranscriptChunkingService', () => {
       crossReferences: [{ from: 0, to: 1, description: 'reference' }],
     });
 
-    it('extracts and parses video structure', async () => {
-      mockAiService.callChat.mockResolvedValue(validStructureJson);
-
-      const result = await service.extractStructure(
-        'Transcript text',
-        transcriptionId,
+    const extract = (text = 'Transcript text') =>
+      Effect.runPromise(
+        Effect.either(service.extractStructure(text, transcriptionId)),
       );
 
-      expect(result.sections).toHaveLength(2);
-      expect(result.keyThemes).toHaveLength(2);
-      expect(result.crossReferences).toHaveLength(1);
+    const failureOf = async (text?: string) => {
+      const result = await extract(text);
+      if (Either.isRight(result)) throw new Error('Expected a failure');
+      return result.left;
+    };
+
+    it('extracts and parses video structure', async () => {
+      mockAiService.callChatOrThrow.mockResolvedValue(validStructureJson);
+
+      const result = await extract();
+
+      expect(result).toStrictEqual(
+        Either.right({
+          sections: [
+            { title: 'Introduction', startPhrase: 'Welcome to the video' },
+            { title: 'Main Topic', startPhrase: 'Let us discuss' },
+          ],
+          keyThemes: ['theme1', 'theme2'],
+          crossReferences: [{ from: 0, to: 1, description: 'reference' }],
+        }),
+      );
     });
 
-    it('throws StructureExtractionError on empty response', async () => {
-      mockAiService.callChat.mockResolvedValue(null);
+    it('defaults missing keyThemes and crossReferences to empty arrays', async () => {
+      mockAiService.callChatOrThrow.mockResolvedValue(
+        'Here it is: {"sections": []} done',
+      );
 
-      await expect(
-        service.extractStructure('Transcript text', transcriptionId),
-      ).rejects.toThrow(StructureExtractionError);
+      const result = await extract();
+
+      expect(result).toStrictEqual(
+        Either.right({ sections: [], keyThemes: [], crossReferences: [] }),
+      );
     });
 
-    it('throws StructureExtractionError when no JSON found', async () => {
-      mockAiService.callChat.mockResolvedValue('No JSON here, just text');
+    it('fails with the provider error as cause when the chat call rejects', async () => {
+      const providerError = new Error('429 Rate limit reached');
+      mockAiService.callChatOrThrow.mockRejectedValue(providerError);
 
-      await expect(
-        service.extractStructure('Transcript text', transcriptionId),
-      ).rejects.toThrow(StructureExtractionError);
+      const error = await failureOf();
+
+      expect(error).toBeInstanceOf(StructureExtractionFailed);
+      expect(error.cause).toBe(providerError);
+      expect(error.message).toBe(
+        `Structure extraction failed for transcription ${transcriptionId}: Structure extraction call failed: 429 Rate limit reached`,
+      );
     });
 
-    it('throws StructureExtractionError on invalid JSON structure', async () => {
-      mockAiService.callChat.mockResolvedValue('{"notSections": []}');
+    it('fails without a cause on an empty response', async () => {
+      mockAiService.callChatOrThrow.mockResolvedValue('');
 
-      await expect(
-        service.extractStructure('Transcript text', transcriptionId),
-      ).rejects.toThrow(StructureExtractionError);
+      const error = await failureOf();
+
+      expect(error).toMatchObject({
+        _tag: 'StructureExtractionFailed',
+        transcriptionId,
+        reason: 'Structure extraction returned empty response',
+      });
+      expect(error.cause).toBeUndefined();
+      expect(error.message).toBe(
+        `Structure extraction failed for transcription ${transcriptionId}: Structure extraction returned empty response`,
+      );
+    });
+
+    it('fails when no JSON is found, keeping the raw output', async () => {
+      mockAiService.callChatOrThrow.mockResolvedValue(
+        'No JSON here, just text',
+      );
+
+      const error = await failureOf();
+
+      expect(error).toMatchObject({
+        _tag: 'StructureExtractionFailed',
+        reason: 'No JSON object found in response',
+        rawOutput: 'No JSON here, just text',
+      });
+    });
+
+    it('fails when the sections array is missing', async () => {
+      mockAiService.callChatOrThrow.mockResolvedValue('{"notSections": []}');
+
+      const error = await failureOf();
+
+      expect(error).toMatchObject({
+        _tag: 'StructureExtractionFailed',
+        reason: 'Invalid structure: missing or invalid sections array',
+        rawOutput: '{"notSections": []}',
+      });
+    });
+
+    it('fails when sections is not an array', async () => {
+      mockAiService.callChatOrThrow.mockResolvedValue('{"sections": "intro"}');
+
+      const error = await failureOf();
+
+      expect(error).toMatchObject({
+        reason: 'Invalid structure: missing or invalid sections array',
+      });
+    });
+
+    it('fails with the parse error as cause on malformed JSON', async () => {
+      mockAiService.callChatOrThrow.mockResolvedValue('{"sections": [}');
+
+      const error = await failureOf();
+
+      expect(error).toMatchObject({
+        _tag: 'StructureExtractionFailed',
+        reason: 'Failed to parse structure JSON',
+        rawOutput: '{"sections": [}',
+      });
+      expect(error.cause).toBeInstanceOf(SyntaxError);
     });
 
     it('truncates long transcripts before sending to AI', async () => {
       const veryLongText = 'word '.repeat(200000);
-      mockAiService.callChat.mockResolvedValue(validStructureJson);
+      mockAiService.callChatOrThrow.mockResolvedValue(validStructureJson);
 
-      await service.extractStructure(veryLongText, transcriptionId);
+      await extract(veryLongText);
 
-      const prompt = mockAiService.callChat.mock.calls[0][0];
+      const prompt = mockAiService.callChatOrThrow.mock.calls[0][0];
       expect(prompt.length).toBeLessThan(veryLongText.length);
     });
   });
 
   describe('Redis storage', () => {
+    const key = `transcript:chunk:${transcriptionId}:${jobId}`;
+
     it('stores chunk summaries in Redis', async () => {
       const summaries = ['summary1', 'summary2'];
 
-      await service.storeChunkSummaries(transcriptionId, jobId, summaries);
+      await Effect.runPromise(
+        service.storeChunkSummaries(transcriptionId, jobId, summaries),
+      );
 
       expect(mockRedisClient.setex).toHaveBeenCalledWith(
-        `transcript:chunk:${transcriptionId}:${jobId}`,
+        key,
         24 * 60 * 60,
         JSON.stringify(summaries),
+      );
+    });
+
+    it('fails with ChunkStorageFailed when the store write rejects', async () => {
+      const redisError = new Error('READONLY');
+      mockRedisClient.setex.mockRejectedValueOnce(redisError);
+
+      const result = await Effect.runPromise(
+        Effect.either(
+          service.storeChunkSummaries(transcriptionId, jobId, ['summary']),
+        ),
+      );
+
+      expect(result).toStrictEqual(
+        Either.left(
+          new ChunkStorageFailed({
+            transcriptionId,
+            jobId,
+            operation: 'store',
+            cause: redisError,
+          }),
+        ),
       );
     });
 
@@ -234,6 +324,7 @@ describe('TranscriptChunkingService', () => {
       );
 
       expect(result).toEqual(summaries);
+      expect(mockRedisClient.get).toHaveBeenCalledWith(key);
     });
 
     it('returns null when no stored summaries exist', async () => {
@@ -259,10 +350,30 @@ describe('TranscriptChunkingService', () => {
     });
 
     it('clears chunk summaries from Redis', async () => {
-      await service.clearChunkSummaries(transcriptionId, jobId);
+      await Effect.runPromise(
+        service.clearChunkSummaries(transcriptionId, jobId),
+      );
 
-      expect(mockRedisClient.del).toHaveBeenCalledWith(
-        `transcript:chunk:${transcriptionId}:${jobId}`,
+      expect(mockRedisClient.del).toHaveBeenCalledWith(key);
+    });
+
+    it('fails with ChunkStorageFailed when the clear write rejects', async () => {
+      const redisError = new Error('Connection is closed.');
+      mockRedisClient.del.mockRejectedValueOnce(redisError);
+
+      const result = await Effect.runPromise(
+        Effect.either(service.clearChunkSummaries(transcriptionId, jobId)),
+      );
+
+      expect(result).toStrictEqual(
+        Either.left(
+          new ChunkStorageFailed({
+            transcriptionId,
+            jobId,
+            operation: 'clear',
+            cause: redisError,
+          }),
+        ),
       );
     });
   });
@@ -273,227 +384,82 @@ describe('TranscriptChunkingService', () => {
         { title: 'Section 1', startPhrase: 'First' },
         { title: 'Section 2', startPhrase: 'Second' },
       ],
-      keyThemes: ['theme1'],
+      keyThemes: ['theme1', 'theme2'],
       crossReferences: [],
     };
 
-    it('synthesizes summaries with structure context', async () => {
-      const summaries = ['Summary of section 1', 'Summary of section 2'];
-      mockAiService.callChat.mockResolvedValue('Final synthesized summary');
-
-      const result = await service.synthesizeSummaries(
-        summaries,
-        mockStructure,
-        transcriptionId,
-        jobId,
+    const synthesize = (summaries: string[], customPrompt?: string) =>
+      Effect.runPromise(
+        Effect.either(
+          service.synthesizeSummaries(
+            summaries,
+            mockStructure,
+            transcriptionId,
+            jobId,
+            customPrompt,
+          ),
+        ),
       );
 
-      expect(result).toBe('Final synthesized summary');
-      expect(mockAiService.callChat).toHaveBeenCalled();
+    it('synthesizes summaries with structure context', async () => {
+      mockAiService.callChatOrThrow.mockResolvedValue(
+        'Final synthesized summary',
+      );
+
+      const result = await synthesize([
+        'Summary of section 1',
+        'Summary of section 2',
+      ]);
+
+      expect(result).toStrictEqual(Either.right('Final synthesized summary'));
+      const prompt = mockAiService.callChatOrThrow.mock.calls[0][0];
+      expect(prompt).toContain(
+        'Key Themes: theme1, theme2\nSections:\n1. Section 1\n2. Section 2',
+      );
+      expect(prompt).toContain(
+        '## Section 1\nSummary of section 1\n\n## Section 2\nSummary of section 2',
+      );
     });
 
     it('includes custom prompt in synthesis', async () => {
-      mockAiService.callChat.mockResolvedValue('Final summary');
+      mockAiService.callChatOrThrow.mockResolvedValue('Final summary');
 
-      await service.synthesizeSummaries(
-        ['summary'],
-        mockStructure,
-        transcriptionId,
-        jobId,
-        'Focus on technical details',
-      );
+      await synthesize(['summary'], 'Focus on technical details');
 
-      const prompt = mockAiService.callChat.mock.calls[0][0];
+      const prompt = mockAiService.callChatOrThrow.mock.calls[0][0];
       expect(prompt).toContain(
         'Additional instructions: Focus on technical details',
       );
     });
 
-    it('throws TranscriptChunkingError on empty response', async () => {
-      mockAiService.callChat.mockResolvedValue(null);
+    it('fails with SynthesisFailed and no cause on an empty response', async () => {
+      mockAiService.callChatOrThrow.mockResolvedValue('');
 
-      await expect(
-        service.synthesizeSummaries(
-          ['summary'],
-          mockStructure,
-          transcriptionId,
-          jobId,
+      const result = await synthesize(['summary']);
+
+      expect(result).toStrictEqual(
+        Either.left(
+          new SynthesisFailed({ transcriptionId, jobId, cause: undefined }),
         ),
-      ).rejects.toThrow(TranscriptChunkingError);
-    });
-  });
-
-  describe('processTranscript', () => {
-    const shortText = 'This is a short transcript.';
-
-    beforeEach(() => {
-      mockAiService.callChat.mockReset();
-    });
-
-    describe('full-context mode', () => {
-      beforeEach(() => {
-        mockConfigService.getProcessingModeForChannel.mockReturnValue(
-          'full-context',
-        );
-      });
-
-      it('processes transcript without chunking in full-context mode', async () => {
-        mockAiService.callChat.mockResolvedValue('Full context summary');
-
-        const result = await service.processTranscript(
-          shortText,
-          transcriptionId,
-          jobId,
-          channelId,
-        );
-
-        expect(result).toBe('Full context summary');
-        expect(mockAiService.callChat).toHaveBeenCalledTimes(1);
-      });
-
-      it('applies custom prompt in full-context mode', async () => {
-        mockAiService.callChat.mockResolvedValue('Summary');
-
-        await service.processTranscript(
-          shortText,
-          transcriptionId,
-          jobId,
-          channelId,
-          'Custom instructions',
-        );
-
-        const prompt = mockAiService.callChat.mock.calls[0][0];
-        expect(prompt).toContain(
-          'Additional instructions: Custom instructions',
-        );
-      });
-
-      it('inserts transcript text containing $ replacement patterns literally', async () => {
-        mockAiService.callChat.mockResolvedValue('Summary');
-
-        await service.processTranscript(
-          "costs $$5, $& and $' too",
-          transcriptionId,
-          jobId,
-          channelId,
-        );
-
-        const prompt = mockAiService.callChat.mock.calls[0][0];
-        expect(prompt).toContain("Transcription:\ncosts $$5, $& and $' too\n");
-      });
-
-      it('throws TranscriptChunkingError on empty response', async () => {
-        mockAiService.callChat.mockResolvedValue(null);
-
-        await expect(
-          service.processTranscript(
-            shortText,
-            transcriptionId,
-            jobId,
-            channelId,
-          ),
-        ).rejects.toThrow(TranscriptChunkingError);
+      );
+      expect(result).toMatchObject({
+        left: {
+          message: `Synthesis failed for transcription ${transcriptionId}: empty response`,
+        },
       });
     });
 
-    describe('chunked mode', () => {
-      const validStructureJson = JSON.stringify({
-        sections: [{ title: 'Section 1', startPhrase: 'Start' }],
-        keyThemes: ['theme1'],
-        crossReferences: [],
-      });
+    it('fails with the provider error as cause', async () => {
+      const providerError = new Error('Request timed out.');
+      mockAiService.callChatOrThrow.mockRejectedValue(providerError);
 
-      beforeEach(() => {
-        mockConfigService.getProcessingModeForChannel.mockReturnValue(
-          'chunked',
-        );
-        mockConfigService.getYoutubeTranscriptionsChunkingConfig.mockReturnValue(
-          {
-            maxTranscriptionTokens: 100,
-            transcriptionChunkSize: 100,
-            transcriptionChunkOverlap: 10,
-          },
-        );
-      });
+      const result = await synthesize(['summary']);
 
-      it('extracts structure and processes chunks', async () => {
-        const longText =
-          'This is sentence one. This is sentence two. This is sentence three. This is sentence four.';
-        mockAiService.callChat
-          .mockResolvedValueOnce(validStructureJson)
-          .mockResolvedValueOnce('Chunk 1 summary')
-          .mockResolvedValueOnce('Final synthesized summary');
-
-        const result = await service.processTranscript(
-          longText,
-          transcriptionId,
-          jobId,
-          channelId,
-        );
-
-        expect(result).toBe('Final synthesized summary');
-        expect(mockAiService.callChat).toHaveBeenCalledTimes(3);
-      });
-
-      it('applies custom prompt to chunk summaries', async () => {
-        const longText =
-          'This is sentence one. This is sentence two. This is sentence three.';
-        mockAiService.callChat
-          .mockResolvedValueOnce(validStructureJson)
-          .mockResolvedValueOnce('Chunk summary')
-          .mockResolvedValueOnce('Final summary');
-
-        await service.processTranscript(
-          longText,
-          transcriptionId,
-          jobId,
-          channelId,
-          'Focus on key points',
-        );
-
-        const chunkPrompt = mockAiService.callChat.mock.calls[1][0];
-        expect(chunkPrompt).toContain(
-          'Additional instructions: Focus on key points',
-        );
-      });
-
-      it('stores partial results on chunk failure', async () => {
-        const longText =
-          'This is sentence one. This is sentence two. This is sentence three.';
-        mockAiService.callChat
-          .mockResolvedValueOnce(validStructureJson)
-          .mockResolvedValueOnce('Chunk 1 summary')
-          .mockResolvedValueOnce(null);
-
-        await expect(
-          service.processTranscript(
-            longText,
-            transcriptionId,
-            jobId,
-            channelId,
-          ),
-        ).rejects.toThrow(TranscriptChunkingError);
-
-        expect(mockRedisClient.setex).toHaveBeenCalled();
-      });
-
-      it('falls back to simple chunking on structure extraction failure', async () => {
-        const longText =
-          'This is sentence one. This is sentence two. This is sentence three.';
-        mockAiService.callChat
-          .mockRejectedValueOnce(new Error('Structure extraction failed'))
-          .mockResolvedValueOnce('Chunk summary')
-          .mockResolvedValueOnce('Final summary');
-
-        const result = await service.processTranscript(
-          longText,
-          transcriptionId,
-          jobId,
-          channelId,
-        );
-
-        expect(result).toBe('Final summary');
-      });
+      expect(result).toStrictEqual(
+        Either.left(
+          new SynthesisFailed({ transcriptionId, jobId, cause: providerError }),
+        ),
+      );
     });
   });
 });

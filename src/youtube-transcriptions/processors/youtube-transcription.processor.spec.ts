@@ -6,7 +6,7 @@ import { mock } from 'jest-mock-extended';
 import { Job, Queue } from 'bullmq';
 import { AiService } from '../../ai/ai.service';
 import { ConfigService } from '../../config/config.service';
-import { TranscriptChunkingError } from '../errors/transcript-chunking.errors';
+import { ChunkSummaryFailed } from '../errors/transcript-chunking.errors';
 import { TranscriptChunkingService } from '../services/transcript-chunking.service';
 import { YoutubeTranscriptionsService } from '../services/youtube-transcriptions.service';
 import { YoutubeTranscriptionProcessor } from './youtube-transcription.processor';
@@ -127,11 +127,11 @@ describe('YoutubeTranscriptionProcessor', () => {
     it('fails the job when the provider errors on the chunked path', async () => {
       mockTranscriptChunkingService.needsChunking.mockReturnValue(true);
       mockTranscriptChunkingService.processTranscript.mockRejectedValue(
-        new TranscriptChunkingError(
-          'Chunk 1 processing failed',
+        new ChunkSummaryFailed({
           transcriptionId,
-          'job-1',
-        ),
+          jobId: 'job-1',
+          chunkNumber: 1,
+        }),
       );
 
       await expect(

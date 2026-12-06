@@ -1,6 +1,8 @@
 import { RedisService } from '@libs/redis';
 import { Injectable } from '@nestjs/common';
+import { Effect } from 'effect';
 import { AiService } from '../../ai/ai.service';
+import { runPromiseOrThrow } from '../../ai/run-effect';
 import { ProcessingMode } from '../../config/config.entity';
 import { ConfigService } from '../../config/config.service';
 import {
@@ -17,8 +19,13 @@ import {
   truncateToChatTokens,
 } from '../../shared/helpers/token-estimation';
 import {
-  StructureExtractionError,
-  TranscriptChunkingError,
+  ChunkStorageFailed,
+  ChunkStorageOperation,
+  ChunkSummaryFailed,
+  FullContextSummaryFailed,
+  StructureExtractionFailed,
+  SynthesisFailed,
+  TranscriptChunkingFailure,
 } from '../errors/transcript-chunking.errors';
 
 export type VideoStructure = {
@@ -61,62 +68,67 @@ export class TranscriptChunkingService {
     return this.configService.getProcessingModeForChannel(channelId);
   }
 
-  async extractStructure(
+  extractStructure(
     transcriptText: string,
     transcriptionId: string,
-  ): Promise<VideoStructure> {
-    // Truncate for structure extraction to avoid API limits
-    // Structure extraction only needs themes and section markers, not full content
-    const truncatedText = truncateToChatTokens(transcriptText, 50000);
+  ): Effect.Effect<VideoStructure, StructureExtractionFailed> {
+    return Effect.gen(this, function* () {
+      // Structure extraction only needs themes and section markers, so a
+      // truncated transcript keeps the call inside the provider's limits.
+      const truncatedText = truncateToChatTokens(transcriptText, 50000);
 
-    const prompt = fillPromptTemplate(structureExtractionPrompt, {
-      article_content: truncatedText,
+      const prompt = fillPromptTemplate(structureExtractionPrompt, {
+        article_content: truncatedText,
+      });
+
+      const response = yield* this.chat(
+        prompt,
+        (cause) =>
+          new StructureExtractionFailed({
+            transcriptionId,
+            reason:
+              cause === undefined
+                ? 'Structure extraction returned empty response'
+                : 'Structure extraction call failed',
+            cause,
+          }),
+      );
+
+      return yield* this.parseStructure(response, transcriptionId);
     });
+  }
 
-    const response = await this.aiService.callChat(prompt);
-
-    if (!response) {
-      throw new StructureExtractionError(
-        'Structure extraction returned empty response',
+  private parseStructure(
+    response: string,
+    transcriptionId: string,
+  ): Effect.Effect<VideoStructure, StructureExtractionFailed> {
+    const failed = (reason: string, cause?: unknown) =>
+      new StructureExtractionFailed({
         transcriptionId,
-      );
+        reason,
+        rawOutput: response,
+        cause,
+      });
+
+    const jsonMatch = response.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      return Effect.fail(failed('No JSON object found in response'));
     }
 
-    try {
-      const jsonMatch = response.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) {
-        throw new StructureExtractionError(
-          'No JSON object found in response',
-          transcriptionId,
-          response,
-        );
-      }
-
-      const parsed = JSON.parse(jsonMatch[0]) as VideoStructure;
-
-      if (!parsed.sections || !Array.isArray(parsed.sections)) {
-        throw new StructureExtractionError(
-          'Invalid structure: missing or invalid sections array',
-          transcriptionId,
-          response,
-        );
-      }
-
-      return {
-        sections: parsed.sections || [],
-        keyThemes: parsed.keyThemes || [],
-        crossReferences: parsed.crossReferences || [],
-      };
-    } catch (error) {
-      if (error instanceof StructureExtractionError) {
-        throw error;
-      }
-      throw new StructureExtractionError(
-        `Failed to parse structure JSON: ${error instanceof Error ? error.message : String(error)}`,
-        transcriptionId,
-        response,
-      );
-    }
+    return Effect.try({
+      try: () => JSON.parse(jsonMatch[0]) as Partial<VideoStructure> | null,
+      catch: (cause) => failed('Failed to parse structure JSON', cause),
+    }).pipe(
+      Effect.filterOrFail(
+        (parsed) => Array.isArray(parsed?.sections),
+        () => failed('Invalid structure: missing or invalid sections array'),
+      ),
+      Effect.map((parsed) => ({
+        sections: parsed?.sections ?? [],
+        keyThemes: parsed?.keyThemes ?? [],
+        crossReferences: parsed?.crossReferences ?? [],
+      })),
+    );
   }
 
   splitIntoChunks(transcriptText: string): TranscriptChunk[] {
@@ -214,14 +226,38 @@ export class TranscriptChunkingService {
     return `${REDIS_KEY_PREFIX}:${transcriptionId}:${jobId}`;
   }
 
-  async storeChunkSummaries(
+  storeChunkSummaries(
     transcriptionId: string,
     jobId: string,
     summaries: string[],
-  ): Promise<void> {
-    const key = this.getRedisKey(transcriptionId, jobId);
-    const client = this.redisService.getClient();
-    await client.setex(key, REDIS_TTL_SECONDS, JSON.stringify(summaries));
+  ): Effect.Effect<void, ChunkStorageFailed> {
+    return this.writeChunkSummaries(transcriptionId, jobId, 'store', (key) =>
+      this.redisService
+        .getClient()
+        .setex(key, REDIS_TTL_SECONDS, JSON.stringify(summaries)),
+    );
+  }
+
+  clearChunkSummaries(
+    transcriptionId: string,
+    jobId: string,
+  ): Effect.Effect<void, ChunkStorageFailed> {
+    return this.writeChunkSummaries(transcriptionId, jobId, 'clear', (key) =>
+      this.redisService.getClient().del(key),
+    );
+  }
+
+  private writeChunkSummaries(
+    transcriptionId: string,
+    jobId: string,
+    operation: ChunkStorageOperation,
+    write: (key: string) => Promise<unknown>,
+  ): Effect.Effect<void, ChunkStorageFailed> {
+    return Effect.tryPromise({
+      try: () => write(this.getRedisKey(transcriptionId, jobId)),
+      catch: (cause) =>
+        new ChunkStorageFailed({ transcriptionId, jobId, operation, cause }),
+    }).pipe(Effect.asVoid);
   }
 
   async getStoredChunkSummaries(
@@ -243,67 +279,99 @@ export class TranscriptChunkingService {
     }
   }
 
-  async clearChunkSummaries(
-    transcriptionId: string,
-    jobId: string,
-  ): Promise<void> {
-    const key = this.getRedisKey(transcriptionId, jobId);
-    const client = this.redisService.getClient();
-    await client.del(key);
-  }
-
-  async synthesizeSummaries(
+  synthesizeSummaries(
     summaries: string[],
     structure: VideoStructure,
     transcriptionId: string,
     jobId: string,
     customPrompt?: string | null,
-  ): Promise<string> {
-    const sectionsOverview = structure.sections
-      .map((s, i) => `${i + 1}. ${s.title}`)
-      .join('\n');
+  ): Effect.Effect<string, SynthesisFailed> {
+    return Effect.suspend(() => {
+      const sectionsOverview = structure.sections
+        .map((s, i) => `${i + 1}. ${s.title}`)
+        .join('\n');
 
-    const videoStructure = `Key Themes: ${structure.keyThemes.join(', ')}\nSections:\n${sectionsOverview}`;
+      const videoStructure = `Key Themes: ${structure.keyThemes.join(', ')}\nSections:\n${sectionsOverview}`;
 
-    const chunkSummaries = summaries
-      .map((s, i) => `## Section ${i + 1}\n${s}`)
-      .join('\n\n');
+      const chunkSummaries = summaries
+        .map((s, i) => `## Section ${i + 1}\n${s}`)
+        .join('\n\n');
 
-    const basePrompt = fillPromptTemplate(synthesisWithStructurePrompt, {
-      video_structure: videoStructure,
-      chunk_summaries: chunkSummaries,
-    });
+      const basePrompt = fillPromptTemplate(synthesisWithStructurePrompt, {
+        video_structure: videoStructure,
+        chunk_summaries: chunkSummaries,
+      });
 
-    const prompt = buildFinalPrompt(basePrompt, customPrompt);
-
-    const result = await this.aiService.callChat(prompt);
-
-    if (!result) {
-      throw new TranscriptChunkingError(
-        'Synthesis returned empty response',
-        transcriptionId,
-        jobId,
+      return this.chat(
+        buildFinalPrompt(basePrompt, customPrompt),
+        (cause) => new SynthesisFailed({ transcriptionId, jobId, cause }),
       );
-    }
-
-    return result;
+    });
   }
 
-  async processTranscript(
+  /**
+   * Runs the program at the BullMQ boundary, so any failure still rejects with
+   * its tagged error and the worker retries the job.
+   */
+  processTranscript(
     transcriptText: string,
     transcriptionId: string,
     jobId: string,
     channelId: string,
     customPrompt?: string | null,
   ): Promise<string> {
-    const processingMode = this.getProcessingMode(channelId);
+    return runPromiseOrThrow(
+      Effect.suspend((): Effect.Effect<string, TranscriptChunkingFailure> => {
+        const processingMode = this.getProcessingMode(channelId);
+        if (processingMode === 'full-context') {
+          return this.processFullContext(
+            transcriptText,
+            transcriptionId,
+            jobId,
+            customPrompt,
+          );
+        }
+        return this.processStructureAware(
+          transcriptText,
+          transcriptionId,
+          jobId,
+          customPrompt,
+        ).pipe(
+          // Only a failed structure extraction falls back: any later failure
+          // happens after chunks were summarised, and simple chunking would
+          // summarise every chunk again.
+          Effect.catchTag('StructureExtractionFailed', (error) => {
+            console.error(
+              JSON.stringify({
+                event: 'transcript_structure_extraction_failed',
+                transcriptionId,
+                reason: error.message,
+              }),
+            );
+            return this.processSimpleChunked(
+              transcriptText,
+              transcriptionId,
+              jobId,
+              customPrompt,
+            );
+          }),
+        );
+      }),
+    );
+  }
 
-    if (processingMode === 'full-context') {
+  private processFullContext(
+    transcriptText: string,
+    transcriptionId: string,
+    jobId: string,
+    customPrompt?: string | null,
+  ): Effect.Effect<string, FullContextSummaryFailed> {
+    return Effect.suspend(() => {
       console.log(
         JSON.stringify({
           event: 'transcript_full_context_start',
           transcriptionId,
-          processingMode,
+          processingMode: 'full-context',
         }),
       );
 
@@ -311,34 +379,32 @@ export class TranscriptChunkingService {
       const basePrompt = fillPromptTemplate(transcriptionSummaryPrompt, {
         article_content: truncatedText,
       });
-      const prompt = buildFinalPrompt(basePrompt, customPrompt);
 
-      const result = await this.aiService.callChat(prompt);
+      return this.chat(
+        buildFinalPrompt(basePrompt, customPrompt),
+        (cause) =>
+          new FullContextSummaryFailed({ transcriptionId, jobId, cause }),
+      );
+    });
+  }
 
-      if (!result) {
-        throw new TranscriptChunkingError(
-          'Full-context processing returned empty response',
+  private processStructureAware(
+    transcriptText: string,
+    transcriptionId: string,
+    jobId: string,
+    customPrompt?: string | null,
+  ) {
+    return Effect.gen(this, function* () {
+      console.log(
+        JSON.stringify({
+          event: 'transcript_chunking_start',
           transcriptionId,
-          jobId,
-        );
-      }
+          processingMode: 'chunked',
+          estimatedTokens: estimateChatTokens(transcriptText),
+        }),
+      );
 
-      return result;
-    }
-
-    // Chunked mode with structure extraction
-    console.log(
-      JSON.stringify({
-        event: 'transcript_chunking_start',
-        transcriptionId,
-        processingMode,
-        estimatedTokens: estimateChatTokens(transcriptText),
-      }),
-    );
-
-    try {
-      // Step 1: Extract structure
-      const structure = await this.extractStructure(
+      const structure = yield* this.extractStructure(
         transcriptText,
         transcriptionId,
       );
@@ -352,9 +418,7 @@ export class TranscriptChunkingService {
         }),
       );
 
-      // Step 2: Split into chunks
       const chunks = this.splitIntoChunks(transcriptText);
-      const summaries: string[] = [];
 
       console.log(
         JSON.stringify({
@@ -365,67 +429,42 @@ export class TranscriptChunkingService {
         }),
       );
 
-      // Step 3: Summarize each chunk WITH structure context
-      for (let i = 0; i < chunks.length; i++) {
-        const startTime = Date.now();
-        const chunk = chunks[i];
+      const sectionsOverview = structure.sections
+        .map((s, idx) => `${idx + 1}. ${s.title}`)
+        .join('\n');
 
-        const sectionsOverview = structure.sections
-          .map((s, idx) => `${idx + 1}. ${s.title}`)
-          .join('\n');
+      const summaries = yield* this.summariseChunks(
+        chunks,
+        transcriptionId,
+        jobId,
+        'transcript_chunk_processed',
+        (chunk, i) => {
+          const relevantCrossRefs = structure.crossReferences
+            .filter(
+              (cr) =>
+                cr.from === i || cr.to === i || (cr.from <= i && cr.to >= i),
+            )
+            .map((cr) => cr.description)
+            .join('\n');
 
-        const relevantCrossRefs = structure.crossReferences
-          .filter(
-            (cr) =>
-              cr.from === i || cr.to === i || (cr.from <= i && cr.to >= i),
-          )
-          .map((cr) => cr.description)
-          .join('\n');
-
-        const baseChunkPrompt = fillPromptTemplate(
-          chunkSummaryWithStructurePrompt,
-          {
-            section_number: String(i + 1),
-            total_sections: String(chunks.length),
-            key_themes: structure.keyThemes.join(', '),
-            sections_overview: sectionsOverview,
-            cross_references: relevantCrossRefs || 'None',
-            chunk_content: chunk.text,
-          },
-        );
-
-        const prompt = buildFinalPrompt(baseChunkPrompt, customPrompt);
-
-        const summary = await this.aiService.callChat(prompt);
-
-        if (!summary) {
-          // Store partial results for retry
-          await this.storeChunkSummaries(transcriptionId, jobId, summaries);
-          throw new TranscriptChunkingError(
-            `Chunk ${i + 1} processing failed`,
-            transcriptionId,
-            jobId,
+          const baseChunkPrompt = fillPromptTemplate(
+            chunkSummaryWithStructurePrompt,
+            {
+              section_number: String(i + 1),
+              total_sections: String(chunks.length),
+              key_themes: structure.keyThemes.join(', '),
+              sections_overview: sectionsOverview,
+              cross_references: relevantCrossRefs || 'None',
+              chunk_content: chunk.text,
+            },
           );
-        }
+          return buildFinalPrompt(baseChunkPrompt, customPrompt);
+        },
+      );
 
-        summaries.push(summary);
+      yield* this.storeChunkSummaries(transcriptionId, jobId, summaries);
 
-        console.log(
-          JSON.stringify({
-            event: 'transcript_chunk_processed',
-            transcriptionId,
-            chunkIndex: i,
-            chunkTokens: chunk.tokenCount,
-            processingTimeMs: Date.now() - startTime,
-          }),
-        );
-      }
-
-      // Store summaries before synthesis
-      await this.storeChunkSummaries(transcriptionId, jobId, summaries);
-
-      // Step 4: Synthesize with structure awareness
-      const finalSummary = await this.synthesizeSummaries(
+      const finalSummary = yield* this.synthesizeSummaries(
         summaries,
         structure,
         transcriptionId,
@@ -433,8 +472,7 @@ export class TranscriptChunkingService {
         customPrompt,
       );
 
-      // Clear intermediate storage
-      await this.clearChunkSummaries(transcriptionId, jobId);
+      yield* this.clearChunkSummaries(transcriptionId, jobId);
 
       console.log(
         JSON.stringify({
@@ -445,86 +483,131 @@ export class TranscriptChunkingService {
       );
 
       return finalSummary;
-    } catch (error) {
-      if (error instanceof TranscriptChunkingError) {
-        throw error;
-      }
-
-      // Fallback to simple chunking without structure extraction
-      console.error(
-        'Structure-aware chunking failed, falling back to simple chunking:',
-        error,
-      );
-      return this.processSimpleChunked(
-        transcriptText,
-        transcriptionId,
-        jobId,
-        customPrompt,
-      );
-    }
+    });
   }
 
-  private async processSimpleChunked(
+  private processSimpleChunked(
     transcriptText: string,
     transcriptionId: string,
     jobId: string,
     customPrompt?: string | null,
-  ): Promise<string> {
-    const chunks = this.splitIntoChunks(transcriptText);
-    const summaries: string[] = [];
-
-    console.log(
-      JSON.stringify({
-        event: 'transcript_simple_chunking_start',
-        transcriptionId,
-        chunkCount: chunks.length,
-      }),
-    );
-
-    for (let i = 0; i < chunks.length; i++) {
-      const chunk = chunks[i];
-      const baseChunkPrompt = fillPromptTemplate(chunkSummaryPrompt, {
-        chunk_content: chunk.text,
-      });
-      const prompt = buildFinalPrompt(baseChunkPrompt, customPrompt);
-
-      const summary = await this.aiService.callChat(prompt);
-
-      if (!summary) {
-        // Store partial results for retry
-        await this.storeChunkSummaries(transcriptionId, jobId, summaries);
-        throw new TranscriptChunkingError(
-          `Simple chunk ${i + 1} processing failed`,
-          transcriptionId,
-          jobId,
-        );
-      }
-
-      summaries.push(summary);
+  ) {
+    return Effect.gen(this, function* () {
+      const chunks = this.splitIntoChunks(transcriptText);
 
       console.log(
         JSON.stringify({
-          event: 'transcript_simple_chunk_processed',
+          event: 'transcript_simple_chunking_start',
           transcriptionId,
-          chunkIndex: i,
+          chunkCount: chunks.length,
         }),
       );
-    }
 
-    const result = await this.synthesizeSummaries(
-      summaries,
-      {
-        sections: [],
-        keyThemes: [],
-        crossReferences: [],
-      },
-      transcriptionId,
-      jobId,
-      customPrompt,
+      const summaries = yield* this.summariseChunks(
+        chunks,
+        transcriptionId,
+        jobId,
+        'transcript_simple_chunk_processed',
+        (chunk) =>
+          buildFinalPrompt(
+            fillPromptTemplate(chunkSummaryPrompt, {
+              chunk_content: chunk.text,
+            }),
+            customPrompt,
+          ),
+      );
+
+      const result = yield* this.synthesizeSummaries(
+        summaries,
+        { sections: [], keyThemes: [], crossReferences: [] },
+        transcriptionId,
+        jobId,
+        customPrompt,
+      );
+
+      yield* this.clearChunkSummaries(transcriptionId, jobId);
+
+      return result;
+    });
+  }
+
+  /**
+   * Summarises the chunks one at a time. When a chunk fails, the summaries
+   * finished so far are stored for a retry before the chunk's error surfaces.
+   */
+  private summariseChunks(
+    chunks: TranscriptChunk[],
+    transcriptionId: string,
+    jobId: string,
+    event: string,
+    promptFor: (chunk: TranscriptChunk, index: number) => string,
+  ): Effect.Effect<string[], ChunkSummaryFailed> {
+    const done: string[] = [];
+    return Effect.forEach(chunks, (chunk, i) =>
+      Effect.gen(this, function* () {
+        const startTime = Date.now();
+        const summary = yield* this.chat(
+          promptFor(chunk, i),
+          (cause) =>
+            new ChunkSummaryFailed({
+              transcriptionId,
+              jobId,
+              chunkNumber: i + 1,
+              cause,
+            }),
+        );
+        done.push(summary);
+
+        console.log(
+          JSON.stringify({
+            event,
+            transcriptionId,
+            chunkIndex: i,
+            chunkTokens: chunk.tokenCount,
+            processingTimeMs: Date.now() - startTime,
+          }),
+        );
+        return summary;
+      }),
+    ).pipe(
+      Effect.tapError(() =>
+        this.storeChunkSummaries(transcriptionId, jobId, done).pipe(
+          // The chunk's provider error is the one worth reporting, so a
+          // failed partial write is logged rather than replacing it.
+          Effect.catchTag('ChunkStorageFailed', (error) =>
+            Effect.sync(() =>
+              console.error(
+                JSON.stringify({
+                  event: 'transcript_partial_summaries_store_failed',
+                  transcriptionId,
+                  jobId,
+                  reason: error.message,
+                }),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
+  }
 
-    await this.clearChunkSummaries(transcriptionId, jobId);
-
-    return result;
+  /**
+   * `callChatOrThrow`, not `callChat`: `callChat` logs and returns null on a
+   * provider error, which lost the reason a job failed. `onFailure` gets the
+   * provider error, or no cause when the reply is empty.
+   */
+  private chat<E>(
+    prompt: string,
+    onFailure: (cause?: unknown) => E,
+  ): Effect.Effect<string, E> {
+    return Effect.tryPromise({
+      try: () => this.aiService.callChatOrThrow(prompt),
+      catch: (cause) => onFailure(cause),
+    }).pipe(
+      Effect.filterOrFail(
+        (response) => response.length > 0,
+        () => onFailure(),
+      ),
+    );
   }
 }
