@@ -403,9 +403,10 @@ export class YoutubeTranscriptionsService {
       params.push(end_date);
     }
 
-    const row = await queryOne<{ count: number }>(db, query, params);
+    // pg returns COUNT(*) as a bigint string.
+    const row = await queryOne<{ count: string }>(db, query, params);
 
-    return row?.count || 0;
+    return Number(row?.count ?? 0);
   }
 
   async delete(id: string): Promise<void> {
