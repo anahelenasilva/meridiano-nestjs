@@ -264,6 +264,16 @@ describe('TranscriptChunkingService', () => {
       expect(error.cause).toBeInstanceOf(SyntaxError);
     });
 
+    it('sends the transcript inside the structure extraction prompt', async () => {
+      mockAiService.callChatOrThrow.mockResolvedValue(validStructureJson);
+
+      await extract('Welcome to the video. Let us discuss.');
+
+      expect(mockAiService.callChatOrThrow.mock.calls[0][0]).toContain(
+        'Welcome to the video. Let us discuss.',
+      );
+    });
+
     it('truncates long transcripts before sending to AI', async () => {
       const veryLongText = 'word '.repeat(200000);
       mockAiService.callChatOrThrow.mockResolvedValue(validStructureJson);

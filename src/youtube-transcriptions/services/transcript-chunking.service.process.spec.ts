@@ -155,9 +155,50 @@ describe('TranscriptChunkingService.processTranscript', () => {
         `section 1 of ${chunkCount} from a YouTube video`,
       );
       expect(prompts[1]).toContain('Callback to intro');
-      expect(prompts[2]).not.toContain('Callback to intro');
+      expect(prompts[2]).toContain(
+        '## Cross-References to This Section\nNone\n',
+      );
       expect(prompts[chunkCount + 1]).toContain(
         '## Section 1\nChunk 1 summary',
+      );
+    });
+
+    it('fills each chunk prompt with its position, the structure and its cross-references', async () => {
+      aiService.callChatOrThrow.mockResolvedValueOnce(
+        JSON.stringify({
+          sections: [
+            { title: 'Opening', startPhrase: 'a' },
+            { title: 'Closing', startPhrase: 'b' },
+          ],
+          keyThemes: ['markets', 'rates'],
+          crossReferences: [
+            { from: 0, to: 2, description: 'Spans the start' },
+            { from: 2, to: 0, description: 'Points back' },
+            { from: 9, to: 9, description: 'Elsewhere' },
+          ],
+        }),
+      );
+      aiService.callChatOrThrow.mockResolvedValue('Summary');
+      const chunks = service.splitIntoChunks(longText);
+
+      await runProcess(longText);
+
+      expect(chunkCount).toBe(3);
+      const prompts = chatPrompts().slice(1, chunkCount + 1);
+      const refsOf = (prompt: string) =>
+        prompt
+          .split('## Cross-References to This Section\n')[1]
+          .split("\n\n## This Section's Content")[0];
+      expect(prompts.map(refsOf)).toStrictEqual([
+        'Spans the start\nPoints back',
+        'Spans the start',
+        'Spans the start\nPoints back',
+      ]);
+      expect(prompts[1]).toContain(
+        `section 2 of ${chunkCount} from a YouTube video.\n\n## Video Context\nKey themes: markets, rates\nVideo structure: 1. Opening\n2. Closing\n`,
+      );
+      expect(prompts[1]).toContain(
+        `## This Section's Content\n${chunks[1].text}\n`,
       );
     });
 
