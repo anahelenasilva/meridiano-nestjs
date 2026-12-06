@@ -5,7 +5,7 @@ import { DatabaseService } from '@libs/database';
 import { INestApplication, NotFoundException } from '@nestjs/common';
 import { AudioFilesCleanupService } from '../../audio-files/audio-files-cleanup.service';
 import { NotesCleanupService } from '../../notes/notes-cleanup.service';
-import { answerWith, collapseSql } from './test-helpers';
+import { answerWith, collapseSql, runReporting } from './test-helpers';
 import { YoutubeTranscriptionsService } from './youtube-transcriptions.service';
 
 describe('YoutubeTranscriptionsService', () => {
@@ -66,14 +66,9 @@ describe('YoutubeTranscriptionsService', () => {
 
   describe('delete', () => {
     const transcriptionId = '33333333-3333-3333-3333-333333333333';
-    type RunCallback = (this: { changes?: number }, err: Error | null) => void;
 
     const deleteReports = (changes: number, err: Error | null = null) => {
-      const mockDb = {
-        run: jest.fn((_sql: string, _params: unknown[], cb: RunCallback) => {
-          cb.call({ changes }, err);
-        }),
-      };
+      const mockDb = { run: runReporting(changes, err) };
       mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
       return mockDb;
     };
@@ -187,14 +182,8 @@ describe('YoutubeTranscriptionsService', () => {
   });
 
   describe('updateTranscriptionSummary', () => {
-    type RunCallback = (this: { changes?: number }, err: Error | null) => void;
-
     const runReports = (err: Error | null) => {
-      const mockDb = {
-        run: jest.fn((_sql: string, _params: unknown[], cb: RunCallback) => {
-          cb.call({ changes: err ? undefined : 1 }, err);
-        }),
-      };
+      const mockDb = { run: runReporting(err ? undefined : 1, err) };
       mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
       return mockDb;
     };
