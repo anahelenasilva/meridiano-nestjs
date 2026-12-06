@@ -47,6 +47,9 @@ export type TranscriptChunk = {
   startIndex: number;
 };
 
+const sectionsOverviewOf = (structure: VideoStructure): string =>
+  structure.sections.map((s, i) => `${i + 1}. ${s.title}`).join('\n');
+
 const REDIS_KEY_PREFIX = 'transcript:chunk';
 const REDIS_TTL_SECONDS = 24 * 60 * 60; // 24 hours
 
@@ -287,9 +290,7 @@ export class TranscriptChunkingService {
     customPrompt?: string | null,
   ): Effect.Effect<string, SynthesisFailed> {
     return Effect.suspend(() => {
-      const sectionsOverview = structure.sections
-        .map((s, i) => `${i + 1}. ${s.title}`)
-        .join('\n');
+      const sectionsOverview = sectionsOverviewOf(structure);
 
       const videoStructure = `Key Themes: ${structure.keyThemes.join(', ')}\nSections:\n${sectionsOverview}`;
 
@@ -429,9 +430,7 @@ export class TranscriptChunkingService {
         }),
       );
 
-      const sectionsOverview = structure.sections
-        .map((s, idx) => `${idx + 1}. ${s.title}`)
-        .join('\n');
+      const sectionsOverview = sectionsOverviewOf(structure);
 
       const summaries = yield* this.summariseChunks(
         chunks,

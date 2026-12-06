@@ -3,6 +3,10 @@ import { Data } from 'effect';
 const messageOf = (cause: unknown) =>
   cause instanceof Error ? cause.message : String(cause);
 
+// A chat step without a cause got an empty reply.
+const reasonOf = (cause: unknown) =>
+  cause === undefined ? 'empty response' : messageOf(cause);
+
 /**
  * The only failure that sends chunked mode to simple chunking. `cause` is the
  * provider error when the chat call rejected, absent when the reply was empty
@@ -30,9 +34,7 @@ export class ChunkSummaryFailed extends Data.TaggedError('ChunkSummaryFailed')<{
   readonly cause?: unknown;
 }> {
   override get message() {
-    const reason =
-      this.cause === undefined ? 'empty response' : messageOf(this.cause);
-    return `Chunk ${this.chunkNumber} processing failed for transcription ${this.transcriptionId}: ${reason}`;
+    return `Chunk ${this.chunkNumber} processing failed for transcription ${this.transcriptionId}: ${reasonOf(this.cause)}`;
   }
 }
 
@@ -43,9 +45,7 @@ export class SynthesisFailed extends Data.TaggedError('SynthesisFailed')<{
   readonly cause?: unknown;
 }> {
   override get message() {
-    const reason =
-      this.cause === undefined ? 'empty response' : messageOf(this.cause);
-    return `Synthesis failed for transcription ${this.transcriptionId}: ${reason}`;
+    return `Synthesis failed for transcription ${this.transcriptionId}: ${reasonOf(this.cause)}`;
   }
 }
 
@@ -58,9 +58,7 @@ export class FullContextSummaryFailed extends Data.TaggedError(
   readonly cause?: unknown;
 }> {
   override get message() {
-    const reason =
-      this.cause === undefined ? 'empty response' : messageOf(this.cause);
-    return `Full-context processing failed for transcription ${this.transcriptionId}: ${reason}`;
+    return `Full-context processing failed for transcription ${this.transcriptionId}: ${reasonOf(this.cause)}`;
   }
 }
 
