@@ -1,5 +1,6 @@
 import {
   DatabaseService,
+  isUniqueViolation,
   queryAll,
   queryOne,
   type SqlParams,
@@ -226,13 +227,12 @@ export class ArticleActionsService {
           ),
       );
     } catch (error) {
-      const { code } = error as PgError;
-      if (code === '23505') {
+      if (isUniqueViolation(error)) {
         throw new ConflictException(
           `Article ${input.article_id} already has an action`,
         );
       }
-      if (code === '23503') {
+      if ((error as PgError).code === '23503') {
         throw new NotFoundException(`Article ${input.article_id} not found`);
       }
       throw error;

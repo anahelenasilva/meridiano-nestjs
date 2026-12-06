@@ -1,4 +1,4 @@
-import { DatabaseService } from '@libs/database';
+import { DatabaseService, PG_UNIQUE_VIOLATION } from '@libs/database';
 import {
   ConflictException,
   InternalServerErrorException,
@@ -31,7 +31,7 @@ describe('CategoriesService', () => {
     });
 
   const duplicateKeyError = () =>
-    Object.assign(new Error('duplicate'), { code: '23505' });
+    Object.assign(new Error('duplicate'), { code: PG_UNIQUE_VIOLATION });
 
   const categoryRow = {
     id: 'category-1',

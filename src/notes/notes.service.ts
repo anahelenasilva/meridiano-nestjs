@@ -1,4 +1,4 @@
-import { DatabaseService } from '@libs/database';
+import { DatabaseService, isUniqueViolation } from '@libs/database';
 import {
   BadRequestException,
   Injectable,
@@ -100,7 +100,7 @@ export class NotesService {
           input.content,
         );
       } catch (error) {
-        if (this.isUniqueViolation(error) && attempt === 0) {
+        if (isUniqueViolation(error) && attempt === 0) {
           continue;
         }
 
@@ -244,17 +244,5 @@ export class NotesService {
         },
       );
     });
-  }
-
-  private isUniqueViolation(error: unknown): boolean {
-    if (!(error instanceof Error)) {
-      return false;
-    }
-
-    const errorWithCode = error as Error & { code?: string };
-    return (
-      error.message.includes('duplicate key value') ||
-      errorWithCode.code === '23505'
-    );
   }
 }

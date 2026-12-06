@@ -1,4 +1,4 @@
-import { DatabaseService } from '@libs/database';
+import { DatabaseService, isUniqueViolation } from '@libs/database';
 import {
   ConflictException,
   Injectable,
@@ -11,15 +11,6 @@ import {
   CategoryRow,
   mapCategoryRow as mapRow,
 } from './domain/map-category-row';
-
-function isUniqueViolation(err: Error): boolean {
-  const withCode = err as Error & { code?: string };
-  return (
-    withCode.code === '23505' ||
-    err.message.includes('duplicate key value') ||
-    err.message.includes('UNIQUE constraint')
-  );
-}
 
 @Injectable()
 export class CategoriesService {

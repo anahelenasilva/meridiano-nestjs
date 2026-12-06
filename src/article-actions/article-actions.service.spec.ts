@@ -1,4 +1,4 @@
-import { DatabaseService } from '@libs/database';
+import { DatabaseService, PG_UNIQUE_VIOLATION } from '@libs/database';
 import {
   BadRequestException,
   ConflictException,
@@ -208,7 +208,7 @@ describe('ArticleActionsService', () => {
   });
 
   it('create returns 409 when the article already has an action', async () => {
-    nextGet(undefined, pgError('23505'));
+    nextGet(undefined, pgError(PG_UNIQUE_VIOLATION));
 
     await expect(service.create(saveInput())).rejects.toThrow(
       ConflictException,

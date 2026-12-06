@@ -1,11 +1,16 @@
-import { DatabaseService } from '@libs/database';
+import { DatabaseService, PG_UNIQUE_VIOLATION } from '@libs/database';
 import { mock } from 'jest-mock-extended';
 import { AudioFilesService } from './audio-files.service';
 
 describe('AudioFilesService', () => {
   const mockDatabaseService = mock<DatabaseService>();
+  const mockStmt = {
+    run: jest.fn(),
+    finalize: jest.fn(),
+  };
   const mockDb = {
     run: jest.fn(),
+    prepare: jest.fn(() => mockStmt),
   };
 
   let service: AudioFilesService;
@@ -57,6 +62,50 @@ describe('AudioFilesService', () => {
       await expect(
         service.deleteAudioFileBySource('article', sourceId),
       ).rejects.toThrow('db down');
+    });
+  });
+
+  describe('saveAudioFile', () => {
+    const save = () =>
+      service.saveAudioFile(
+        'article',
+        '11111111-1111-1111-1111-111111111111',
+        'bucket',
+        'audio/key.mp3',
+        1024,
+      );
+
+    function insertCalls(
+      err: Error | null,
+      context: { lastID?: string } = {},
+    ): void {
+      mockStmt.run.mockImplementationOnce(function (params, callback) {
+        callback.call(context, err);
+      });
+    }
+
+    it('resolves the new id', async () => {
+      insertCalls(null, { lastID: 'audio-1' });
+
+      await expect(save()).resolves.toBe('audio-1');
+      expect(mockStmt.finalize).toHaveBeenCalledTimes(1);
+    });
+
+    it('resolves null when the audio file already exists', async () => {
+      insertCalls(
+        Object.assign(new Error('conflict'), { code: PG_UNIQUE_VIOLATION }),
+      );
+
+      await expect(save()).resolves.toBeNull();
+    });
+
+    it('rejects with an insert error that is not a unique violation', async () => {
+      const insertError = new Error(
+        'duplicate key value violates unique constraint',
+      );
+      insertCalls(insertError);
+
+      await expect(save()).rejects.toBe(insertError);
     });
   });
 });

@@ -1,4 +1,8 @@
-import { DatabaseService, RunCallback } from '@libs/database';
+import {
+  DatabaseService,
+  PG_UNIQUE_VIOLATION,
+  RunCallback,
+} from '@libs/database';
 import { mock } from 'jest-mock-extended';
 import { BookmarksReadService } from './bookmarks-read.service';
 import { BookmarksService } from './bookmarks.service';
@@ -77,7 +81,7 @@ describe('BookmarksService', () => {
         ) as Error & {
           code?: string;
         };
-        err.code = '23505';
+        err.code = PG_UNIQUE_VIOLATION;
         callback(err);
       });
       mockDb.get.mockImplementationOnce((query, params, callback) => {

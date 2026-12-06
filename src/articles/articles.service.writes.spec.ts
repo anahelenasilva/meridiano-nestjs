@@ -1,4 +1,4 @@
-import { RunCallback } from '@libs/database';
+import { PG_UNIQUE_VIOLATION, RunCallback } from '@libs/database';
 import { FeedProfile } from '../shared/types/feed';
 import { ArticleCategory } from './article.entity';
 import { ArticlesService } from './articles.service';
@@ -103,7 +103,7 @@ describe('ArticlesService', () => {
         callback(
           Object.assign(
             new Error('duplicate key value violates unique constraint'),
-            { code: '23505' },
+            { code: PG_UNIQUE_VIOLATION },
           ),
         );
       });

@@ -223,4 +223,4 @@ The `DatabaseModule` implements `OnModuleInit` and `OnModuleDestroy`:
 
 ## Error Handling
 
-The helpers reject with the driver error, so callers use `try`/`catch` or `.catch()`. Postgres unique violations carry `code === '23505'`; `ArticlesService.addArticle` and `BookmarksService.addBookmark` show how to branch on it.
+The helpers reject with the driver error, so callers use `try`/`catch` or `.catch()`. To detect a duplicate insert, call `isUniqueViolation(err)` from `@libs/database`: it is true only when the Postgres error code is `23505`. `ArticlesService.addArticle` and `BookmarksService.addBookmark` show how to branch on it.

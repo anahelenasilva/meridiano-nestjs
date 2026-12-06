@@ -1,4 +1,4 @@
-import { DatabaseService } from '@libs/database';
+import { DatabaseService, isUniqueViolation } from '@libs/database';
 import { Injectable } from '@nestjs/common';
 
 export interface AudioFile {
@@ -105,11 +105,7 @@ export class AudioFilesService {
         ],
         function (this: { lastID?: string }, err: Error | null) {
           if (err) {
-            const errorWithCode = err as Error & { code?: string };
-            if (
-              err.message.includes('duplicate key value') ||
-              errorWithCode.code === '23505' // PostgreSQL unique violation error code
-            ) {
+            if (isUniqueViolation(err)) {
               resolve(null);
             } else {
               reject(err);

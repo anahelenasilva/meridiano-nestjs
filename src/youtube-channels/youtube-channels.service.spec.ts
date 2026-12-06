@@ -1,4 +1,8 @@
-import { DatabaseService, RunCallback } from '@libs/database';
+import {
+  DatabaseService,
+  PG_UNIQUE_VIOLATION,
+  RunCallback,
+} from '@libs/database';
 import {
   ConflictException,
   InternalServerErrorException,
@@ -128,7 +132,7 @@ describe('YoutubeChannelsService', () => {
         Object.assign(
           new Error('duplicate key value violates unique constraint'),
           {
-            code: '23505',
+            code: PG_UNIQUE_VIOLATION,
             detail: 'Key (channel_id)=(UC123) already exists.',
           },
         ),

@@ -1,11 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { mock, mockReset } from 'jest-mock-extended';
 
-import { DatabaseService } from '@libs/database';
+import { DatabaseService, PG_UNIQUE_VIOLATION } from '@libs/database';
 import { QueueService } from '@libs/queue/queue.service';
 import { INestApplication } from '@nestjs/common';
 import { ChannelConfig } from '../../shared/types/channel';
-import { VideoMetadata } from '../../shared/types/video';
+import { VideoMetadata, VideoWithTranscript } from '../../shared/types/video';
 import { YoutubeChannel } from '../../youtube-channels/youtube-channel';
 import { YoutubeChannelsService } from '../../youtube-channels/youtube-channels.service';
 import { StorageService } from './storage.service';
@@ -429,6 +429,62 @@ describe('YoutubeTranscriptionsExtractionService', () => {
         undefined,
         channelDbId,
       );
+    });
+  });
+
+  describe('addTranscription', () => {
+    const video: VideoWithTranscript = {
+      channel: {
+        id: 'UC123',
+        databaseId: 'channel-db-1',
+        name: 'Test Channel',
+        description: 'Test Description',
+      },
+      videoId: 'dQw4w9WgXcQ',
+      title: 'Video 1',
+      url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      publishedAt: '2025-01-01',
+      transcript: [],
+      transcriptText: 'Hello',
+    };
+    const stmt = { run: jest.fn(), finalize: jest.fn() };
+
+    beforeEach(() => {
+      // processSingleVideoUrl's tests stub addTranscription on the shared service.
+      jest.restoreAllMocks();
+    });
+
+    function insertCalls(
+      err: Error | null,
+      context: { lastID?: string } = {},
+    ): void {
+      mockDatabaseService.getDbConnection.mockReturnValue({
+        prepare: () => stmt,
+      } as never);
+      stmt.run.mockImplementationOnce(function (params, callback) {
+        callback.call(context, err);
+      });
+    }
+
+    it('resolves the new id', async () => {
+      insertCalls(null, { lastID: 't-1' });
+
+      await expect(service.addTranscription(video)).resolves.toBe('t-1');
+    });
+
+    it('resolves null when the transcription already exists', async () => {
+      insertCalls(
+        Object.assign(new Error('conflict'), { code: PG_UNIQUE_VIOLATION }),
+      );
+
+      await expect(service.addTranscription(video)).resolves.toBeNull();
+    });
+
+    it('rejects with an insert error that is not a unique violation', async () => {
+      const insertError = new Error('UNIQUE constraint failed');
+      insertCalls(insertError);
+
+      await expect(service.addTranscription(video)).rejects.toBe(insertError);
     });
   });
 });
