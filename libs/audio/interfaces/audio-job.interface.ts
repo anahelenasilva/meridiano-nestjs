@@ -7,7 +7,7 @@ export interface GenerateAudioJobData {
 
 export interface JobInfo {
   jobId: string;
-  status: 'queued' | 'completed' | 'failed';
+  status: 'queued';
 }
 
 export interface AudioJobStatus {
