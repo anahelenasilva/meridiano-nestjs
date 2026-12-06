@@ -211,7 +211,7 @@ describe('ArticleActionsService', () => {
     nextGet(undefined, pgError(PG_UNIQUE_VIOLATION));
 
     await expect(service.create(saveInput())).rejects.toThrow(
-      ConflictException,
+      new ConflictException(`Article ${ARTICLE_ID} already has an action`),
     );
   });
 
@@ -219,7 +219,7 @@ describe('ArticleActionsService', () => {
     nextGet(undefined, pgError('23503'));
 
     await expect(service.create(saveInput())).rejects.toThrow(
-      NotFoundException,
+      new NotFoundException(`Article ${ARTICLE_ID} not found`),
     );
   });
 
