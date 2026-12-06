@@ -367,6 +367,10 @@ describe('YoutubeTranscriptionsExtractionService', () => {
   });
 
   describe('processSingleVideoUrl', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
     it('resolves the channel by its database uuid, not the youtube channelId', async () => {
       const channelDbId = 'c23fe6f0-ae5c-409d-910a-2581c7232359';
       mockYoutubeChannelsService.getChannelById.mockResolvedValue(null);
@@ -448,11 +452,6 @@ describe('YoutubeTranscriptionsExtractionService', () => {
       transcriptText: 'Hello',
     };
     const stmt = { run: jest.fn(), finalize: jest.fn() };
-
-    beforeEach(() => {
-      // processSingleVideoUrl's tests stub addTranscription on the shared service.
-      jest.restoreAllMocks();
-    });
 
     function insertCalls(
       err: Error | null,
