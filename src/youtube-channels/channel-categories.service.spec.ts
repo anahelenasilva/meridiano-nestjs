@@ -1,0 +1,203 @@
+import { DatabaseService, RunCallback } from '@libs/database';
+import { InternalServerErrorException } from '@nestjs/common';
+import { mock } from 'jest-mock-extended';
+import { ChannelCategoriesService } from './channel-categories.service';
+
+const CATEGORY_ROW = {
+  id: 'cat-1',
+  name: 'tech',
+  color: '#3b82f6',
+  created_at: '2026-09-01T12:00:00.000Z',
+  updated_at: '2026-09-02T12:00:00.000Z',
+};
+
+const CATEGORY = {
+  id: 'cat-1',
+  name: 'tech',
+  color: '#3b82f6',
+  createdAt: new Date('2026-09-01T12:00:00.000Z'),
+  updatedAt: new Date('2026-09-02T12:00:00.000Z'),
+};
+
+type RowsCallback = (err: Error | null, rows?: unknown[]) => void;
+
+describe('ChannelCategoriesService', () => {
+  const mockDatabaseService = mock<DatabaseService>();
+  const mockDb = {
+    all: jest.fn(),
+    run: jest.fn(),
+  };
+  let service: ChannelCategoriesService;
+
+  const allReturns = (rows: unknown[]) =>
+    mockDb.all.mockImplementationOnce(
+      (_sql: string, _params: unknown[], callback: RowsCallback) => {
+        callback(null, rows);
+      },
+    );
+
+  const allFails = () =>
+    mockDb.all.mockImplementationOnce(
+      (_sql: string, _params: unknown[], callback: RowsCallback) => {
+        callback(new Error('connection lost'));
+      },
+    );
+
+  const runSucceeds = () =>
+    mockDb.run.mockImplementation(
+      (_sql: string, _params: unknown[], callback: RunCallback) => {
+        callback.call({ changes: 1 }, null);
+      },
+    );
+
+  const runFails = () =>
+    mockDb.run.mockImplementation(
+      (_sql: string, _params: unknown[], callback: RunCallback) => {
+        callback.call({}, new Error('connection lost'));
+      },
+    );
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
+    service = new ChannelCategoriesService(mockDatabaseService);
+  });
+
+  describe('getCategoriesForChannel', () => {
+    it('maps the categories assigned to the channel', async () => {
+      allReturns([CATEGORY_ROW]);
+
+      await expect(service.getCategoriesForChannel('ch-1')).resolves.toEqual([
+        CATEGORY,
+      ]);
+      const [sql, params] = mockDb.all.mock.calls[0];
+      expect(sql).toContain('WHERE cc.channel_id = ?');
+      expect(params).toEqual(['ch-1']);
+    });
+
+    it('rejects a read failure with an InternalServerErrorException', async () => {
+      allFails();
+
+      await expect(service.getCategoriesForChannel('ch-1')).rejects.toEqual(
+        new InternalServerErrorException('Failed to load channel categories'),
+      );
+    });
+  });
+
+  describe('getCategoriesForChannels', () => {
+    it('resolves an empty map without querying when given no ids', async () => {
+      const result = await service.getCategoriesForChannels([]);
+
+      expect(result).toEqual(new Map());
+      expect(mockDb.all).not.toHaveBeenCalled();
+    });
+
+    it('groups the categories by channel in one query', async () => {
+      allReturns([
+        { ...CATEGORY_ROW, channel_id: 'ch-1' },
+        { ...CATEGORY_ROW, id: 'cat-2', name: 'news', channel_id: 'ch-1' },
+        { ...CATEGORY_ROW, channel_id: 'ch-2' },
+      ]);
+
+      const result = await service.getCategoriesForChannels(['ch-1', 'ch-2']);
+
+      expect(result).toEqual(
+        new Map([
+          ['ch-1', [CATEGORY, { ...CATEGORY, id: 'cat-2', name: 'news' }]],
+          ['ch-2', [CATEGORY]],
+        ]),
+      );
+      const [sql, params] = mockDb.all.mock.calls[0];
+      expect(sql).toContain('WHERE cc.channel_id = ANY(?)');
+      expect(params).toEqual([['ch-1', 'ch-2']]);
+    });
+
+    it('rejects a read failure with an InternalServerErrorException', async () => {
+      allFails();
+
+      await expect(service.getCategoriesForChannels(['ch-1'])).rejects.toEqual(
+        new InternalServerErrorException('Failed to load channel categories'),
+      );
+    });
+  });
+
+  describe('replaceChannelCategories', () => {
+    it('removes dropped ids and adds new ones, leaving kept ids alone', async () => {
+      allReturns([{ category_id: 'keep' }, { category_id: 'drop' }]);
+      runSucceeds();
+
+      await service.replaceChannelCategories('ch-1', ['keep', 'add']);
+
+      const [readSql, readParams] = mockDb.all.mock.calls[0];
+      expect(readSql).toBe(
+        'SELECT category_id FROM channel_categories WHERE channel_id = ?',
+      );
+      expect(readParams).toEqual(['ch-1']);
+
+      expect(mockDb.run).toHaveBeenCalledTimes(2);
+      const [deleteSql, deleteParams] = mockDb.run.mock.calls[0];
+      expect(deleteSql).toBe(
+        'DELETE FROM channel_categories WHERE channel_id = ? AND category_id = ANY(?)',
+      );
+      expect(deleteParams).toEqual(['ch-1', ['drop']]);
+
+      const [insertSql, insertParams] = mockDb.run.mock.calls[1];
+      expect(insertSql).toContain('VALUES (?, ?)');
+      expect(insertSql).toContain('ON CONFLICT DO NOTHING');
+      expect(insertSql).toContain('RETURNING channel_id');
+      expect(insertParams).toEqual(['ch-1', 'add']);
+    });
+
+    it('binds one placeholder pair per added id', async () => {
+      allReturns([]);
+      runSucceeds();
+
+      await service.replaceChannelCategories('ch-1', ['a', 'b']);
+
+      expect(mockDb.run).toHaveBeenCalledTimes(1);
+      const [insertSql, insertParams] = mockDb.run.mock.calls[0];
+      expect(insertSql).toContain('VALUES (?, ?), (?, ?)');
+      expect(insertParams).toEqual(['ch-1', 'a', 'ch-1', 'b']);
+    });
+
+    it('writes nothing when the submitted set matches the current one', async () => {
+      allReturns([{ category_id: 'keep' }]);
+
+      await service.replaceChannelCategories('ch-1', ['keep']);
+
+      expect(mockDb.run).not.toHaveBeenCalled();
+    });
+
+    it('rejects a failed read of the current set with an InternalServerErrorException', async () => {
+      allFails();
+
+      await expect(
+        service.replaceChannelCategories('ch-1', ['add']),
+      ).rejects.toEqual(
+        new InternalServerErrorException('Failed to load channel categories'),
+      );
+    });
+
+    it('rejects a failed removal with an InternalServerErrorException', async () => {
+      allReturns([{ category_id: 'drop' }]);
+      runFails();
+
+      await expect(
+        service.replaceChannelCategories('ch-1', []),
+      ).rejects.toEqual(
+        new InternalServerErrorException('Failed to update channel categories'),
+      );
+    });
+
+    it('rejects a failed insert with an InternalServerErrorException', async () => {
+      allReturns([]);
+      runFails();
+
+      await expect(
+        service.replaceChannelCategories('ch-1', ['add']),
+      ).rejects.toEqual(
+        new InternalServerErrorException('Failed to update channel categories'),
+      );
+    });
+  });
+});

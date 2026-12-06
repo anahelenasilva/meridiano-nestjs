@@ -187,41 +187,43 @@ describe('YoutubeTranscriptionsService', () => {
   });
 
   describe('updateTranscriptionSummary', () => {
-    const preparedStatement = (err: Error | null) => {
-      const stmt = {
-        run: jest.fn((_params: unknown[], cb: (e: Error | null) => void) =>
-          cb(err),
-        ),
-        finalize: jest.fn(),
+    type RunCallback = (this: { changes?: number }, err: Error | null) => void;
+
+    const runReports = (err: Error | null) => {
+      const mockDb = {
+        run: jest.fn((_sql: string, _params: unknown[], cb: RunCallback) => {
+          cb.call({ changes: err ? undefined : 1 }, err);
+        }),
       };
-      const mockDb = { prepare: jest.fn().mockReturnValue(stmt) };
       mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
-      return { mockDb, stmt };
+      return mockDb;
     };
 
-    it('writes the summary to the row and finalizes the statement', async () => {
-      const { mockDb, stmt } = preparedStatement(null);
-
-      await service.updateTranscriptionSummary('t-1', 'A summary');
-
-      const sql = collapseSql(mockDb.prepare.mock.calls[0][0] as string);
-      expect(sql).toContain('UPDATE youtube_transcriptions');
-      expect(sql).toContain('SET transcription_summary = ?');
-      expect(sql).toContain('WHERE id = ?');
-      expect(stmt.run).toHaveBeenCalledWith(
-        ['A summary', 't-1'],
-        expect.any(Function),
-      );
-      expect(stmt.finalize).toHaveBeenCalledTimes(1);
-    });
-
-    it('rejects with the database error and still finalizes the statement', async () => {
-      const { stmt } = preparedStatement(new Error('update failed'));
+    it('writes the summary to the row', async () => {
+      const mockDb = runReports(null);
 
       await expect(
         service.updateTranscriptionSummary('t-1', 'A summary'),
-      ).rejects.toThrow('update failed');
-      expect(stmt.finalize).toHaveBeenCalledTimes(1);
+      ).resolves.toBeUndefined();
+
+      const sql = collapseSql(mockDb.run.mock.calls[0][0]);
+      expect(sql).toContain('UPDATE youtube_transcriptions');
+      expect(sql).toContain('SET transcription_summary = ?');
+      expect(sql).toContain('WHERE id = ?');
+      expect(mockDb.run).toHaveBeenCalledWith(
+        expect.any(String),
+        ['A summary', 't-1'],
+        expect.any(Function),
+      );
+    });
+
+    it('rejects with the database error', async () => {
+      const error = new Error('update failed');
+      runReports(error);
+
+      await expect(
+        service.updateTranscriptionSummary('t-1', 'A summary'),
+      ).rejects.toBe(error);
     });
   });
 });

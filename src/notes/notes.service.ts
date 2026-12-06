@@ -1,4 +1,4 @@
-import { DatabaseService } from '@libs/database';
+import { DatabaseService, execute, queryOne } from '@libs/database';
 import {
   BadRequestException,
   Injectable,
@@ -153,29 +153,21 @@ export class NotesService {
   ): Promise<Note> {
     const db = this.databaseService.getDbConnection();
 
-    return new Promise((resolve, reject) => {
-      db.get(
-        `
-          INSERT INTO notes (user_id, source_type, source_id, content)
-          VALUES (?, ?, ?, ?)
-          RETURNING id, user_id, source_type, source_id, content, created_at, updated_at
-        `,
-        [userId, sourceType, sourceId, content],
-        (err: Error | null, row?: NoteRow) => {
-          if (err) {
-            reject(err);
-            return;
-          }
+    const row = await queryOne<NoteRow>(
+      db,
+      `
+        INSERT INTO notes (user_id, source_type, source_id, content)
+        VALUES (?, ?, ?, ?)
+        RETURNING id, user_id, source_type, source_id, content, created_at, updated_at
+      `,
+      [userId, sourceType, sourceId, content],
+    );
 
-          if (!row) {
-            reject(new Error('Note not found after creation'));
-            return;
-          }
+    if (!row) {
+      throw new Error('Note not found after creation');
+    }
 
-          resolve(mapRowToNote(row));
-        },
-      );
-    });
+    return mapRowToNote(row);
   }
 
   private async replaceContent(
@@ -202,48 +194,32 @@ export class NotesService {
   ): Promise<Note | null> {
     const db = this.databaseService.getDbConnection();
 
-    return new Promise((resolve, reject) => {
-      db.get(
-        `
-          UPDATE notes
-          SET ${contentAssignment}, updated_at = CURRENT_TIMESTAMP
-          WHERE id = ? AND deleted_at IS NULL
-          RETURNING id, user_id, source_type, source_id, content, created_at, updated_at
-        `,
-        params,
-        (err: Error | null, row?: NoteRow) => {
-          if (err) {
-            reject(err);
-            return;
-          }
+    const row = await queryOne<NoteRow>(
+      db,
+      `
+        UPDATE notes
+        SET ${contentAssignment}, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ? AND deleted_at IS NULL
+        RETURNING id, user_id, source_type, source_id, content, created_at, updated_at
+      `,
+      params,
+    );
 
-          resolve(row ? mapRowToNote(row) : null);
-        },
-      );
-    });
+    return row ? mapRowToNote(row) : null;
   }
 
   private async softDeleteNote(noteId: string): Promise<void> {
     const db = this.databaseService.getDbConnection();
 
-    return new Promise((resolve, reject) => {
-      db.run(
-        `
-          UPDATE notes
-          SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-          WHERE id = ? AND deleted_at IS NULL
-        `,
-        [noteId],
-        (err: Error | null) => {
-          if (err) {
-            reject(err);
-            return;
-          }
-
-          resolve();
-        },
-      );
-    });
+    await execute(
+      db,
+      `
+        UPDATE notes
+        SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ? AND deleted_at IS NULL
+      `,
+      [noteId],
+    );
   }
 
   private isUniqueViolation(error: unknown): boolean {

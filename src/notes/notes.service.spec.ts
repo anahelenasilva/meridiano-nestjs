@@ -126,7 +126,7 @@ describe('NotesService', () => {
       updated_at: new Date('2026-05-17T12:00:00.000Z'),
     } as Note);
     mockDb.run.mockImplementationOnce((query, params, callback) => {
-      callback(null);
+      callback.call({ changes: 1 }, null);
       return {};
     });
 
@@ -210,6 +210,24 @@ describe('NotesService', () => {
     expect(mockNotesReadService.getActiveNote).toHaveBeenCalledTimes(2);
     expect(mockDb.get.mock.calls[0][0]).toContain('INSERT INTO notes');
     expect(mockDb.get.mock.calls[1][0]).toContain('UPDATE notes');
+  });
+
+  it('rejects when the insert returns no row', async () => {
+    mockArticlesService.getArticleById.mockResolvedValue({
+      id: '11111111-1111-1111-1111-111111111111',
+    } as never);
+    mockNotesReadService.getActiveNote.mockResolvedValue(null);
+    mockDb.get.mockImplementationOnce((query, params, callback) => {
+      callback(null, undefined);
+    });
+
+    await expect(
+      service.saveNote('user-1', {
+        source_type: 'article',
+        source_id: '11111111-1111-1111-1111-111111111111',
+        content: 'My note',
+      }),
+    ).rejects.toThrow(new Error('Note not found after creation'));
   });
 
   it('throws not found when the parent article does not exist', async () => {

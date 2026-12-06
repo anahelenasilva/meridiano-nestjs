@@ -128,22 +128,14 @@ export class YoutubeTranscriptionsService {
       return new Set();
     }
 
-    return new Promise((resolve, reject) => {
-      const db = this.databaseService.getDbConnection();
-      const placeholders = urls.map(() => '?').join(', ');
+    const placeholders = urls.map(() => '?').join(', ');
+    const rows = await queryAll<{ video_url: string }>(
+      this.databaseService.getDbConnection(),
+      `SELECT video_url FROM youtube_transcriptions WHERE video_url IN (${placeholders})`,
+      urls,
+    );
 
-      db.all(
-        `SELECT video_url FROM youtube_transcriptions WHERE video_url IN (${placeholders})`,
-        urls,
-        (err: Error | null, rows: { video_url: string }[]) => {
-          if (err) {
-            reject(err);
-            return;
-          }
-          resolve(new Set((rows ?? []).map((row) => row.video_url)));
-        },
-      );
-    });
+    return new Set(rows.map((row) => row.video_url));
   }
 
   /**
@@ -156,24 +148,15 @@ export class YoutubeTranscriptionsService {
     transcriptionId: string,
     summary: string,
   ): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const db = this.databaseService.getDbConnection();
-
-      const stmt = db.prepare(`
+    await execute(
+      this.databaseService.getDbConnection(),
+      `
         UPDATE youtube_transcriptions
         SET transcription_summary = ?
         WHERE id = ?
-      `);
-
-      stmt.run([summary, transcriptionId], function (err: Error | null) {
-        if (err) {
-          reject(err);
-        } else {
-          resolve();
-        }
-        stmt.finalize();
-      });
-    });
+      `,
+      [summary, transcriptionId],
+    );
   }
 
   /**
@@ -181,32 +164,20 @@ export class YoutubeTranscriptionsService {
    * @returns Array of all transcription records
    */
   async getAllTranscriptions(): Promise<YoutubeTranscriptionListRow[]> {
-    return new Promise((resolve, reject) => {
-      const db = this.databaseService.getDbConnection();
-
-      db.all(
-        `SELECT ${TRANSCRIPTION_LIST_COLUMNS} ${TRANSCRIPTION_FROM_JOIN}
+    const rows = await queryAll<YoutubeTranscriptionListRow>(
+      this.databaseService.getDbConnection(),
+      `SELECT ${TRANSCRIPTION_LIST_COLUMNS} ${TRANSCRIPTION_FROM_JOIN}
            ORDER BY yt.processed_at DESC`,
-        [],
-        (err: Error | null, rows: YoutubeTranscriptionListRow[]) => {
-          if (err) {
-            reject(err);
-          } else {
-            // Postgres returns EXISTS as a real boolean (see youtube_channels.enabled
-            // for the same driver behavior on a plain boolean column), so no coercion.
-            const transcriptions: YoutubeTranscriptionListRow[] = rows.map(
-              (row) => ({
-                ...row,
-                postedAt: row.postedAt ? new Date(row.postedAt) : undefined,
-                processedAt: new Date(row.processedAt),
-                has_audio: row.has_audio,
-              }),
-            );
-            resolve(transcriptions);
-          }
-        },
-      );
-    });
+    );
+
+    // Postgres returns EXISTS as a real boolean (see youtube_channels.enabled
+    // for the same driver behavior on a plain boolean column), so no coercion.
+    return rows.map((row) => ({
+      ...row,
+      postedAt: row.postedAt ? new Date(row.postedAt) : undefined,
+      processedAt: new Date(row.processedAt),
+      has_audio: row.has_audio,
+    }));
   }
 
   /**
@@ -254,56 +225,37 @@ export class YoutubeTranscriptionsService {
    * @returns The transcription or null if not found
    */
   async getTranscriptionById(id: string): Promise<YoutubeTranscription | null> {
-    return new Promise((resolve, reject) => {
-      const db = this.databaseService.getDbConnection();
-
-      const query = `
+    const row = await queryOne<YoutubeTranscription>(
+      this.databaseService.getDbConnection(),
+      `
         SELECT ${TRANSCRIPTION_COLUMNS} ${TRANSCRIPTION_FROM_JOIN}
         WHERE yt.id = ?
-      `;
+      `,
+      [id],
+    );
 
-      db.get(
-        query,
-        [id],
-        (err: Error | null, row: YoutubeTranscription | undefined) => {
-          if (err) {
-            reject(err);
-            return;
-          }
+    if (!row) {
+      return null;
+    }
 
-          if (row) {
-            const transcription: YoutubeTranscription = {
-              ...row,
-              postedAt: row.postedAt ? new Date(row.postedAt) : undefined,
-              processedAt: new Date(row.processedAt),
-            };
-            resolve(transcription);
-          } else {
-            resolve(null);
-          }
-        },
-      );
-    });
+    return {
+      ...row,
+      postedAt: row.postedAt ? new Date(row.postedAt) : undefined,
+      processedAt: new Date(row.processedAt),
+    };
   }
 
   async getTranscriptionByVideoUrl(
     videoUrl: string,
   ): Promise<YoutubeTranscription | null> {
-    return new Promise((resolve, reject) => {
-      const db = this.databaseService.getDbConnection();
-      db.get(
-        `SELECT ${TRANSCRIPTION_COLUMNS} ${TRANSCRIPTION_FROM_JOIN}
+    const row = await queryOne<YoutubeTranscription>(
+      this.databaseService.getDbConnection(),
+      `SELECT ${TRANSCRIPTION_COLUMNS} ${TRANSCRIPTION_FROM_JOIN}
          WHERE yt.video_url = ?`,
-        [videoUrl],
-        (err: Error | null, row: YoutubeTranscription | undefined) => {
-          if (err) {
-            reject(err);
-          } else {
-            resolve(row || null);
-          }
-        },
-      );
-    });
+      [videoUrl],
+    );
+
+    return row || null;
   }
 
   /**
@@ -311,33 +263,18 @@ export class YoutubeTranscriptionsService {
    * @returns Array of unique channels with id and name
    */
   async getDistinctChannels(): Promise<{ id: string; name: string }[]> {
-    return new Promise((resolve, reject) => {
-      const db = this.databaseService.getDbConnection();
-
-      db.all(
-        `SELECT DISTINCT yt.channel_id, c.name AS channel_name
+    const rows = await queryAll<{ channel_id: string; channel_name: string }>(
+      this.databaseService.getDbConnection(),
+      `SELECT DISTINCT yt.channel_id, c.name AS channel_name
          FROM youtube_transcriptions yt
          JOIN youtube_channels c ON c.id = yt.channel_id
          ORDER BY c.name`,
-        [],
-        (
-          err: Error | null,
-          rows: { channel_id: string; channel_name: string }[],
-        ) => {
-          if (err) {
-            reject(err);
-            return;
-          }
+    );
 
-          resolve(
-            rows.map((row) => ({
-              id: row.channel_id,
-              name: row.channel_name,
-            })),
-          );
-        },
-      );
-    });
+    return rows.map((row) => ({
+      id: row.channel_id,
+      name: row.channel_name,
+    }));
   }
 
   /**
@@ -348,89 +285,76 @@ export class YoutubeTranscriptionsService {
   async getTranscriptionsPaginated(
     options: PaginatedYoutubeTranscriptionInput,
   ): Promise<YoutubeTranscription[]> {
-    return new Promise((resolve, reject) => {
-      const db = this.databaseService.getDbConnection();
+    const db = this.databaseService.getDbConnection();
 
-      const {
-        page = 1,
-        perPage = 20,
-        sort_by = 'posted_at',
-        direction = 'desc',
-        channel_id,
-        channel_name,
-        search,
-        start_date,
-        end_date,
-      } = options;
+    const {
+      page = 1,
+      perPage = 20,
+      sort_by = 'posted_at',
+      direction = 'desc',
+      channel_id,
+      channel_name,
+      search,
+      start_date,
+      end_date,
+    } = options;
 
-      let query = `
-        SELECT ${TRANSCRIPTION_COLUMNS} ${TRANSCRIPTION_FROM_JOIN}
-        WHERE 1=1
-      `;
-      const params: (string | number)[] = [];
+    let query = `
+      SELECT ${TRANSCRIPTION_COLUMNS} ${TRANSCRIPTION_FROM_JOIN}
+      WHERE 1=1
+    `;
+    const params: (string | number)[] = [];
 
-      if (channel_id) {
-        query += ' AND yt.channel_id = ?';
-        params.push(channel_id);
-      }
+    if (channel_id) {
+      query += ' AND yt.channel_id = ?';
+      params.push(channel_id);
+    }
 
-      if (channel_name) {
-        query += ' AND c.name = ?';
-        params.push(channel_name);
-      }
+    if (channel_name) {
+      query += ' AND c.name = ?';
+      params.push(channel_name);
+    }
 
-      if (search) {
-        query +=
-          ' AND (yt.video_title LIKE ? OR yt.transcription_text LIKE ? OR yt.transcription_summary LIKE ?)';
-        const searchPattern = `%${search}%`;
-        params.push(searchPattern, searchPattern, searchPattern);
-      }
+    if (search) {
+      query +=
+        ' AND (yt.video_title LIKE ? OR yt.transcription_text LIKE ? OR yt.transcription_summary LIKE ?)';
+      const searchPattern = `%${search}%`;
+      params.push(searchPattern, searchPattern, searchPattern);
+    }
 
-      if (start_date) {
-        query += ' AND DATE(yt.posted_at) >= ?';
-        params.push(start_date);
-      }
+    if (start_date) {
+      query += ' AND DATE(yt.posted_at) >= ?';
+      params.push(start_date);
+    }
 
-      if (end_date) {
-        query += ' AND DATE(yt.posted_at) <= ?';
-        params.push(end_date);
-      }
+    if (end_date) {
+      query += ' AND DATE(yt.posted_at) <= ?';
+      params.push(end_date);
+    }
 
-      // Map the client sort key to a qualified column; channel_name now lives
-      // on the joined channels table.
-      const sortColumnMap: Record<string, string> = {
-        posted_at: 'yt.posted_at',
-        video_title: 'yt.video_title',
-        processed_at: 'yt.processed_at',
-        channel_name: 'c.name',
-      };
-      const sortColumn = sortColumnMap[sort_by] ?? 'yt.posted_at';
-      const sortDirection = direction === 'asc' ? 'ASC' : 'DESC';
-      query += ` ORDER BY ${sortColumn} ${sortDirection}`;
+    // Map the client sort key to a qualified column; channel_name now lives
+    // on the joined channels table.
+    const sortColumnMap: Record<string, string> = {
+      posted_at: 'yt.posted_at',
+      video_title: 'yt.video_title',
+      processed_at: 'yt.processed_at',
+      channel_name: 'c.name',
+    };
+    const sortColumn = sortColumnMap[sort_by] ?? 'yt.posted_at';
+    const sortDirection = direction === 'asc' ? 'ASC' : 'DESC';
+    query += ` ORDER BY ${sortColumn} ${sortDirection}`;
 
-      const offset = (page - 1) * perPage;
-      query += ' LIMIT ? OFFSET ?';
-      params.push(perPage, offset);
+    const offset = (page - 1) * perPage;
+    query += ' LIMIT ? OFFSET ?';
+    params.push(perPage, offset);
 
-      db.all(
-        query,
-        params,
-        (err: Error | null, rows: YoutubeTranscription[]) => {
-          if (err) {
-            reject(err);
-            return;
-          }
+    const rows = await queryAll<YoutubeTranscription>(db, query, params);
 
-          const transcriptions: YoutubeTranscription[] = rows.map((row) => ({
-            ...row,
-            postedAt: row.postedAt ? new Date(row.postedAt) : undefined,
-            processedAt: new Date(row.processedAt),
-          }));
-
-          resolve(transcriptions);
-        },
-      );
-    });
+    return rows.map((row) => ({
+      ...row,
+      postedAt: row.postedAt ? new Date(row.postedAt) : undefined,
+      processedAt: new Date(row.processedAt),
+    }));
   }
 
   /**
@@ -441,59 +365,47 @@ export class YoutubeTranscriptionsService {
   async countTotalTranscriptions(
     options: CountTotalTranscriptionsInput,
   ): Promise<number> {
-    return new Promise((resolve, reject) => {
-      const db = this.databaseService.getDbConnection();
+    const db = this.databaseService.getDbConnection();
 
-      const { channel_id, channel_name, search, start_date, end_date } =
-        options;
+    const { channel_id, channel_name, search, start_date, end_date } = options;
 
-      let query = `
-        SELECT COUNT(*) as count
-        FROM youtube_transcriptions yt
-        JOIN youtube_channels c ON c.id = yt.channel_id
-        WHERE 1=1`;
-      const params: (string | number)[] = [];
+    let query = `
+      SELECT COUNT(*) as count
+      FROM youtube_transcriptions yt
+      JOIN youtube_channels c ON c.id = yt.channel_id
+      WHERE 1=1`;
+    const params: (string | number)[] = [];
 
-      if (channel_id) {
-        query += ' AND yt.channel_id = ?';
-        params.push(channel_id);
-      }
+    if (channel_id) {
+      query += ' AND yt.channel_id = ?';
+      params.push(channel_id);
+    }
 
-      if (channel_name) {
-        query += ' AND c.name = ?';
-        params.push(channel_name);
-      }
+    if (channel_name) {
+      query += ' AND c.name = ?';
+      params.push(channel_name);
+    }
 
-      if (search) {
-        query +=
-          ' AND (yt.video_title LIKE ? OR yt.transcription_text LIKE ? OR yt.transcription_summary LIKE ?)';
-        const searchPattern = `%${search}%`;
-        params.push(searchPattern, searchPattern, searchPattern);
-      }
+    if (search) {
+      query +=
+        ' AND (yt.video_title LIKE ? OR yt.transcription_text LIKE ? OR yt.transcription_summary LIKE ?)';
+      const searchPattern = `%${search}%`;
+      params.push(searchPattern, searchPattern, searchPattern);
+    }
 
-      if (start_date) {
-        query += ' AND DATE(yt.posted_at) >= ?';
-        params.push(start_date);
-      }
+    if (start_date) {
+      query += ' AND DATE(yt.posted_at) >= ?';
+      params.push(start_date);
+    }
 
-      if (end_date) {
-        query += ' AND DATE(yt.posted_at) <= ?';
-        params.push(end_date);
-      }
+    if (end_date) {
+      query += ' AND DATE(yt.posted_at) <= ?';
+      params.push(end_date);
+    }
 
-      db.get(
-        query,
-        params,
-        (err: Error | null, row: { count: number } | undefined) => {
-          if (err) {
-            reject(err);
-            return;
-          }
+    const row = await queryOne<{ count: number }>(db, query, params);
 
-          resolve(row?.count || 0);
-        },
-      );
-    });
+    return row?.count || 0;
   }
 
   async delete(id: string): Promise<void> {
