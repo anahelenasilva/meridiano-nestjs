@@ -29,8 +29,9 @@ const OPENAI_VALID_VOICES = [
 const OPENAI_TTS_TIMEOUT_MS = 10 * 60 * 1000;
 
 // AiPolicyService splits text into chunks of at most this many chars, one
-// Realtime response each.
-export const OPENAI_TTS_MAX_CHARS = 4096;
+// Realtime response each. With 4096-char chunks gpt-realtime-2.1-mini skipped
+// up to 97% of a chunk's text; with 1000 it read a 15k-char article in full.
+export const OPENAI_TTS_MAX_CHARS = 1000;
 
 // text-embedding-3-* rejects inputs over 8191 tokens; AiPolicyService chunks below it.
 export const OPENAI_EMBEDDING_MAX_TOKENS = 8191;
