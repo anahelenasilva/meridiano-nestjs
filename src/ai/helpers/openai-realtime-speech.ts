@@ -1,5 +1,8 @@
+import { Logger } from '@nestjs/common';
 import OpenAI from 'openai';
 import WebSocket from 'ws';
+
+const logger = new Logger('OpenAIRealtimeSpeech');
 
 // The Realtime API only outputs PCM at 24 kHz:
 // https://developers.openai.com/api/reference/resources/realtime/client-events (RealtimeAudioFormats)
@@ -17,7 +20,12 @@ type RealtimeServerEvent =
   | { type: 'response.output_audio.delta'; delta: string }
   | {
       type: 'response.done';
-      response: { status: string; status_details: unknown };
+      response: {
+        status: string;
+        status_details: unknown;
+        output?: { content?: { transcript?: string }[] }[];
+        usage?: unknown;
+      };
     }
   | {
       type: 'error';
@@ -136,6 +144,17 @@ export function speakWithRealtime({
           return;
         case 'response.done':
           if (event.response.status === 'completed') {
+            // The usage prices the call, and the transcript shows whether the
+            // model read the text word for word.
+            const seconds =
+              Buffer.concat(audio).length / 2 / REALTIME_PCM_SAMPLE_RATE;
+            const transcript = (event.response.output ?? [])
+              .flatMap((item) => item.content ?? [])
+              .map((part) => part.transcript ?? '')
+              .join('');
+            logger.log(
+              `${model} spoke ${seconds.toFixed(1)} s for ${text.length} input chars, usage ${JSON.stringify(event.response.usage)}, transcript ${JSON.stringify(transcript)}`,
+            );
             finish();
           } else {
             finish(

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import OpenAI from 'openai';
 import { speakWithRealtime } from './openai-realtime-speech';
 import {
@@ -53,6 +54,31 @@ describe('speakWithRealtime', () => {
         ],
       }),
     });
+  });
+
+  it('logs the clip length, usage and transcript of a completed response', async () => {
+    const logSpy = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    server = await startFakeRealtimeServer((socket) => {
+      sendEvent(socket, {
+        type: 'response.output_audio.delta',
+        delta: TONE_PCM.toString('base64'),
+      });
+      sendEvent(socket, {
+        type: 'response.done',
+        response: {
+          status: 'completed',
+          status_details: null,
+          output: [{ content: [{ transcript: 'Olá, mundo' }] }],
+          usage: { output_token_details: { audio_tokens: 10 } },
+        },
+      });
+    });
+
+    await speak();
+
+    expect(logSpy).toHaveBeenCalledWith(
+      'gpt-realtime-2.1-mini spoke 1.0 s for 10 input chars, usage {"output_token_details":{"audio_tokens":10}}, transcript "Olá, mundo"',
+    );
   });
 
   it('rejects when the response ends without completing', async () => {
