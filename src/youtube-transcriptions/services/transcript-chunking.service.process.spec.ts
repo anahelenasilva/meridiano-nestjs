@@ -29,7 +29,6 @@ describe('TranscriptChunkingService.processTranscript', () => {
   const chatPrompts = () =>
     aiService.callChatOrThrow.mock.calls.map((c) => c[0]);
 
-  // The JSON lines console.log printed for one event, parsed.
   const loggedEvents = (log: jest.SpyInstance, event: string) =>
     log.mock.calls
       .map(([line]) => JSON.parse(String(line)) as { event: string })

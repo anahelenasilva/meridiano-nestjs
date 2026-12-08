@@ -461,7 +461,7 @@ export class TranscriptChunkingService {
     });
   }
 
-  /** Summarises the chunks one at a time; the first failed chunk fails the run. */
+  /** The first failed chunk fails the run, so no later chunk is summarised. */
   private summariseChunks(
     chunks: TranscriptChunk[],
     transcriptionId: string,
