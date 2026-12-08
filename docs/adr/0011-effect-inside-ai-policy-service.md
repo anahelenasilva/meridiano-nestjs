@@ -6,7 +6,8 @@ their typed error out to the audio worker, which decides BullMQ retries by tag.
 Chat and embeddings keep the original boundary. Amended again (2026-11): the
 policy retries only a socket that drops mid-body, and leaves every other retry to
 the SDK clients. Amended by #403 (2026-11): the article processing pipeline runs
-its steps as Effects.
+its steps as Effects. Amended by #460 (2026-12): `TranscriptChunkingService`
+runs its steps as Effects.
 
 ## Context
 `AiPolicyService.withRetry` decided what to retry by searching the error message
@@ -21,8 +22,9 @@ controllers, BullMQ, TypeORM) as it is.
 
 ## Decision
 Effect runs inside `src/ai/provider-error.ts` and `src/ai/ai-policy.service.ts`,
-plus the text-to-speech path and the article processing pipeline below. Adapters,
-`AiAdapter` and every other Nest module stay Promise-based.
+plus the text-to-speech path, the article processing pipeline and
+`TranscriptChunkingService` below. Adapters, `AiAdapter`, `AiService`, the Redis
+client and every other Nest module stay Promise-based.
 
 - **The article processing pipeline returns Effects to its callers.**
   `ArticleProcessingPipelineService` runs each step as an Effect that fails with a
@@ -35,6 +37,21 @@ plus the text-to-speech path and the article processing pipeline below. Adapters
   its own. The queue workers run `processArticle` through `runPromiseOrThrow`, and
   `ProcessorService` runs each batch step through `Effect.either`.
 
+- **`TranscriptChunkingService` runs its steps as Effects (#460).** Structure
+  extraction, each chunk summary, synthesis, the full-context summary and each
+  Redis write fail with a tagged error from
+  `src/youtube-transcriptions/errors/transcript-chunking.errors.ts`
+  (`StructureExtractionFailed`, `ChunkSummaryFailed`, `SynthesisFailed`,
+  `FullContextSummaryFailed`, `ChunkStorageFailed`), with the provider or Redis
+  error in `cause`. Chat goes through `AiService.callChatOrThrow` in
+  `Effect.tryPromise`, since `callChat` returns `null` and loses the reason. The
+  chunk loop is a sequential `Effect.forEach`. Only `StructureExtractionFailed`
+  sends chunked mode to simple chunking (`Effect.catchTag`). Before, any error
+  that was not a `TranscriptChunkingError`, such as a Redis write failing after
+  the chunks were summarised, fell back and re-summarised every chunk.
+  `processTranscript` still returns a Promise to `YoutubeTranscriptionProcessor`,
+  running its program through `runPromiseOrThrow`, so the job rejects with the
+  tagged error and BullMQ retries it.
 - **Typed provider errors.** `toProviderError` maps the SDKs' error classes to five
   tags: `RateLimited` (`RateLimitError`), `ProviderUnreachable`
   (`APIConnectionError`, or a `FetchError` whose `code` is `ECONNRESET`,
@@ -103,7 +120,11 @@ Rejected. It adds a second test runner for one service.
   then 1s) and gets 3 requests in total. The audio worker's BullMQ attempt still re-runs the whole job
   for retryable tags.
 - #403 took #280's second step, the article processing pipeline. #280 stops
-  there unless the team wants more, so a further port needs its own issue.
+  there unless the team wants more, so a further port needs its own issue, as
+  #460 was for `TranscriptChunkingService`.
+- A synchronous throw in a transcript chunking step, such as a prompt builder
+  bug, is a defect that no `catchTag` matches, so `processTranscript` rejects
+  with the original error and does not fall back to simple chunking.
 - A synchronous throw inside a pipeline step, such as a prompt builder bug, is an
   Effect defect, which `Effect.either` does not catch. The pipeline turns it into
   a `StepCrashed` failure with `Effect.catchAllDefect`, so it still sends one

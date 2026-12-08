@@ -1,4 +1,4 @@
-import { DatabaseService, isUniqueViolation } from '@libs/database';
+import { DatabaseService, isUniqueViolation, queryOne } from '@libs/database';
 import { QueueService } from '@libs/queue';
 import { Injectable, Logger } from '@nestjs/common';
 import { ChannelConfig } from '../../shared/types/channel';
@@ -259,19 +259,19 @@ export class YoutubeTranscriptionsExtractionService {
     transcriptionSummary?: string,
     customPrompt?: string,
   ): Promise<string | null> {
-    const logger = this.logger;
-    return new Promise((resolve, reject) => {
-      const db = this.databaseService.getDbConnection();
+    const db = this.databaseService.getDbConnection();
 
-      const stmt = db.prepare(`
+    try {
+      const row = await queryOne<{ id: string }>(
+        db,
+        `
         INSERT INTO youtube_transcriptions (
           channel_id, video_title, posted_at, video_url,
           processed_at, transcription_text, transcription_summary, thumbnail_url, custom_prompt
         )
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `);
-
-      stmt.run(
+        RETURNING id
+      `,
         [
           videoData.channel.databaseId,
           videoData.title,
@@ -283,23 +283,17 @@ export class YoutubeTranscriptionsExtractionService {
           videoData.thumbnailUrl || null,
           customPrompt || null,
         ],
-        function (this: { lastID?: string }, err: Error | null) {
-          if (err) {
-            if (isUniqueViolation(err)) {
-              logger.log(
-                `Transcription already exists for video: ${videoData.title} [videoId=${videoData.videoId}, channelId=${videoData.channel?.id}]`,
-              );
-              resolve(null);
-            } else {
-              reject(err);
-            }
-          } else {
-            resolve(this.lastID ?? null);
-          }
-          stmt.finalize();
-        },
       );
-    });
+      return row?.id ?? null;
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        this.logger.log(
+          `Transcription already exists for video: ${videoData.title} [videoId=${videoData.videoId}, channelId=${videoData.channel?.id}]`,
+        );
+        return null;
+      }
+      throw err;
+    }
   }
 
   /**

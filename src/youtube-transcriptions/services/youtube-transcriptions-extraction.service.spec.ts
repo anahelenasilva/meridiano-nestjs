@@ -437,53 +437,114 @@ describe('YoutubeTranscriptionsExtractionService', () => {
   });
 
   describe('addTranscription', () => {
+    type RowCallback = (err: Error | null, row?: unknown) => void;
+
     const video: VideoWithTranscript = {
       channel: {
         id: 'UC123',
-        databaseId: 'channel-db-1',
-        name: 'Test Channel',
-        description: 'Test Description',
+        databaseId: 'ch-db-1',
+        name: 'Channel',
+        description: '',
       },
-      videoId: 'dQw4w9WgXcQ',
-      title: 'Video 1',
-      url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      videoId: 'vid-1',
+      title: 'A video',
+      url: 'https://www.youtube.com/watch?v=vid-1',
       publishedAt: '2025-01-01',
+      thumbnailUrl: 'https://img/vid-1.jpg',
       transcript: [],
       transcriptText: 'Hello',
     };
-    const stmt = { run: jest.fn(), finalize: jest.fn() };
 
-    function insertCalls(
-      err: Error | null,
-      context: { lastID?: string } = {},
-    ): void {
-      mockDatabaseService.getDbConnection.mockReturnValue({
-        prepare: () => stmt,
-      } as never);
-      stmt.run.mockImplementationOnce(function (params, callback) {
-        callback.call(context, err);
-      });
-    }
+    const insertAnswers = (err: Error | null, row?: unknown) => {
+      const db = {
+        get: jest.fn((_sql: string, _params: unknown[], cb: RowCallback) =>
+          cb(err, row),
+        ),
+      };
+      mockDatabaseService.getDbConnection.mockReturnValue(db as never);
+      return db;
+    };
 
-    it('resolves the new id', async () => {
-      insertCalls(null, { lastID: 't-1' });
+    const uniqueError = (message: string, code?: string) =>
+      Object.assign(new Error(message), { code });
 
-      await expect(service.addTranscription(video)).resolves.toBe('t-1');
+    beforeEach(() => {
+      // processSingleVideoUrl's tests stub addTranscription on the shared
+      // service instance.
+      jest.restoreAllMocks();
     });
 
-    it('resolves null when the transcription already exists', async () => {
-      insertCalls(
-        Object.assign(new Error('conflict'), { code: PG_UNIQUE_VIOLATION }),
-      );
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('inserts the row and resolves the id it returns', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-06T10:00:00.000Z') });
+      const db = insertAnswers(null, { id: 't-1' });
+
+      await expect(
+        service.addTranscription(video, 'A summary', 'Be brief'),
+      ).resolves.toBe('t-1');
+
+      const [sql, params] = db.get.mock.calls[0];
+      expect(sql).toContain('INSERT INTO youtube_transcriptions');
+      expect(sql).toContain('RETURNING id');
+      expect(params).toEqual([
+        'ch-db-1',
+        'A video',
+        '2025-01-01',
+        'https://www.youtube.com/watch?v=vid-1',
+        '2026-12-06T10:00:00.000Z',
+        'Hello',
+        'A summary',
+        'https://img/vid-1.jpg',
+        'Be brief',
+      ]);
+    });
+
+    it('binds an unknown publish date and missing optionals as null', async () => {
+      const db = insertAnswers(null, { id: 't-1' });
+
+      await service.addTranscription({
+        ...video,
+        publishedAt: 'Unknown',
+        thumbnailUrl: undefined,
+      });
+
+      const params = db.get.mock.calls[0][1];
+      expect(params[2]).toBeNull();
+      expect(params[6]).toBeNull();
+      expect(params[7]).toBeNull();
+      expect(params[8]).toBeNull();
+    });
+
+    it('resolves null when the insert returns no row', async () => {
+      insertAnswers(null, undefined);
 
       await expect(service.addTranscription(video)).resolves.toBeNull();
     });
 
-    it('rejects with an insert error that is not a unique violation', async () => {
-      const insertError = new Error('UNIQUE constraint failed');
-      insertCalls(insertError);
+    it('resolves null and logs on the Postgres unique violation code', async () => {
+      insertAnswers(uniqueError('conflict', PG_UNIQUE_VIOLATION));
+      const logSpy = jest
+        .spyOn(service['logger'], 'log')
+        .mockImplementation(() => undefined);
 
-      await expect(service.addTranscription(video)).rejects.toBe(insertError);
+      await expect(service.addTranscription(video)).resolves.toBeNull();
+      expect(logSpy).toHaveBeenCalledWith(
+        'Transcription already exists for video: A video [videoId=vid-1, channelId=UC123]',
+      );
+      logSpy.mockRestore();
+    });
+
+    it.each([
+      ['a duplicate key message', uniqueError('duplicate key value violates')],
+      ['a UNIQUE constraint message', uniqueError('UNIQUE constraint failed')],
+      ['any other database error', uniqueError('connection lost', '08006')],
+    ])('rejects with %s', async (_label, error) => {
+      insertAnswers(error);
+
+      await expect(service.addTranscription(video)).rejects.toBe(error);
     });
   });
 });

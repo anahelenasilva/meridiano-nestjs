@@ -85,8 +85,8 @@ describe('CategoriesService', () => {
       usedColorsAre([]);
       getFailsWith(duplicateKeyError());
 
-      await expect(service.createCategory('tech')).rejects.toBeInstanceOf(
-        ConflictException,
+      await expect(service.createCategory('tech')).rejects.toEqual(
+        new ConflictException('A category named "tech" already exists'),
       );
     });
 
@@ -94,8 +94,36 @@ describe('CategoriesService', () => {
       usedColorsAre([]);
       getFailsWith(new Error('connection lost'));
 
-      await expect(service.createCategory('tech')).rejects.toBeInstanceOf(
-        InternalServerErrorException,
+      await expect(service.createCategory('tech')).rejects.toEqual(
+        new InternalServerErrorException('Failed to create category'),
+      );
+    });
+
+    it('rejects an insert that returns no row with an InternalServerErrorException', async () => {
+      usedColorsAre([]);
+      mockDb.get.mockImplementationOnce((sql, params, callback) => {
+        callback(null, undefined);
+      });
+
+      await expect(service.createCategory('tech')).rejects.toEqual(
+        new InternalServerErrorException(
+          'Creating category "tech" returned no row',
+        ),
+      );
+    });
+
+    it('reads the colors already in use before picking one', async () => {
+      usedColorsAre([]);
+      mockDb.get.mockImplementationOnce((sql, params, callback) => {
+        callback(null, categoryRow);
+      });
+
+      await service.createCategory('tech');
+
+      expect(mockDb.all).toHaveBeenCalledWith(
+        'SELECT DISTINCT color FROM categories',
+        [],
+        expect.any(Function),
       );
     });
   });
@@ -124,8 +152,8 @@ describe('CategoriesService', () => {
     it('rejects a lookup failure with an InternalServerErrorException', async () => {
       getFailsWith(new Error('connection lost'));
 
-      await expect(service.getCategoryByName('tech')).rejects.toBeInstanceOf(
-        InternalServerErrorException,
+      await expect(service.getCategoryByName('tech')).rejects.toEqual(
+        new InternalServerErrorException('Failed to look up category'),
       );
     });
   });
@@ -148,7 +176,7 @@ describe('CategoriesService', () => {
 
       await expect(
         service.renameCategory('missing', 'science'),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toEqual(new NotFoundException('Category missing not found'));
     });
 
     it('rejects a duplicate name with a ConflictException', async () => {
@@ -156,7 +184,19 @@ describe('CategoriesService', () => {
 
       await expect(
         service.renameCategory('category-1', 'tech'),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toEqual(
+        new ConflictException('A category named "tech" already exists'),
+      );
+    });
+
+    it('rejects any other update failure with an InternalServerErrorException', async () => {
+      getFailsWith(new Error('connection lost'));
+
+      await expect(
+        service.renameCategory('category-1', 'tech'),
+      ).rejects.toEqual(
+        new InternalServerErrorException('Failed to rename category'),
+      );
     });
   });
 
@@ -177,8 +217,18 @@ describe('CategoriesService', () => {
     it('rejects an unknown id with a NotFoundException', async () => {
       deleteChanges(0);
 
-      await expect(service.deleteCategory('missing')).rejects.toBeInstanceOf(
-        NotFoundException,
+      await expect(service.deleteCategory('missing')).rejects.toEqual(
+        new NotFoundException('Category missing not found'),
+      );
+    });
+
+    it('rejects a delete failure with an InternalServerErrorException', async () => {
+      mockDb.run.mockImplementationOnce(function (sql, params, callback) {
+        callback.call({}, new Error('connection lost'));
+      });
+
+      await expect(service.deleteCategory('category-1')).rejects.toEqual(
+        new InternalServerErrorException('Failed to delete category'),
       );
     });
   });
