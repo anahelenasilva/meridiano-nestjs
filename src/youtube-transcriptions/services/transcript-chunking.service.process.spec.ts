@@ -38,6 +38,10 @@ describe('TranscriptChunkingService.processTranscript', () => {
     ({ service, aiService, configService } = makeChunkingService());
   });
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   describe('full-context mode', () => {
     const shortText = 'This is a short transcript.';
 
@@ -70,7 +74,6 @@ describe('TranscriptChunkingService.processTranscript', () => {
           processingMode: 'full-context',
         },
       ]);
-      log.mockRestore();
     });
 
     it('applies custom prompt in full-context mode', async () => {
@@ -183,7 +186,7 @@ describe('TranscriptChunkingService.processTranscript', () => {
 
     it('logs each summarised chunk with its index, token count and processing time', async () => {
       const log = jest.spyOn(console, 'log').mockImplementation();
-      const dateNow = tickDateNow();
+      tickDateNow();
       answerStructuredRun();
       const chunks = service.splitIntoChunks(longText);
 
@@ -198,8 +201,6 @@ describe('TranscriptChunkingService.processTranscript', () => {
           processingTimeMs: 250,
         })),
       );
-      dateNow.mockRestore();
-      log.mockRestore();
     });
 
     it('logs the start of chunked mode with the estimated token count', async () => {
@@ -216,7 +217,6 @@ describe('TranscriptChunkingService.processTranscript', () => {
           estimatedTokens: estimateChatTokens(longText),
         },
       ]);
-      log.mockRestore();
     });
 
     it('logs the extracted structure, the chunks and completion', async () => {
@@ -247,7 +247,6 @@ describe('TranscriptChunkingService.processTranscript', () => {
       expect(loggedEvents(log, 'transcript_chunking_complete')).toStrictEqual([
         { event: 'transcript_chunking_complete', transcriptionId, chunkCount },
       ]);
-      log.mockRestore();
     });
 
     it('fills each chunk prompt with its position, the structure and its cross-references', async () => {
@@ -422,7 +421,7 @@ describe('TranscriptChunkingService.processTranscript', () => {
 
       it('logs each fallback chunk under the simple chunking events', async () => {
         const log = jest.spyOn(console, 'log').mockImplementation();
-        const dateNow = tickDateNow();
+        tickDateNow();
         aiService.callChatOrThrow.mockRejectedValueOnce(providerError);
         answerFallbackRun();
         const chunks = service.splitIntoChunks(longText);
@@ -449,8 +448,6 @@ describe('TranscriptChunkingService.processTranscript', () => {
             processingTimeMs: 250,
           })),
         );
-        dateNow.mockRestore();
-        log.mockRestore();
       });
 
       it('falls back when the structure reply is not valid JSON', async () => {
@@ -476,7 +473,6 @@ describe('TranscriptChunkingService.processTranscript', () => {
             reason: `Structure extraction failed for transcription ${transcriptionId}: Structure extraction call failed: 429 Rate limit reached for requests`,
           }),
         );
-        consoleError.mockRestore();
       });
 
       it('applies custom prompt to fallback chunks and synthesis', async () => {
