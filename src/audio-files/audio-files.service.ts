@@ -1,4 +1,4 @@
-import { DatabaseService } from '@libs/database';
+import { DatabaseService, execute, queryAll, queryOne } from '@libs/database';
 import { Injectable } from '@nestjs/common';
 
 export interface AudioFile {
@@ -86,15 +86,16 @@ export class AudioFilesService {
     fileSizeBytes: number,
     durationSeconds?: number,
   ): Promise<string | null> {
-    return new Promise((resolve, reject) => {
-      const db = this.databaseService.getDbConnection();
+    const db = this.databaseService.getDbConnection();
 
-      const stmt = db.prepare(`
+    try {
+      const row = await queryOne<{ id: string }>(
+        db,
+        `
         INSERT INTO audio_files (source_type, source_id, s3_bucket, s3_key, file_size_bytes, duration_seconds)
         VALUES (?, ?, ?, ?, ?, ?)
-      `);
-
-      stmt.run(
+        RETURNING id
+      `,
         [
           sourceType,
           sourceId,
@@ -103,24 +104,18 @@ export class AudioFilesService {
           fileSizeBytes,
           durationSeconds ?? null,
         ],
-        function (this: { lastID?: string }, err: Error | null) {
-          if (err) {
-            const errorWithCode = err as Error & { code?: string };
-            if (
-              err.message.includes('duplicate key value') ||
-              errorWithCode.code === '23505' // PostgreSQL unique violation error code
-            ) {
-              resolve(null);
-            } else {
-              reject(err);
-            }
-          } else {
-            resolve(this.lastID ?? null);
-          }
-          stmt.finalize();
-        },
       );
-    });
+      return row?.id ?? null;
+    } catch (err) {
+      const errorWithCode = err as Error & { code?: string };
+      if (
+        errorWithCode.message.includes('duplicate key value') ||
+        errorWithCode.code === '23505' // PostgreSQL unique violation error code
+      ) {
+        return null;
+      }
+      throw err;
+    }
   }
 
   /**
@@ -131,58 +126,35 @@ export class AudioFilesService {
     sourceType: 'article' | 'transcription',
     sourceId: string,
   ): Promise<number> {
-    return new Promise((resolve, reject) => {
-      const db = this.databaseService.getDbConnection();
-
-      db.run(
-        `DELETE FROM audio_files WHERE source_type = ? AND source_id = ?`,
-        [sourceType, sourceId],
-        function (this: { changes?: number }, err: Error | null) {
-          if (err) {
-            reject(err);
-            return;
-          }
-
-          resolve(this.changes ?? 0);
-        },
-      );
-    });
+    return execute(
+      this.databaseService.getDbConnection(),
+      `DELETE FROM audio_files WHERE source_type = ? AND source_id = ?`,
+      [sourceType, sourceId],
+    );
   }
 
   async getAudioFileBySource(
     sourceType: 'article' | 'transcription',
     sourceId: string,
   ): Promise<AudioFile | null> {
-    return new Promise((resolve, reject) => {
-      const db = this.databaseService.getDbConnection();
-
-      const query = `
+    const row = await queryOne<AudioFileRow>(
+      this.databaseService.getDbConnection(),
+      `
         SELECT * FROM audio_files
         WHERE source_type = ? AND source_id = ?
-      `;
+      `,
+      [sourceType, sourceId],
+    );
 
-      db.get(
-        query,
-        [sourceType, sourceId],
-        (err, row: AudioFileRow | undefined) => {
-          if (err) {
-            reject(err);
-            return;
-          }
+    if (!row) {
+      return null;
+    }
 
-          if (row) {
-            const audioFile: AudioFile = {
-              ...row,
-              created_at: new Date(row.created_at),
-              duration_seconds: row.duration_seconds ?? undefined,
-            };
-            resolve(audioFile);
-          } else {
-            resolve(null);
-          }
-        },
-      );
-    });
+    return {
+      ...row,
+      created_at: new Date(row.created_at),
+      duration_seconds: row.duration_seconds ?? undefined,
+    };
   }
 
   /**
@@ -193,10 +165,9 @@ export class AudioFilesService {
     limit: number,
     offset: number,
   ): Promise<AudioLibraryEntry[]> {
-    return new Promise((resolve, reject) => {
-      const db = this.databaseService.getDbConnection();
-
-      const query = `
+    const rows = await queryAll<AudioLibraryRow>(
+      this.databaseService.getDbConnection(),
+      `
         SELECT
           af.id AS audio_id,
           af.source_type,
@@ -212,41 +183,23 @@ export class AudioFilesService {
         ${AUDIO_LIBRARY_JOIN}
         ORDER BY af.created_at DESC, af.id DESC
         LIMIT ? OFFSET ?
-      `;
+      `,
+      [limit, offset],
+    );
 
-      db.all(query, [limit, offset], (err, rows: AudioLibraryRow[] = []) => {
-        if (err) {
-          reject(err);
-          return;
-        }
-
-        resolve(
-          rows.map((row) => ({
-            ...row,
-            created_at: new Date(row.created_at),
-            duration_seconds: row.duration_seconds ?? undefined,
-          })),
-        );
-      });
-    });
+    return rows.map((row) => ({
+      ...row,
+      created_at: new Date(row.created_at),
+      duration_seconds: row.duration_seconds ?? undefined,
+    }));
   }
 
   async countAudioLibrary(): Promise<number> {
-    return new Promise((resolve, reject) => {
-      const db = this.databaseService.getDbConnection();
+    const row = await queryOne<{ total: number | string }>(
+      this.databaseService.getDbConnection(),
+      `SELECT COUNT(*) AS total ${AUDIO_LIBRARY_JOIN}`,
+    );
 
-      db.get(
-        `SELECT COUNT(*) AS total ${AUDIO_LIBRARY_JOIN}`,
-        [],
-        (err, row: { total: number | string } | undefined) => {
-          if (err) {
-            reject(err);
-            return;
-          }
-
-          resolve(Number(row?.total ?? 0));
-        },
-      );
-    });
+    return Number(row?.total ?? 0);
   }
 }

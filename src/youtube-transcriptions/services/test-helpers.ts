@@ -1,4 +1,4 @@
-import { DatabaseService } from '@libs/database';
+import { DatabaseService, RunCallback } from '@libs/database';
 import { RedisService } from '@libs/redis';
 import { mock } from 'jest-mock-extended';
 import { AiService } from '../../ai/ai.service';
@@ -19,6 +19,18 @@ export type FakeDb = { all: FakeDbCall; get: FakeDbCall };
 export function answerWith(err: Error | null, result?: unknown): FakeDbCall {
   return jest.fn((_sql: string, _params: unknown[], cb: Callback) =>
     cb(err, result),
+  );
+}
+
+// A db.run that reports the given affected-row count, or fails with err.
+export function runReporting(
+  changes: number | undefined,
+  err: Error | null = null,
+): jest.Mock<void, [string, unknown[], RunCallback]> {
+  return jest.fn<void, [string, unknown[], RunCallback]>(
+    (_sql, _params, cb) => {
+      cb.call({ changes }, err);
+    },
   );
 }
 

@@ -104,8 +104,9 @@ describe('YoutubeTranscriptionsService paginated reads', () => {
   });
 
   describe('countTotalTranscriptions', () => {
-    it('counts every row when no filter is given', async () => {
-      const db = fakeDb(null, { count: 7 });
+    it('counts every row when no filter is given, as a number', async () => {
+      // pg returns COUNT(*) as a bigint string.
+      const db = fakeDb(null, { count: '7' });
 
       const total = await makeService(db).countTotalTranscriptions({});
 
@@ -116,7 +117,7 @@ describe('YoutubeTranscriptionsService paginated reads', () => {
     });
 
     it('adds a clause and its params for every filter, in order', async () => {
-      const db = fakeDb(null, { count: 2 });
+      const db = fakeDb(null, { count: '2' });
 
       await makeService(db).countTotalTranscriptions(allFilters);
 
