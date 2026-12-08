@@ -198,7 +198,9 @@ describe('YoutubeTranscriptionsExtractionService', () => {
       await expect(
         service.extractChannelTranscripts(mockChannelConfig),
       ).rejects.toThrow(
-        'Failed to extract any transcripts from channel Test Channel',
+        new Error(
+          'Failed to extract any transcripts from channel Test Channel (1 video(s) failed)',
+        ),
       );
     });
 
@@ -377,7 +379,11 @@ describe('YoutubeTranscriptionsExtractionService', () => {
 
       await expect(
         service.processSingleVideoUrl('https://youtu.be/abc', channelDbId),
-      ).rejects.toThrow('not found in configuration');
+      ).rejects.toThrow(
+        new Error(
+          'Channel c23fe6f0-ae5c-409d-910a-2581c7232359 not found in configuration',
+        ),
+      );
 
       expect(mockYoutubeChannelsService.getChannelById).toHaveBeenCalledWith(
         channelDbId,

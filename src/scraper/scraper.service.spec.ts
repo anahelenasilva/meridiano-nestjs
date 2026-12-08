@@ -282,7 +282,7 @@ describe('ScraperService.scrapeSingleArticle', () => {
         'https://claude.com/blog/empty',
         FeedProfile.TECHNOLOGY,
       ),
-    ).rejects.toThrow('Failed to extract article content');
+    ).rejects.toThrow(new Error('Failed to extract article content'));
     expect(ingestion.ingest).not.toHaveBeenCalled();
   });
 });

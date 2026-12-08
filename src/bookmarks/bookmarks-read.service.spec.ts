@@ -108,7 +108,7 @@ describe('BookmarksReadService', () => {
 
       await expect(
         service.getBookmarkedArticleIds(userId, [idA]),
-      ).rejects.toThrow('db down');
+      ).rejects.toThrow(new Error('db down'));
     });
   });
 });

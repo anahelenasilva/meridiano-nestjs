@@ -60,7 +60,7 @@ describe('GroqAdapter', () => {
       mockCreate.mockRejectedValue(new Error('service down'));
 
       await expect(adapter.generateAudio('text', 'hannah')).rejects.toThrow(
-        'service down',
+        new Error('service down'),
       );
     });
   });
@@ -68,7 +68,7 @@ describe('GroqAdapter', () => {
   describe('chat', () => {
     it('throws not-supported error', async () => {
       await expect(adapter.chat('prompt')).rejects.toThrow(
-        'Groq does not support chat',
+        new Error('Groq does not support chat'),
       );
     });
   });
@@ -76,7 +76,7 @@ describe('GroqAdapter', () => {
   describe('embed', () => {
     it('throws not-supported error', async () => {
       await expect(adapter.embed('text')).rejects.toThrow(
-        'Groq does not support embeddings',
+        new Error('Groq does not support embeddings'),
       );
     });
   });

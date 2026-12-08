@@ -46,7 +46,7 @@ describe('query helpers', () => {
       });
 
       await expect(queryAll(db as never, 'SELECT 1')).rejects.toThrow(
-        'db down',
+        new Error('db down'),
       );
     });
   });
@@ -78,7 +78,7 @@ describe('query helpers', () => {
       });
 
       await expect(queryOne(db as never, 'SELECT 1')).rejects.toThrow(
-        'db down',
+        new Error('db down'),
       );
     });
   });
@@ -113,7 +113,7 @@ describe('query helpers', () => {
       });
 
       await expect(execute(db as never, 'DELETE FROM t')).rejects.toThrow(
-        'constraint',
+        new Error('constraint'),
       );
     });
   });

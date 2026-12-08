@@ -103,7 +103,7 @@ describe('ArticlesService', () => {
       });
 
       await expect(service.getYesterdayArticlesByProfile()).rejects.toThrow(
-        'db error',
+        new Error('db error'),
       );
     });
   });
@@ -162,7 +162,7 @@ describe('ArticlesService', () => {
 
       await expect(
         service.getArticleByUrl('https://example.com/error'),
-      ).rejects.toThrow('db error');
+      ).rejects.toThrow(new Error('db error'));
     });
   });
 
@@ -226,12 +226,12 @@ describe('ArticlesService', () => {
 
       await expect(
         service.getArticlesByIds(['11111111-1111-1111-1111-111111111111']),
-      ).rejects.toThrow('database failed');
+      ).rejects.toThrow(new Error('database failed'));
     });
   });
 
   describe('listArticles', () => {
-    it('maps archived_at to a Date, a missing value to null, and the count to a number', async () => {
+    it('maps archived_at to a Date, a missing value to null, and returns the count', async () => {
       mockDb.all.mockImplementationOnce((query, params, callback) => {
         callback(null, [
           {
@@ -263,7 +263,7 @@ describe('ArticlesService', () => {
         ]);
       });
       mockDb.get.mockImplementationOnce((query, params, callback) => {
-        callback(null, { count: '2' });
+        callback(null, { count: 2 });
       });
 
       const { articles, total } = await service.listArticles({
@@ -374,7 +374,9 @@ describe('ArticlesService', () => {
         callback(new Error('boom'), []);
       });
 
-      await expect(service.getDistinctFeedSources()).rejects.toThrow('boom');
+      await expect(service.getDistinctFeedSources()).rejects.toThrow(
+        new Error('boom'),
+      );
     });
   });
 });

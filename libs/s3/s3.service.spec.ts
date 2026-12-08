@@ -98,7 +98,7 @@ describe('S3Service', () => {
       await expect(
         service.downloadMarkdownFile(bucketName, key),
       ).rejects.toThrow(
-        `File not found: ${key} in bucket ${bucketName} (NoSuchKey)`,
+        new Error(`File not found: ${key} in bucket ${bucketName} (NoSuchKey)`),
       );
     });
 
@@ -112,7 +112,9 @@ describe('S3Service', () => {
       await expect(
         service.downloadMarkdownFile(bucketName, key),
       ).rejects.toThrow(
-        `Access denied to file ${key} in bucket ${bucketName} (AccessDenied)`,
+        new Error(
+          `Access denied to file ${key} in bucket ${bucketName} (AccessDenied)`,
+        ),
       );
     });
 
@@ -126,7 +128,9 @@ describe('S3Service', () => {
       await expect(
         service.downloadMarkdownFile(bucketName, key),
       ).rejects.toThrow(
-        `Failed to download file ${key} from bucket ${bucketName}: Network error: Connection timeout`,
+        new Error(
+          `Failed to download file ${key} from bucket ${bucketName}: Network error: Connection timeout`,
+        ),
       );
     });
 
@@ -143,7 +147,9 @@ describe('S3Service', () => {
       await expect(
         service.downloadMarkdownFile(bucketName, key),
       ).rejects.toThrow(
-        `Empty file content for ${key} in bucket ${bucketName}`,
+        new Error(
+          `Failed to download file ${key} from bucket ${bucketName}: Empty file content for ${key} in bucket ${bucketName}`,
+        ),
       );
     });
 
@@ -158,7 +164,9 @@ describe('S3Service', () => {
       await expect(
         service.downloadMarkdownFile(bucketName, key),
       ).rejects.toThrow(
-        `Empty response body for file ${key} in bucket ${bucketName}`,
+        new Error(
+          `Failed to download file ${key} from bucket ${bucketName}: Empty response body for file ${key} in bucket ${bucketName}`,
+        ),
       );
     });
 
@@ -175,7 +183,9 @@ describe('S3Service', () => {
       await expect(
         service.downloadMarkdownFile(bucketName, key),
       ).rejects.toThrow(
-        `Empty file content for ${key} in bucket ${bucketName}`,
+        new Error(
+          `Failed to download file ${key} from bucket ${bucketName}: Empty file content for ${key} in bucket ${bucketName}`,
+        ),
       );
     });
 
@@ -398,7 +408,9 @@ describe('S3Service', () => {
       await expect(
         service.generatePresignedPostUrl(bucketName, key),
       ).rejects.toThrow(
-        `Failed to generate presigned POST URL for ${key}: AWS credentials not configured`,
+        new Error(
+          `Failed to generate presigned POST URL for ${key}: AWS credentials not configured`,
+        ),
       );
     });
 
@@ -490,7 +502,9 @@ describe('S3Service', () => {
       await expect(
         service.uploadFile(bucketName, key, body, contentType),
       ).rejects.toThrow(
-        `Failed to upload file ${key} to bucket ${bucketName}: AccessDenied`,
+        new Error(
+          `Failed to upload file ${key} to bucket ${bucketName}: AccessDenied`,
+        ),
       );
     });
   });
@@ -525,7 +539,9 @@ describe('S3Service', () => {
       mockSend.mockRejectedValueOnce(new Error('AccessDenied'));
 
       await expect(service.deleteObject(bucketName, key)).rejects.toThrow(
-        `Failed to delete object ${key} from bucket ${bucketName}: AccessDenied`,
+        new Error(
+          `Failed to delete object ${key} from bucket ${bucketName}: AccessDenied`,
+        ),
       );
     });
   });

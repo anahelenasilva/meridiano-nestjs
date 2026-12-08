@@ -248,6 +248,6 @@ describe('GetYoutubeFeedQuery', () => {
 
     await expect(
       query.execute('https://api.example.com/feeds/youtube.xml'),
-    ).rejects.toThrow('db unavailable');
+    ).rejects.toThrow(new Error('db unavailable'));
   });
 });

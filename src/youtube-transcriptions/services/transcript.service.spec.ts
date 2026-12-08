@@ -77,7 +77,7 @@ describe('TranscriptService', () => {
     await expect(
       new TranscriptService().fetchTranscript('vid1'),
     ).rejects.toThrow(
-      'Failed to fetch transcript for video vid1: Video unavailable',
+      new Error('Failed to fetch transcript for video vid1: Video unavailable'),
     );
   });
 });

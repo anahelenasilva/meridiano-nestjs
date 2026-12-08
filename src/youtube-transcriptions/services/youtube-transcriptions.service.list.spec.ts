@@ -16,7 +16,7 @@ const TRANSCRIPTION_DATE_SQL =
 
 describe('YoutubeTranscriptionsService.listTranscriptions', () => {
   it('matches every row with no filter and pages from offset 0', async () => {
-    const db = fakeDb([], { count: '0' });
+    const db = fakeDb([], { count: 0 });
 
     await makeService(db).listTranscriptions({}, { page: 1, perPage: 10 });
 
@@ -34,7 +34,7 @@ describe('YoutubeTranscriptionsService.listTranscriptions', () => {
   });
 
   it('joins every filter with AND and passes the channel id for both columns', async () => {
-    const db = fakeDb([], { count: '0' });
+    const db = fakeDb([], { count: 0 });
 
     await makeService(db).listTranscriptions(
       { channelId: 'UC123', startDate: '2026-08-01', endDate: '2026-08-31' },
@@ -52,7 +52,7 @@ describe('YoutubeTranscriptionsService.listTranscriptions', () => {
   });
 
   it('adds only the end date clause when that is the only filter', async () => {
-    const db = fakeDb([], { count: '0' });
+    const db = fakeDb([], { count: 0 });
 
     await makeService(db).listTranscriptions(
       { endDate: '2026-08-31' },
@@ -65,7 +65,7 @@ describe('YoutubeTranscriptionsService.listTranscriptions', () => {
     expect(paramsOf(db.get)).toEqual(['2026-08-31']);
   });
 
-  it('returns the page with parsed dates and the total as a number', async () => {
+  it('returns the page with parsed dates and the total', async () => {
     const db = fakeDb(
       [
         {
@@ -75,7 +75,7 @@ describe('YoutubeTranscriptionsService.listTranscriptions', () => {
         },
         { id: 't-2', postedAt: null, processedAt: '2026-08-03T11:00:00.000Z' },
       ],
-      { count: '42' },
+      { count: 42 },
     );
 
     const result = await makeService(db).listTranscriptions(

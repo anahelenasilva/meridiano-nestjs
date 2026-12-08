@@ -133,7 +133,7 @@ describe('NewsDigestService', () => {
       mockSelectorService.selectTopArticles.mockResolvedValue(articles);
       mockDigestsService.saveDigest.mockRejectedValue(new Error('DB error'));
 
-      await expect(service.runDigest()).rejects.toThrow('DB error');
+      await expect(service.runDigest()).rejects.toThrow(new Error('DB error'));
     });
 
     it('throws when selectTopArticles fails, allowing BullMQ to retry', async () => {
@@ -144,7 +144,9 @@ describe('NewsDigestService', () => {
         new Error('AI service error'),
       );
 
-      await expect(service.runDigest()).rejects.toThrow('AI service error');
+      await expect(service.runDigest()).rejects.toThrow(
+        new Error('AI service error'),
+      );
       expect(mockDigestsService.saveDigest).not.toHaveBeenCalled();
     });
 
@@ -158,7 +160,9 @@ describe('NewsDigestService', () => {
         .mockResolvedValueOnce(articles);
       mockDigestsService.saveDigest.mockResolvedValue('digest-1');
 
-      await expect(service.runDigest()).rejects.toThrow('AI service error');
+      await expect(service.runDigest()).rejects.toThrow(
+        new Error('AI service error'),
+      );
       await expect(service.runDigest()).resolves.toBeUndefined();
 
       expect(mockDigestsService.saveDigest).toHaveBeenCalledTimes(1);
@@ -173,8 +177,12 @@ describe('NewsDigestService', () => {
         new Error('AI permanently down'),
       );
 
-      await expect(service.runDigest()).rejects.toThrow('AI permanently down');
-      await expect(service.runDigest()).rejects.toThrow('AI permanently down');
+      await expect(service.runDigest()).rejects.toThrow(
+        new Error('AI permanently down'),
+      );
+      await expect(service.runDigest()).rejects.toThrow(
+        new Error('AI permanently down'),
+      );
 
       expect(mockDigestsService.saveDigest).not.toHaveBeenCalled();
     });

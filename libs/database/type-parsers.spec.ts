@@ -24,6 +24,12 @@ describe('typeParsers', () => {
     expect(parseTimestamp('-infinity')).toBe(-Infinity);
   });
 
+  it('reads an INT8 such as COUNT(*) as a number', () => {
+    const parseInt8 = typeParsers.getTypeParser(types.builtins.INT8, 'text');
+
+    expect(parseInt8('42')).toBe(42);
+  });
+
   it('leaves TIMESTAMPTZ to the node-pg parser', () => {
     const parseTimestamptz = typeParsers.getTypeParser(
       types.builtins.TIMESTAMPTZ,

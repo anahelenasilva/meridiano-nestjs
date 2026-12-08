@@ -112,7 +112,7 @@ describe('BookmarksService', () => {
       });
 
       await expect(service.addBookmark(USER_ID, ARTICLE_ID)).rejects.toThrow(
-        'connection reset',
+        new Error('connection reset'),
       );
     });
   });

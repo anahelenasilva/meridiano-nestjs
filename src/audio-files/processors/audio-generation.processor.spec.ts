@@ -183,7 +183,7 @@ describe('AudioGenerationProcessor', () => {
     );
 
     await expect(processor.processAudioGeneration(createJob())).rejects.toThrow(
-      'AudioUploadFailed: socket hang up',
+      new Error('AudioUploadFailed: socket hang up'),
     );
   });
 });

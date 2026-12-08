@@ -114,7 +114,7 @@ describe('AuthService', () => {
       mockUsersService.getUserByEmail.mockResolvedValueOnce(user);
 
       await expect(service.login(email, password)).rejects.toThrow(
-        'Please verify your email before logging in',
+        new Error('Please verify your email before logging in'),
       );
     });
   });

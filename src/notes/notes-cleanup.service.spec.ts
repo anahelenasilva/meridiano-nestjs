@@ -52,6 +52,6 @@ describe('NotesCleanupService', () => {
 
     await expect(
       service.purgeNotesForSource('article', 'some-id'),
-    ).rejects.toThrow('db down');
+    ).rejects.toThrow(new Error('db down'));
   });
 });

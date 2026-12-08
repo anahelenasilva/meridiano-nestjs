@@ -49,7 +49,7 @@ describe('UsersService', () => {
       });
 
       await expect(service.getUserById('user-1')).rejects.toThrow(
-        'Database not initialized. Call initDb() first.',
+        new Error('Database not initialized. Call initDb() first.'),
       );
     });
   });

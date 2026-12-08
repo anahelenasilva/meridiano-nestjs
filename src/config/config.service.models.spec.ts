@@ -28,7 +28,9 @@ describe('ConfigService models', () => {
       process.env.ENABLED_CHAT_MODEL = 'claude';
 
       expect(() => service.getEnabledChatModel()).toThrow(
-        "Invalid ENABLED_CHAT_MODEL value: 'claude'. Must be one of: openai, deepseek.",
+        new Error(
+          "Invalid ENABLED_CHAT_MODEL value: 'claude'. Must be one of: openai, deepseek.",
+        ),
       );
     });
 
@@ -73,7 +75,9 @@ describe('ConfigService models', () => {
       process.env.ENABLED_TTS_MODEL = 'elevenlabs';
 
       expect(() => service.getEnabledTtsModel()).toThrow(
-        "Invalid ENABLED_TTS_MODEL value: 'elevenlabs'. Must be one of: openai, groq.",
+        new Error(
+          "Invalid ENABLED_TTS_MODEL value: 'elevenlabs'. Must be one of: openai, groq.",
+        ),
       );
     });
 
@@ -151,7 +155,9 @@ describe('ConfigService models', () => {
           chunkSize;
 
         expect(() => service.getYoutubeTranscriptionsChunkingConfig()).toThrow(
-          'transcriptionChunkSize must be less than maxTranscriptionTokens',
+          new Error(
+            'transcriptionChunkSize must be less than maxTranscriptionTokens',
+          ),
         );
       },
     );

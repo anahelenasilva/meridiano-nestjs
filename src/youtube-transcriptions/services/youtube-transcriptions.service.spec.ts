@@ -110,7 +110,7 @@ describe('YoutubeTranscriptionsService', () => {
       deleteReports(0, new Error('delete failed'));
 
       await expect(service.delete(transcriptionId)).rejects.toThrow(
-        'delete failed',
+        new Error('delete failed'),
       );
       expect(
         mockNotesCleanupService.purgeNotesForSource,
@@ -176,7 +176,7 @@ describe('YoutubeTranscriptionsService', () => {
       mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
 
       await expect(service.findExistingVideoUrls(['u1'])).rejects.toThrow(
-        'all failed',
+        new Error('all failed'),
       );
     });
   });

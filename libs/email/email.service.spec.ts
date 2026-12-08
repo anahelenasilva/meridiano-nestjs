@@ -7,9 +7,7 @@ jest.mock('mailgun.js');
 
 describe('EmailService', () => {
   const messagesCreate = jest.fn();
-  const mailgunClient = jest
-    .fn()
-    .mockReturnValue({ messages: { create: messagesCreate } });
+  const mailgunClient = jest.fn();
 
   const config: MailgunConfig = {
     apiKey: 'test-key',
@@ -26,15 +24,12 @@ describe('EmailService', () => {
   };
 
   beforeEach(() => {
+    mailgunClient.mockReturnValue({ messages: { create: messagesCreate } });
     jest
       .mocked(Mailgun)
       .mockImplementation(
         () => ({ client: mailgunClient }) as unknown as Mailgun,
       );
-  });
-
-  afterEach(() => {
-    jest.clearAllMocks();
   });
 
   describe('constructor', () => {
@@ -59,13 +54,13 @@ describe('EmailService', () => {
 
     it.each(['', undefined])('throws when the API key is %p', (apiKey) => {
       expect(() => new EmailService({ ...config, apiKey })).toThrow(
-        'MAILGUN_API_KEY environment variable is required',
+        new Error('MAILGUN_API_KEY environment variable is required'),
       );
     });
 
     it.each(['', undefined])('throws when the domain is %p', (domain) => {
       expect(() => new EmailService({ ...config, domain })).toThrow(
-        'MAILGUN_DOMAIN environment variable is required',
+        new Error('MAILGUN_DOMAIN environment variable is required'),
       );
     });
   });
@@ -86,7 +81,7 @@ describe('EmailService', () => {
       messagesCreate.mockRejectedValueOnce(new Error('Forbidden'));
 
       await expect(new EmailService(config).sendEmail(options)).rejects.toThrow(
-        'Forbidden',
+        new Error('Forbidden'),
       );
     });
   });

@@ -221,7 +221,7 @@ describe('ArticleIngestionService', () => {
       articlesService.addArticle.mockResolvedValue(null);
 
       await expect(service.ingest(makeInput())).rejects.toThrow(
-        'Failed to persist article: https://example.com/article',
+        new Error('Failed to persist article: https://example.com/article'),
       );
     });
 
@@ -231,7 +231,7 @@ describe('ArticleIngestionService', () => {
       articlesService.getArticleById.mockResolvedValue(null);
 
       await expect(service.ingest(makeInput())).rejects.toThrow(
-        'Article new-article-id not found after insertion',
+        new Error('Article new-article-id not found after insertion'),
       );
     });
   });

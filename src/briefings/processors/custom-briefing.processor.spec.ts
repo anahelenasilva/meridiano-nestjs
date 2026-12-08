@@ -114,7 +114,7 @@ describe('CustomBriefingProcessor', () => {
             feedProfile: FeedProfile.DEFAULT,
           },
         } as Job),
-      ).rejects.toThrow('No articles with processed content found');
+      ).rejects.toThrow(new Error('No articles with processed content found'));
     });
   });
 });

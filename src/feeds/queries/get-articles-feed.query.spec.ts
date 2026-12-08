@@ -202,6 +202,6 @@ describe('GetArticlesFeedQuery', () => {
 
     await expect(
       query.execute('https://api.example.com/feeds/articles.xml'),
-    ).rejects.toThrow('db unavailable');
+    ).rejects.toThrow(new Error('db unavailable'));
   });
 });

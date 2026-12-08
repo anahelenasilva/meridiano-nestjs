@@ -72,7 +72,7 @@ describe('DigestsService', () => {
       mockRepository.save.mockRejectedValue(new Error('DB connection lost'));
 
       await expect(service.saveDigest(items)).rejects.toThrow(
-        'DB connection lost',
+        new Error('DB connection lost'),
       );
     });
   });
@@ -115,7 +115,9 @@ describe('DigestsService', () => {
     it('propagates the error when the repository fails to query', async () => {
       mockRepository.find.mockRejectedValue(new Error('DB connection lost'));
 
-      await expect(service.findLatest()).rejects.toThrow('DB connection lost');
+      await expect(service.findLatest()).rejects.toThrow(
+        new Error('DB connection lost'),
+      );
     });
   });
 });

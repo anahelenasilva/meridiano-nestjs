@@ -99,14 +99,14 @@ describe('YoutubeTranscriptionsService paginated reads', () => {
 
       await expect(
         makeService(db).getTranscriptionsPaginated({}),
-      ).rejects.toThrow('all failed');
+      ).rejects.toThrow(new Error('all failed'));
     });
   });
 
   describe('countTotalTranscriptions', () => {
-    it('counts every row when no filter is given, as a number', async () => {
+    it('counts every row when no filter is given', async () => {
       // pg returns COUNT(*) as a bigint string.
-      const db = fakeDb(null, { count: '7' });
+      const db = fakeDb(null, { count: 7 });
 
       const total = await makeService(db).countTotalTranscriptions({});
 
@@ -117,7 +117,7 @@ describe('YoutubeTranscriptionsService paginated reads', () => {
     });
 
     it('adds a clause and its params for every filter, in order', async () => {
-      const db = fakeDb(null, { count: '2' });
+      const db = fakeDb(null, { count: 2 });
 
       await makeService(db).countTotalTranscriptions(allFilters);
 
@@ -140,7 +140,7 @@ describe('YoutubeTranscriptionsService paginated reads', () => {
 
       await expect(
         makeService(db).countTotalTranscriptions({}),
-      ).rejects.toThrow('get failed');
+      ).rejects.toThrow(new Error('get failed'));
     });
   });
 });

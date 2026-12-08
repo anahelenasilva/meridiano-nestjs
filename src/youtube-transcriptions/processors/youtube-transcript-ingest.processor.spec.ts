@@ -74,7 +74,7 @@ describe('YoutubeTranscriptIngestProcessor', () => {
           channelDbId: 'channel-1',
         }),
       ),
-    ).rejects.toThrow('No transcript available');
+    ).rejects.toThrow(new Error('No transcript available'));
   });
 
   describe('onModuleInit', () => {

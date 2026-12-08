@@ -174,7 +174,7 @@ describe('GetYoutubeTranscriptionByIdQuery', () => {
     );
 
     await expect(query.execute(transcriptionId, userId)).rejects.toThrow(
-      'notes db unavailable',
+      new Error('notes db unavailable'),
     );
   });
 

@@ -117,7 +117,11 @@ describe('YoutubeTranscriptionProcessor', () => {
 
       await expect(
         processor.processTranscriptionSummary(createJob()),
-      ).rejects.toThrow('401 Incorrect API key provided');
+      ).rejects.toThrow(
+        new Error(
+          'Failed to process transcription summary transcription-uuid-123: 401 Incorrect API key provided',
+        ),
+      );
 
       expect(
         mockYoutubeTranscriptionsService.updateTranscriptionSummary,
@@ -136,7 +140,11 @@ describe('YoutubeTranscriptionProcessor', () => {
 
       await expect(
         processor.processTranscriptionSummary(createJob()),
-      ).rejects.toThrow('Chunk 1 processing failed');
+      ).rejects.toThrow(
+        new Error(
+          'Failed to process transcription summary transcription-uuid-123: Chunk 1 processing failed for transcription transcription-uuid-123: empty response',
+        ),
+      );
 
       expect(
         mockYoutubeTranscriptionsService.updateTranscriptionSummary,

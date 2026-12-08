@@ -40,7 +40,7 @@ describe('YoutubeTranscriptionsService reads', () => {
       const db = fakeDb(new Error('all failed'));
 
       await expect(makeService(db).getAllTranscriptions()).rejects.toThrow(
-        'all failed',
+        new Error('all failed'),
       );
     });
   });
@@ -83,7 +83,7 @@ describe('YoutubeTranscriptionsService reads', () => {
       const db = fakeDb(new Error('get failed'));
 
       await expect(makeService(db).getTranscriptionById('t-1')).rejects.toThrow(
-        'get failed',
+        new Error('get failed'),
       );
     });
   });
@@ -114,7 +114,7 @@ describe('YoutubeTranscriptionsService reads', () => {
 
       await expect(
         makeService(db).getTranscriptionByVideoUrl(url),
-      ).rejects.toThrow('get failed');
+      ).rejects.toThrow(new Error('get failed'));
     });
   });
 
@@ -142,7 +142,7 @@ describe('YoutubeTranscriptionsService reads', () => {
       const db = fakeDb(new Error('all failed'));
 
       await expect(makeService(db).getDistinctChannels()).rejects.toThrow(
-        'all failed',
+        new Error('all failed'),
       );
     });
   });

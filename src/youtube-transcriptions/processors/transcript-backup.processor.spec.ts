@@ -74,7 +74,9 @@ describe('TranscriptBackupProcessor', () => {
       );
 
       await expect(processor.backupTranscript(createJob())).rejects.toThrow(
-        'TRANSCRIPTS_BACKUP_BUCKET_NAME is not set',
+        new Error(
+          'TRANSCRIPTS_BACKUP_BUCKET_NAME is not set; cannot back up transcripts/UC123_20260816_120000.json (key UC123/UC123_20260816_120000.json)',
+        ),
       );
       expect(mockS3Service.uploadFile).not.toHaveBeenCalled();
     });
@@ -84,7 +86,9 @@ describe('TranscriptBackupProcessor', () => {
       mockS3Service.uploadFile.mockRejectedValue(new Error('AccessDenied'));
 
       await expect(processor.backupTranscript(createJob())).rejects.toThrow(
-        `Failed to back up transcript ${filePath}`,
+        new Error(
+          `Failed to back up transcript ${filePath} to key UC123/UC123_20260816_120000.json: AccessDenied`,
+        ),
       );
     });
   });

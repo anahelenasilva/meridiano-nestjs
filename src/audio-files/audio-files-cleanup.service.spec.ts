@@ -66,7 +66,7 @@ describe('AudioFilesCleanupService', () => {
 
     await expect(
       service.purgeAudioForSource('article', audioFile.source_id),
-    ).rejects.toThrow('s3 down');
+    ).rejects.toThrow(new Error('s3 down'));
 
     expect(
       mockAudioFilesService.deleteAudioFileBySource,

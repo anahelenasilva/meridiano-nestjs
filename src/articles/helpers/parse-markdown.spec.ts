@@ -68,7 +68,7 @@ describe('parseMarkdownArticle', () => {
       const markdown = 'Just some content without a heading.';
 
       expect(() => parseMarkdownArticle(markdown)).toThrow(
-        'No H1 heading found in markdown content',
+        new Error('No H1 heading found in markdown content'),
       );
     });
 
@@ -76,7 +76,7 @@ describe('parseMarkdownArticle', () => {
       const markdown = '## This is H2\n\nContent.';
 
       expect(() => parseMarkdownArticle(markdown)).toThrow(
-        'No H1 heading found in markdown content',
+        new Error('No H1 heading found in markdown content'),
       );
     });
 
@@ -84,7 +84,7 @@ describe('parseMarkdownArticle', () => {
       const markdown = '';
 
       expect(() => parseMarkdownArticle(markdown)).toThrow(
-        'Markdown content cannot be empty',
+        new Error('Markdown content cannot be empty'),
       );
     });
 
@@ -92,7 +92,7 @@ describe('parseMarkdownArticle', () => {
       const markdown = '   \n\n   \t   ';
 
       expect(() => parseMarkdownArticle(markdown)).toThrow(
-        'Markdown content cannot be empty',
+        new Error('Markdown content cannot be empty'),
       );
     });
 
@@ -100,7 +100,7 @@ describe('parseMarkdownArticle', () => {
       const markdown = '#    \n\nContent.';
 
       expect(() => parseMarkdownArticle(markdown)).toThrow(
-        'H1 heading is empty',
+        new Error('H1 heading is empty'),
       );
     });
   });

@@ -7,6 +7,11 @@ The judgement rules no tool can check. The mechanical rules run in PR checks: `p
   - throw a descriptive error with context (IDs, operation name),
   - store partial results for retry, if that applies,
   - or log the failure with structured data.
+- A best-effort step, like deleting a cache key that expires anyway, logs its failure and lets the job succeed. Only the job's real work fails the job.
+
+## Effect
+- Running an Effect twice gives the same result. Mutable state it uses (a counter, an array it pushes to) is created inside `Effect.gen` or `Effect.suspend`, not when the Effect value is built.
+- An Effect method declares its error type in its return type (`Effect.Effect<A, E>`) when a caller's type annotation depends on it, so a change inside the method cannot widen the caller's errors without a type error.
 
 ## API Limits
 - Before sending data to an AI or external API, check its size limits. If input can exceed them, truncate or chunk before the call.
@@ -40,6 +45,9 @@ if (!text || text.trim().length === 0) { ... }
 ## Documentation
 - A change to a pattern or the architecture updates the doc that describes it.
 - A change to a lib updates [docs/LIBRARIES.md](./LIBRARIES.md).
+
+## Removing Code
+- Removing a code path also removes the types, union members and fields only that path produced. Example: PR #465 removed the polling mode from `AudioJobService.enqueueAudioJob`, and its first draft left `'completed' | 'failed'` in `JobInfo.status`.
 
 ## Single Source of Truth
 - A config, script or doc that needs a list another file owns (ignore patterns, tsconfig paths, script names, folder sets) reads it from that file at run time or links to it.

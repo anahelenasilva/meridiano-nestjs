@@ -66,7 +66,7 @@ describe('ArticlesService', () => {
       );
 
       await expect(service.deleteArticleById(articleId)).rejects.toThrow(
-        'delete failed',
+        new Error('delete failed'),
       );
       expect(
         mockNotesCleanupService.purgeNotesForSource,
@@ -116,7 +116,7 @@ describe('ArticlesService', () => {
         callback(new Error('connection reset'));
       });
 
-      await expect(add()).rejects.toThrow('connection reset');
+      await expect(add()).rejects.toThrow(new Error('connection reset'));
     });
   });
 

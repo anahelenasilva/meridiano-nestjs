@@ -75,13 +75,17 @@ describe('DeepseekAdapter', () => {
         choices: [{ message: { content: null } }],
       });
 
-      await expect(adapter.chat('prompt')).rejects.toThrow('empty response');
+      await expect(adapter.chat('prompt')).rejects.toThrow(
+        new Error('Deepseek returned empty response (finish_reason=undefined)'),
+      );
     });
 
     it('propagates SDK errors', async () => {
       mockCreate.mockRejectedValue(new Error('SDK failure'));
 
-      await expect(adapter.chat('prompt')).rejects.toThrow('SDK failure');
+      await expect(adapter.chat('prompt')).rejects.toThrow(
+        new Error('SDK failure'),
+      );
     });
 
     it('hands the SDK the prompt backslashes unchanged', async () => {
@@ -102,7 +106,7 @@ describe('DeepseekAdapter', () => {
   describe('embed', () => {
     it('throws not-supported error', async () => {
       await expect(adapter.embed('text')).rejects.toThrow(
-        'Deepseek does not support embeddings',
+        new Error('Deepseek does not support embeddings'),
       );
     });
   });
@@ -110,7 +114,7 @@ describe('DeepseekAdapter', () => {
   describe('generateAudio', () => {
     it('throws not-supported error', async () => {
       await expect(adapter.generateAudio('text', 'alloy')).rejects.toThrow(
-        'Deepseek does not support audio generation',
+        new Error('Deepseek does not support audio generation'),
       );
     });
   });
