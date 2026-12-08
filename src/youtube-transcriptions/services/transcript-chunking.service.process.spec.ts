@@ -291,16 +291,13 @@ describe('TranscriptChunkingService.processTranscript', () => {
       expect(aiService.callChatOrThrow).toHaveBeenCalledTimes(chunkCount + 1);
     });
 
-    it('rejects with the Redis tag when clearing storage fails after synthesis', async () => {
-      const redisError = new Error('Connection is closed.');
-      redisClient.del.mockRejectedValueOnce(redisError);
+    it('returns the summary when clearing storage fails after synthesis', async () => {
+      const consoleError = jest.spyOn(console, 'error').mockImplementation();
+      redisClient.del.mockRejectedValueOnce(new Error('Connection is closed.'));
       answerStructuredRun();
 
-      const error = await rejectionOf(runProcess(longText));
-
-      expect(error).toBeInstanceOf(ChunkStorageFailed);
-      expect(error).toMatchObject({ operation: 'clear' });
-      expect(aiService.callChatOrThrow).toHaveBeenCalledTimes(chunkCount + 2);
+      await expect(runProcess(longText)).resolves.toBe('Final summary');
+      consoleError.mockRestore();
     });
 
     it('rejects with SynthesisFailed without falling back', async () => {

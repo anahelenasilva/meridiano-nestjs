@@ -241,12 +241,29 @@ export class TranscriptChunkingService {
     );
   }
 
+  /**
+   * Runs after synthesis, so it never fails: a failed delete is logged and the
+   * key expires on its own, instead of a retry repeating every chat call.
+   */
   clearChunkSummaries(
     transcriptionId: string,
     jobId: string,
-  ): Effect.Effect<void, ChunkStorageFailed> {
+  ): Effect.Effect<void> {
     return this.writeChunkSummaries(transcriptionId, jobId, 'clear', (key) =>
       this.redisService.getClient().del(key),
+    ).pipe(
+      Effect.catchTag('ChunkStorageFailed', (error) =>
+        Effect.sync(() =>
+          console.error(
+            JSON.stringify({
+              event: 'transcript_chunk_summaries_clear_failed',
+              transcriptionId,
+              jobId,
+              reason: error.message,
+            }),
+          ),
+        ),
+      ),
     );
   }
 
@@ -496,10 +513,7 @@ export class TranscriptChunkingService {
     transcriptionId: string,
     jobId: string,
     customPrompt?: string | null,
-  ): Effect.Effect<
-    string,
-    ChunkSummaryFailed | SynthesisFailed | ChunkStorageFailed
-  > {
+  ): Effect.Effect<string, ChunkSummaryFailed | SynthesisFailed> {
     return Effect.gen(this, function* () {
       const chunks = this.splitIntoChunks(transcriptText);
 

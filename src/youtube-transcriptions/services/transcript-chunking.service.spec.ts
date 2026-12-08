@@ -367,24 +367,25 @@ describe('TranscriptChunkingService', () => {
       expect(mockRedisClient.del).toHaveBeenCalledWith(key);
     });
 
-    it('fails with ChunkStorageFailed when the clear write rejects', async () => {
-      const redisError = new Error('Connection is closed.');
-      mockRedisClient.del.mockRejectedValueOnce(redisError);
-
-      const result = await Effect.runPromise(
-        Effect.either(service.clearChunkSummaries(transcriptionId, jobId)),
+    it('logs and succeeds when the clear write rejects', async () => {
+      const consoleError = jest.spyOn(console, 'error').mockImplementation();
+      mockRedisClient.del.mockRejectedValueOnce(
+        new Error('Connection is closed.'),
       );
 
-      expect(result).toStrictEqual(
-        Either.left(
-          new ChunkStorageFailed({
-            transcriptionId,
-            jobId,
-            operation: 'clear',
-            cause: redisError,
-          }),
-        ),
+      await Effect.runPromise(
+        service.clearChunkSummaries(transcriptionId, jobId),
       );
+
+      expect(consoleError).toHaveBeenCalledWith(
+        JSON.stringify({
+          event: 'transcript_chunk_summaries_clear_failed',
+          transcriptionId,
+          jobId,
+          reason: `Failed to clear chunk summaries for transcription ${transcriptionId}: Connection is closed.`,
+        }),
+      );
+      consoleError.mockRestore();
     });
   });
 
