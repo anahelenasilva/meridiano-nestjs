@@ -318,13 +318,17 @@ describe('TranscriptChunkingService.processTranscript', () => {
       expect(aiService.callChatOrThrow).toHaveBeenCalledTimes(3);
     });
 
-    it('summarises every chunk again when the same job runs a second time', async () => {
+    const failFirstAttemptAtChunk2 = async (chunk1Summary: string) => {
       aiService.callChatOrThrow
         .mockResolvedValueOnce(validStructureJson)
-        .mockResolvedValueOnce('Chunk 1 summary')
+        .mockResolvedValueOnce(chunk1Summary)
         .mockRejectedValueOnce(providerError);
       await rejectionOf(runProcess(longText));
       aiService.callChatOrThrow.mockClear();
+    };
+
+    it('summarises every chunk again when the same job runs a second time', async () => {
+      await failFirstAttemptAtChunk2('Chunk 1 summary');
       answerStructuredRun();
 
       const result = await runProcess(longText);
@@ -338,12 +342,7 @@ describe('TranscriptChunkingService.processTranscript', () => {
     });
 
     it('synthesises only the summaries of its own run when the same job runs a second time', async () => {
-      aiService.callChatOrThrow
-        .mockResolvedValueOnce(validStructureJson)
-        .mockResolvedValueOnce('Stale summary')
-        .mockRejectedValueOnce(providerError);
-      await rejectionOf(runProcess(longText));
-      aiService.callChatOrThrow.mockClear();
+      await failFirstAttemptAtChunk2('Stale summary');
       answerStructuredRun();
 
       await runProcess(longText);
