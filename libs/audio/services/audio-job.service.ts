@@ -52,7 +52,7 @@ export class AudioJobService {
   async enqueueAudioJobIfNotDuplicate(
     data: GenerateAudioJobData,
     options?: EnqueueOptions,
-  ): Promise<JobInfo | AudioJobStatus | null> {
+  ): Promise<JobInfo | null> {
     const lockKey = `audio:enqueue-lock:${data.sourceType}:${data.sourceId}`;
     const lockAcquired = await this.redisService
       .getClient()
@@ -78,16 +78,10 @@ export class AudioJobService {
     }
   }
 
-  /**
-   * Enqueue an audio generation job
-   * @param data - The audio generation job data
-   * @param options - Optional enqueue options
-   * @returns JobInfo or AudioJobStatus if waitForCompletion is true
-   */
   async enqueueAudioJob(
     data: GenerateAudioJobData,
     options?: EnqueueOptions,
-  ): Promise<JobInfo | AudioJobStatus> {
+  ): Promise<JobInfo> {
     try {
       const job = await this.audioQueue.add(GENERATE_AUDIO_JOB, data, {
         priority: options?.priority,
@@ -104,36 +98,7 @@ export class AudioJobService {
         status: 'queued',
       });
 
-      // Fire-and-forget mode (default)
-      if (!options?.waitForCompletion) {
-        return { jobId, status: 'queued' };
-      }
-
-      // Synchronous mode for backward compatibility
-      // Poll for job completion since waitUntilCompleted is not available
-      const DEFAULT_TIMEOUT_MS = 60000; // 1 minute default
-      const timeoutMs = options.timeout || DEFAULT_TIMEOUT_MS;
-      const pollIntervalMs = 500;
-      const startTime = Date.now();
-
-      while (Date.now() - startTime < timeoutMs) {
-        const currentJob = await this.audioQueue.getJob(jobId);
-        if (!currentJob) {
-          throw new Error(`Job ${jobId} not found`);
-        }
-
-        const state = await currentJob.getState();
-        if (state === 'completed') {
-          return this.mapJobToStatus(currentJob);
-        }
-        if (state === 'failed') {
-          return this.mapJobToStatus(currentJob);
-        }
-
-        await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
-      }
-
-      throw new Error(`Timeout waiting for job ${jobId} to complete`);
+      return { jobId, status: 'queued' };
     } catch (error) {
       this.logger.error({
         operation: 'enqueue',

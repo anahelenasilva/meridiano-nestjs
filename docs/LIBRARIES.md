@@ -59,7 +59,7 @@ Supported configuration paths:
 
 - Provisions the `AUDIO_GENERATION_QUEUE` BullMQ queue.
 - Prevents duplicate enqueue operations using a Redis lock.
-- Supports fire-and-forget and optional wait-for-completion modes.
+- Enqueues fire-and-forget: `enqueueAudioJob` returns the queued job's ID without waiting for the job to finish.
 - Exposes querying and cancellation helpers for audio jobs.
 
 ## Env Library
