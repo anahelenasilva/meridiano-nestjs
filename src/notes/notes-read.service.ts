@@ -1,4 +1,4 @@
-import { DatabaseService } from '@libs/database';
+import { DatabaseService, queryAll, queryOne } from '@libs/database';
 import { Injectable } from '@nestjs/common';
 import { mapRowToNote, Note, NoteRow, NoteSourceType } from './note.entity';
 
@@ -25,25 +25,18 @@ export class NotesReadService {
   ): Promise<Note | null> {
     const db = this.databaseService.getDbConnection();
 
-    return new Promise((resolve, reject) => {
-      db.get(
-        `
-          SELECT id, user_id, source_type, source_id, content, created_at, updated_at
-          FROM notes
-          WHERE user_id = ? AND source_type = ? AND source_id = ? AND deleted_at IS NULL
-          LIMIT 1
-        `,
-        [userId, sourceType, sourceId],
-        (err: Error | null, row?: NoteRow) => {
-          if (err) {
-            reject(err);
-            return;
-          }
+    const row = await queryOne<NoteRow>(
+      db,
+      `
+        SELECT id, user_id, source_type, source_id, content, created_at, updated_at
+        FROM notes
+        WHERE user_id = ? AND source_type = ? AND source_id = ? AND deleted_at IS NULL
+        LIMIT 1
+      `,
+      [userId, sourceType, sourceId],
+    );
 
-          resolve(row ? mapRowToNote(row) : null);
-        },
-      );
-    });
+    return row ? mapRowToNote(row) : null;
   }
 
   /**
@@ -70,29 +63,22 @@ export class NotesReadService {
     const uniqueSourceIds = [...new Set(sourceIds)];
     const db = this.databaseService.getDbConnection();
 
-    return new Promise((resolve, reject) => {
-      db.all(
-        `
-          SELECT id, user_id, source_type, source_id, content, created_at, updated_at
-          FROM notes
-          WHERE user_id = ? AND source_type = ? AND source_id = ANY(?::uuid[]) AND deleted_at IS NULL
-        `,
-        [userId, sourceType, uniqueSourceIds],
-        (err: Error | null, rows?: NoteRow[]) => {
-          if (err) {
-            reject(err);
-            return;
-          }
+    const rows = await queryAll<NoteRow>(
+      db,
+      `
+        SELECT id, user_id, source_type, source_id, content, created_at, updated_at
+        FROM notes
+        WHERE user_id = ? AND source_type = ? AND source_id = ANY(?::uuid[]) AND deleted_at IS NULL
+      `,
+      [userId, sourceType, uniqueSourceIds],
+    );
 
-          const notesBySourceId = new Map<string, Note>();
-          for (const row of rows ?? []) {
-            const note = mapRowToNote(row);
-            notesBySourceId.set(note.source_id, note);
-          }
+    const notesBySourceId = new Map<string, Note>();
+    for (const row of rows) {
+      const note = mapRowToNote(row);
+      notesBySourceId.set(note.source_id, note);
+    }
 
-          resolve(notesBySourceId);
-        },
-      );
-    });
+    return notesBySourceId;
   }
 }
