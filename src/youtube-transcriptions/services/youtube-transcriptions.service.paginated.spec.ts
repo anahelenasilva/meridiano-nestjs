@@ -105,7 +105,6 @@ describe('YoutubeTranscriptionsService paginated reads', () => {
 
   describe('countTotalTranscriptions', () => {
     it('counts every row when no filter is given', async () => {
-      // pg returns COUNT(*) as a bigint string.
       const db = fakeDb(null, { count: 7 });
 
       const total = await makeService(db).countTotalTranscriptions({});
