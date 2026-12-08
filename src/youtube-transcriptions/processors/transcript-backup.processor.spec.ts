@@ -34,7 +34,6 @@ describe('TranscriptBackupProcessor', () => {
     }) as Job<BackupTranscriptJobData>;
 
   beforeEach(() => {
-    jest.clearAllMocks();
     processor = new TranscriptBackupProcessor(
       mockQueue,
       mockS3Service,

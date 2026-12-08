@@ -13,7 +13,6 @@ describe('AudioFilesService', () => {
   let service: AudioFilesService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
     mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
     service = new AudioFilesService(mockDatabaseService);
   });

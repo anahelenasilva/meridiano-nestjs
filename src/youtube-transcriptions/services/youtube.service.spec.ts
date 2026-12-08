@@ -40,7 +40,6 @@ describe('YouTubeService', () => {
 
   afterEach(() => {
     jest.useRealTimers();
-    jest.restoreAllMocks();
   });
 
   describe('getChannelVideos', () => {

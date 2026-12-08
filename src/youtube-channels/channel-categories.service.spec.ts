@@ -58,7 +58,6 @@ describe('ChannelCategoriesService', () => {
     );
 
   beforeEach(() => {
-    jest.resetAllMocks();
     mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
     service = new ChannelCategoriesService(mockDatabaseService);
   });

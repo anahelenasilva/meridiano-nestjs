@@ -67,10 +67,6 @@ describe('BriefingsController', () => {
     controller = module.get<BriefingsController>(BriefingsController);
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   describe('listBriefings', () => {
     it('delegates to ListBriefingsQuery', async () => {
       const expected = {

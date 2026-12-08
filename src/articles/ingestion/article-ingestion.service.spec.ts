@@ -43,10 +43,6 @@ describe('ArticleIngestionService', () => {
     service = new ArticleIngestionService(articlesService, aiService);
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   describe('articleExists', () => {
     it('returns true when articlesService reports the url exists', async () => {
       articlesService.articleExists.mockResolvedValue(true);

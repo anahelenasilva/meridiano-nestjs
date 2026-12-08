@@ -41,7 +41,6 @@ describe('ListAllYoutubeTranscriptionsQuery', () => {
   let query: ListAllYoutubeTranscriptionsQuery;
 
   beforeEach(() => {
-    jest.clearAllMocks();
     mockService.getDistinctChannels.mockResolvedValue(availableChannels);
     mockNotesReadService.getActiveNotesBySourceIds.mockResolvedValue(new Map());
     mockChannelCategoriesService.getCategoriesForChannels.mockResolvedValue(

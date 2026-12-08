@@ -40,11 +40,6 @@ describe('NewsDigestService', () => {
     );
   });
 
-  afterEach(() => {
-    jest.restoreAllMocks();
-    jest.clearAllMocks();
-  });
-
   describe('buildDigest', () => {
     it('maps articles to Digest Items', () => {
       const articles = [

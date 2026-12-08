@@ -23,8 +23,6 @@ describe('OpenAIAdapter', () => {
     'text-embedding-3-small',
   );
 
-  afterEach(() => jest.clearAllMocks());
-
   describe('chat', () => {
     it('calls SDK with correct args and returns trimmed content', async () => {
       mockChatCreate.mockResolvedValue({

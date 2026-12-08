@@ -12,10 +12,6 @@ describe('FeedsController', () => {
   const mockGetArticlesFeedQuery = mock<GetArticlesFeedQuery>();
   const mockGetYoutubeFeedQuery = mock<GetYoutubeFeedQuery>();
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
   function buildController() {
     return new FeedsController(
       mockGetArticlesFeedQuery,

@@ -31,10 +31,6 @@ describe('CustomBriefingProcessor', () => {
     );
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   describe('onModuleInit', () => {
     it('starts a worker on the curated briefing queue with configured concurrency', () => {
       processor.onModuleInit();

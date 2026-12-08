@@ -10,7 +10,6 @@ describe('parseRelativeTime', () => {
 
   afterEach(() => {
     jest.useRealTimers();
-    jest.restoreAllMocks();
   });
 
   it.each([

@@ -37,7 +37,6 @@ describe('ScraperService.scrapeFeedProfile RSS image', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
     jest.useRealTimers();
   });
 

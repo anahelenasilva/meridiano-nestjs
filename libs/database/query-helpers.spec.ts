@@ -8,10 +8,6 @@ describe('query helpers', () => {
     run: jest.fn(),
   };
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   describe('queryAll', () => {
     it('forwards sql and params and resolves the rows', async () => {
       db.all.mockImplementationOnce((sql, params, callback) => {

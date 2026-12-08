@@ -20,7 +20,6 @@ describe('GetArticleByIdQuery', () => {
   let query: GetArticleByIdQuery;
 
   beforeEach(() => {
-    jest.clearAllMocks();
     query = new GetArticleByIdQuery(
       mockService,
       mockAudioFilesService,

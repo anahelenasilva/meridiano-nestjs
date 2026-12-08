@@ -78,10 +78,6 @@ describe('YoutubeTranscriptionsInnertubeService', () => {
       getBasicInfo: jest.fn().mockResolvedValue(info),
     } as never);
 
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   it('fetches the picked track through the proxy and parses it', async () => {
     basicInfoReturns({ captions: { caption_tracks: [englishTrack] } });
     const get = jest

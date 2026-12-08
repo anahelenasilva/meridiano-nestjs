@@ -30,7 +30,6 @@ describe('GenerateArticleAudioCommand', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
     command = new GenerateArticleAudioCommand(
       mockArticlesService,
       mockAudioFilesService,

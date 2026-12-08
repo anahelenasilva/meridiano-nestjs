@@ -87,7 +87,6 @@ describe('ScraperService.scrapeFeedProfile', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
     jest.useRealTimers();
   });
 

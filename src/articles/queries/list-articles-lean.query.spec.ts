@@ -44,7 +44,6 @@ describe('ListArticlesLeanQuery', () => {
   let query: ListArticlesLeanQuery;
 
   beforeEach(() => {
-    jest.clearAllMocks();
     mockNotesReadService.getActiveNotesBySourceIds.mockResolvedValue(new Map());
 
     query = new ListArticlesLeanQuery(mockService, mockNotesReadService);

@@ -42,7 +42,6 @@ function makeFakeAdapter(
 
 describe('AiPolicyService', () => {
   afterEach(() => {
-    jest.clearAllMocks();
     // Restore spies before timers: a setTimeout spy left on the fake clock
     // removes global.setTimeout when useRealTimers runs.
     jest.restoreAllMocks();

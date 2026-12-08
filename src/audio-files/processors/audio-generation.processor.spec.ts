@@ -40,7 +40,6 @@ describe('AudioGenerationProcessor', () => {
     });
 
   beforeEach(() => {
-    jest.clearAllMocks();
     jest.mocked(createWorker).mockReturnValue(mockWorker);
     processor = new AudioGenerationProcessor(
       generateAudioUseCase,

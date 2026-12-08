@@ -55,10 +55,6 @@ describe('YoutubeTranscriptionProcessor', () => {
     mockTranscriptChunkingService.needsChunking.mockReturnValue(false);
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   describe('processTranscriptionSummary - backward compatibility (custom prompt)', () => {
     it('sends base prompt to AI when transcription has no custom_prompt', async () => {
       mockYoutubeTranscriptionsService.getTranscriptionById.mockResolvedValue({

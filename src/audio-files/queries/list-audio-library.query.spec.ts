@@ -26,7 +26,6 @@ describe('ListAudioLibraryQuery', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
     mockConfigService.getPresignedUrlExpirySeconds.mockReturnValue(3600);
     query = new ListAudioLibraryQuery(
       mockAudioFilesService,

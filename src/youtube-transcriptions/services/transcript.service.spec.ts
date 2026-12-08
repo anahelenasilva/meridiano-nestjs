@@ -20,10 +20,6 @@ describe('TranscriptService', () => {
     transcript: { content: { body: { initial_segments: initialSegments } } },
   });
 
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   it('maps segments to items with numeric offset and duration', async () => {
     transcriptReturns(
       bodyWith([

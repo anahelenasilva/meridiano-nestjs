@@ -8,8 +8,6 @@ describe('DeepseekAdapter', () => {
 
   const adapter = new DeepseekAdapter(mockClient, 'deepseek-chat', 2048, 0.7);
 
-  afterEach(() => jest.clearAllMocks());
-
   describe('chat', () => {
     it('calls the SDK with prompt and returns trimmed content', async () => {
       mockCreate.mockResolvedValue({

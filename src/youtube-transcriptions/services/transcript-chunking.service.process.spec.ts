@@ -38,10 +38,6 @@ describe('TranscriptChunkingService.processTranscript', () => {
     ({ service, aiService, configService } = makeChunkingService());
   });
 
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   describe('full-context mode', () => {
     const shortText = 'This is a short transcript.';
 

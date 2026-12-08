@@ -106,8 +106,6 @@ describe('DatabaseService', () => {
     } else {
       delete process.env.DATABASE_NAME;
     }
-
-    jest.clearAllMocks();
   });
 
   it('should be defined', () => {

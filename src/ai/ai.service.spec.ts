@@ -127,8 +127,6 @@ describe('AiService', () => {
     });
   });
 
-  afterEach(() => jest.clearAllMocks());
-
   describe('callChat', () => {
     it('delegates to chatPolicyService and returns result', async () => {
       mockChatPolicy.chat.mockResolvedValue('policy response');

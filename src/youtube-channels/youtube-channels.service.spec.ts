@@ -54,9 +54,6 @@ describe('YoutubeChannelsService', () => {
     });
 
   beforeEach(() => {
-    // resetAllMocks, not clearAllMocks: an unconsumed mockImplementationOnce
-    // from a failing test would otherwise leak into the next one.
-    jest.resetAllMocks();
     mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
     service = new YoutubeChannelsService(mockDatabaseService);
     jest.spyOn(console, 'error').mockImplementation(() => undefined);

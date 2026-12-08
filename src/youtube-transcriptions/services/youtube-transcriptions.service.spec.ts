@@ -52,10 +52,6 @@ describe('YoutubeTranscriptionsService', () => {
     mockAudioFilesCleanupService.purgeAudioForSource.mockResolvedValue();
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   afterAll(async () => {
     await app.close();
   });

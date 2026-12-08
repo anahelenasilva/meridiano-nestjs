@@ -9,10 +9,6 @@ import { GetYoutubeFeedQuery } from './get-youtube-feed.query';
 describe('GetYoutubeFeedQuery', () => {
   const mockYoutubeTranscriptionsService = mock<YoutubeTranscriptionsService>();
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
   function buildQuery() {
     return new GetYoutubeFeedQuery(mockYoutubeTranscriptionsService);
   }

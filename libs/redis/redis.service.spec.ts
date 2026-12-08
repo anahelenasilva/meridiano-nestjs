@@ -27,7 +27,6 @@ describe('RedisService', () => {
   }
 
   beforeEach(() => {
-    jest.clearAllMocks();
     RedisMock.mockImplementation(() => mockRedisClient);
     for (const key of REDIS_ENV_KEYS) delete process.env[key];
   });

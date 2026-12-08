@@ -24,11 +24,6 @@ describe('NewsDigestProcessor', () => {
     processor = new NewsDigestProcessor(mockQueue, mockNewsDigestService);
   });
 
-  afterEach(() => {
-    jest.restoreAllMocks();
-    jest.clearAllMocks();
-  });
-
   describe('onModuleInit', () => {
     it('starts a worker on the news digest queue that runs the digest', async () => {
       const loggerLogSpy = jest

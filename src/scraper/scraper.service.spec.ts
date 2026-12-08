@@ -21,8 +21,6 @@ describe('ScraperService.fetchArticleContentAndOgImage', () => {
     );
   });
 
-  afterEach(() => jest.clearAllMocks());
-
   it('extracts the title from og:title', async () => {
     mockedAxios.get.mockResolvedValue({
       data: `<html><head>
@@ -144,7 +142,6 @@ describe('ScraperService.fetchArticleContentAndOgImage', () => {
       data: `<html><body><article>
         <p>Body text that is long enough to parse as the article.</p>
 
-
 					<div>
 						Kirsten Korosec is a reporter and editor.
 					</div>
@@ -220,8 +217,6 @@ describe('ScraperService.scrapeSingleArticle', () => {
     ingestion.articleExists.mockResolvedValue(false);
     ingestion.ingest.mockResolvedValue({ id: 'article-1' } as never);
   });
-
-  afterEach(() => jest.clearAllMocks());
 
   it('fetches the page once and ingests the title and og:image it extracted as a manual source', async () => {
     mockedAxios.get.mockResolvedValue({

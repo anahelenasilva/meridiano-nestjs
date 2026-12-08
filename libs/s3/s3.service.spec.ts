@@ -22,7 +22,6 @@ describe('S3Service', () => {
   let mockSend: jest.Mock;
 
   beforeEach(async () => {
-    jest.clearAllMocks();
     mockSend = jest.fn();
     for (const key of AWS_ENV_KEYS) delete process.env[key];
 
@@ -38,7 +37,6 @@ describe('S3Service', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
     if (mockSend) {
       mockSend.mockReset();
     }

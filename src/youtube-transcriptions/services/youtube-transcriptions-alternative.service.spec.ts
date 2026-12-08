@@ -28,8 +28,6 @@ const fetchCaptionLanguages = async (tracklist: object) => {
 };
 
 describe('fetchPlayerWithOriginalTrackFirst', () => {
-  afterEach(() => jest.restoreAllMocks());
-
   it("moves the default audio track's caption track to the front", async () => {
     const languages = await fetchCaptionLanguages({
       captionTracks: [
@@ -58,8 +56,6 @@ describe('fetchPlayerWithOriginalTrackFirst', () => {
 
 describe('YoutubeTranscriptionsAlternativeService', () => {
   const service = new YoutubeTranscriptionsAlternativeService();
-
-  afterEach(() => jest.restoreAllMocks());
 
   it('lets the library take the reordered first track instead of pinning a language', async () => {
     const fetchTranscript = jest.spyOn(YoutubeTranscript, 'fetchTranscript');

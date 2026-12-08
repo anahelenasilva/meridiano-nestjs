@@ -6,8 +6,6 @@ describe('GroqAdapter', () => {
 
   const adapter = new GroqAdapter(mockClient, 'hannah');
 
-  afterEach(() => jest.clearAllMocks());
-
   describe('generateAudio', () => {
     const mockArrayBuffer = new ArrayBuffer(4);
 

@@ -20,7 +20,6 @@ describe('AudioFilesCleanupService', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
     service = new AudioFilesCleanupService(
       mockAudioFilesService,
       mockS3Service,

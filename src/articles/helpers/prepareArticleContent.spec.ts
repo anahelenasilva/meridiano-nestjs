@@ -20,10 +20,6 @@ function makeArticle(overrides: Partial<DBArticle> = {}): DBArticle {
 }
 
 describe('prepareArticleContent', () => {
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   it('renders raw and processed markdown to HTML and keeps the article fields', async () => {
     const article = makeArticle();
 

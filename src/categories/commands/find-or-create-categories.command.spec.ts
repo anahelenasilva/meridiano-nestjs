@@ -7,10 +7,6 @@ import { FindOrCreateCategoriesCommand } from './find-or-create-categories.comma
 describe('FindOrCreateCategoriesCommand', () => {
   const categoriesService = mock<CategoriesService>();
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
   function buildCommand() {
     return new FindOrCreateCategoriesCommand(categoriesService);
   }

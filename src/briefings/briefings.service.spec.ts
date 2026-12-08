@@ -23,10 +23,6 @@ describe('BriefingsService', () => {
     service = module.get<BriefingsService>(BriefingsService);
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   describe('saveBrief', () => {
     it('returns the saved entity id', async () => {
       const entity = { id: 'new-uuid' } as BriefingEntity;

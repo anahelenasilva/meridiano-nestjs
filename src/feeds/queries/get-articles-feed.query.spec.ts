@@ -10,10 +10,6 @@ import { GetArticlesFeedQuery } from './get-articles-feed.query';
 describe('GetArticlesFeedQuery', () => {
   const mockArticlesService = mock<ArticlesService>();
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
   function buildQuery() {
     return new GetArticlesFeedQuery(mockArticlesService);
   }

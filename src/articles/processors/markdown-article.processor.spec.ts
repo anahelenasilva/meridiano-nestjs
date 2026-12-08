@@ -63,10 +63,6 @@ describe('MarkdownArticleProcessor', () => {
     );
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   describe('onModuleInit', () => {
     it('starts a worker that notifies on terminal failure', () => {
       processor.onModuleInit();

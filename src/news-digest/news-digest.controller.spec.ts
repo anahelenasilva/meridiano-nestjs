@@ -19,10 +19,6 @@ describe('NewsDigestController', () => {
     controller = module.get<NewsDigestController>(NewsDigestController);
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   describe('getLatest', () => {
     it('is marked @ApiKeyAllowed()', () => {
       // SetMetadata stores method-level metadata on the descriptor's function
