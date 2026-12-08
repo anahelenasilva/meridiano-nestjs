@@ -23,8 +23,6 @@ describe('OpenAIAdapter', () => {
     'text-embedding-3-small',
   );
 
-  afterEach(() => jest.clearAllMocks());
-
   describe('chat', () => {
     it('calls SDK with correct args and returns trimmed content', async () => {
       mockChatCreate.mockResolvedValue({
@@ -101,7 +99,9 @@ describe('OpenAIAdapter', () => {
         choices: [{ message: { content: '' } }],
       });
 
-      await expect(adapter.chat('prompt')).rejects.toThrow('empty response');
+      await expect(adapter.chat('prompt')).rejects.toThrow(
+        new Error('OpenAI returned empty response (finish_reason=undefined)'),
+      );
     });
   });
 
@@ -124,14 +124,18 @@ describe('OpenAIAdapter', () => {
       mockEmbeddingsCreate.mockResolvedValue({ data: [] });
 
       await expect(adapter.embed('text')).rejects.toThrow(
-        'OpenAI returned no embedding for model text-embedding-3-small',
+        new Error(
+          'OpenAI returned no embedding for model text-embedding-3-small',
+        ),
       );
     });
 
     it('propagates SDK errors so the policy can retry or report them', async () => {
       mockEmbeddingsCreate.mockRejectedValue(new Error('429 rate limit'));
 
-      await expect(adapter.embed('text')).rejects.toThrow('429 rate limit');
+      await expect(adapter.embed('text')).rejects.toThrow(
+        new Error('429 rate limit'),
+      );
     });
   });
 

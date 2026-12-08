@@ -20,7 +20,6 @@ describe('NotesService', () => {
   let service: NotesService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
     mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
     service = new NotesService(
       mockDatabaseService,

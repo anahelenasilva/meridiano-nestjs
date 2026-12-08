@@ -95,6 +95,13 @@ export default tseslint.config(
           message:
             'In an exact toEqual / toHaveBeenCalledWith object, `key: undefined` matches a missing key and asserts nothing. Delete it; the exact object already fails if the key gets a value.',
         },
+        // toThrow('text') passes when the message only contains the text, so a wrong prefix or suffix goes unnoticed.
+        {
+          selector:
+            'CallExpression[callee.property.name=/^toThrow(Error)?$/][arguments.0.type=/^(Literal|TemplateLiteral)$/]:not([arguments.0.regex])',
+          message:
+            "toThrow('text') matches any message that contains the text. Assert the full message with toThrow(new Error('full message')).",
+        },
       ],
     },
   },

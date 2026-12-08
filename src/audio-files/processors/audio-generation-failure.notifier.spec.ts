@@ -25,7 +25,6 @@ describe('AudioGenerationFailureNotifier', () => {
   const err = new Error('boom');
 
   beforeEach(() => {
-    jest.clearAllMocks();
     configService.getAudioFailureNotificationEmail.mockReturnValue({
       to: 'ops@x.com',
       from: 'bot@x.com',

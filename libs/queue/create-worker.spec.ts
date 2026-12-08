@@ -23,10 +23,6 @@ describe('createWorker', () => {
     (Worker as unknown as jest.Mock).mockImplementation(() => mockWorker);
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   function listener<T extends (...args: never[]) => void>(event: string): T {
     const call = mockWorker.on.mock.calls.find(([name]) => name === event);
     if (!call) throw new Error(`no ${event} listener registered`);

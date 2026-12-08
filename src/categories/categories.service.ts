@@ -23,7 +23,7 @@ export class CategoriesService {
   constructor(private readonly databaseService: DatabaseService) {}
 
   async listCategories(): Promise<CategoryWithChannelCount[]> {
-    const rows = await queryAll<CategoryRow & { channel_count: string }>(
+    const rows = await queryAll<CategoryRow & { channel_count: number }>(
       this.databaseService.getDbConnection(),
       `
         SELECT
@@ -42,7 +42,7 @@ export class CategoriesService {
 
     return rows.map((row) => ({
       ...mapRow(row),
-      channelCount: Number(row.channel_count),
+      channelCount: row.channel_count,
     }));
   }
 

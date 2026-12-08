@@ -12,7 +12,6 @@ describe('NotesReadService', () => {
   let service: NotesReadService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
     mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
     service = new NotesReadService(mockDatabaseService);
   });
@@ -72,7 +71,7 @@ describe('NotesReadService', () => {
         'article',
         '11111111-1111-1111-1111-111111111111',
       ),
-    ).rejects.toThrow('db down');
+    ).rejects.toThrow(new Error('db down'));
   });
 
   describe('getActiveNotesBySourceIds', () => {
@@ -180,7 +179,7 @@ describe('NotesReadService', () => {
 
       await expect(
         service.getActiveNotesBySourceIds(userId, 'article', [idA]),
-      ).rejects.toThrow('db down');
+      ).rejects.toThrow(new Error('db down'));
     });
   });
 });

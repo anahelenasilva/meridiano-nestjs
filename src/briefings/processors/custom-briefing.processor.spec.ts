@@ -31,10 +31,6 @@ describe('CustomBriefingProcessor', () => {
     );
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   describe('onModuleInit', () => {
     it('starts a worker on the curated briefing queue with configured concurrency', () => {
       processor.onModuleInit();
@@ -114,7 +110,7 @@ describe('CustomBriefingProcessor', () => {
             feedProfile: FeedProfile.DEFAULT,
           },
         } as Job),
-      ).rejects.toThrow('No articles with processed content found');
+      ).rejects.toThrow(new Error('No articles with processed content found'));
     });
   });
 });

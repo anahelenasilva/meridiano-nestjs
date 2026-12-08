@@ -197,11 +197,11 @@ export class AudioFilesService {
   }
 
   async countAudioLibrary(): Promise<number> {
-    const row = await queryOne<{ total: number | string }>(
+    const row = await queryOne<{ total: number }>(
       this.databaseService.getDbConnection(),
       `SELECT COUNT(*) AS total ${AUDIO_LIBRARY_JOIN}`,
     );
 
-    return Number(row?.total ?? 0);
+    return row?.total ?? 0;
   }
 }

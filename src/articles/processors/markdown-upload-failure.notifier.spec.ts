@@ -25,7 +25,6 @@ describe('MarkdownUploadFailureNotifier', () => {
   const err = new Error('boom');
 
   beforeEach(() => {
-    jest.clearAllMocks();
     configService.getArticleEmailsNotifications.mockReturnValue({
       failureNotificationEmail: 'ops@x.com',
       failureNotificationEmailFrom: 'bot@x.com',

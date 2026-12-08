@@ -33,7 +33,6 @@ describe('GetYoutubeTranscriptionByIdQuery', () => {
   let query: GetYoutubeTranscriptionByIdQuery;
 
   beforeEach(() => {
-    jest.clearAllMocks();
     mockConfigService.getPresignedUrlExpirySeconds.mockReturnValue(3600);
     mockNotesReadService.getActiveNote.mockResolvedValue(null);
     query = new GetYoutubeTranscriptionByIdQuery(
@@ -174,7 +173,7 @@ describe('GetYoutubeTranscriptionByIdQuery', () => {
     );
 
     await expect(query.execute(transcriptionId, userId)).rejects.toThrow(
-      'notes db unavailable',
+      new Error('notes db unavailable'),
     );
   });
 

@@ -61,8 +61,6 @@ describe('parseSitemapXml', () => {
 });
 
 describe('fetchSitemapEntries', () => {
-  afterEach(() => jest.clearAllMocks());
-
   it('fetches the sitemap and returns parsed entries', async () => {
     mockedAxios.get.mockResolvedValue({ data: SITEMAP });
 

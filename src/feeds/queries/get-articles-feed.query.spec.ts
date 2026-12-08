@@ -10,10 +10,6 @@ import { GetArticlesFeedQuery } from './get-articles-feed.query';
 describe('GetArticlesFeedQuery', () => {
   const mockArticlesService = mock<ArticlesService>();
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
   function buildQuery() {
     return new GetArticlesFeedQuery(mockArticlesService);
   }
@@ -202,6 +198,6 @@ describe('GetArticlesFeedQuery', () => {
 
     await expect(
       query.execute('https://api.example.com/feeds/articles.xml'),
-    ).rejects.toThrow('db unavailable');
+    ).rejects.toThrow(new Error('db unavailable'));
   });
 });

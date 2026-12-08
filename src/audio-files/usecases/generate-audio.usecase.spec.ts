@@ -28,7 +28,6 @@ describe('GenerateAudioUseCase', () => {
     Effect.runPromise(Effect.flip(program));
 
   beforeEach(() => {
-    jest.resetAllMocks();
     configService.getS3ArticlesBucketName.mockReturnValue('bucket');
     aiService.generateAudio.mockReturnValue(
       Effect.succeed(Buffer.from('audio')),

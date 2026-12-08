@@ -12,10 +12,6 @@ describe('NewsDigestModule.onModuleInit', () => {
       .mockImplementation(() => undefined);
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   function makeModule(overrides: { prompt?: string }) {
     const mockConfig = mock<ConfigService>();
     mockConfig.getNewsDigestPrompt.mockReturnValue(

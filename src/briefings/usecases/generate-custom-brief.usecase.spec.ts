@@ -20,10 +20,6 @@ describe('GenerateCustomBriefUseCase', () => {
     useCase = new GenerateCustomBriefUseCase(mockQueue, mockConfigService);
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   it('queues a curated briefing job with retry options from config', async () => {
     const result = await useCase.execute({
       articleIds: ['a', 'b'],

@@ -44,7 +44,6 @@ describe('DatabaseModule', () => {
   const mockDataSource = mock<DataSource>();
 
   beforeEach(async () => {
-    jest.clearAllMocks();
     closedByTest = false;
 
     mockDatabaseService.initDb.mockResolvedValue(undefined);
@@ -67,7 +66,6 @@ describe('DatabaseModule', () => {
     if (!closedByTest) {
       await module.close();
     }
-    jest.clearAllMocks();
   });
 
   it('should compile successfully', () => {

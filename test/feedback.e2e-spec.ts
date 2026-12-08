@@ -123,10 +123,6 @@ describe('Feedback (e2e)', () => {
     );
   });
 
-  afterEach(() => {
-    fetchSpy.mockRestore();
-  });
-
   afterAll(async () => {
     await app.close();
     await moduleFixture.close();

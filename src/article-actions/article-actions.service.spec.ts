@@ -91,7 +91,6 @@ describe('ArticleActionsService', () => {
   }
 
   beforeEach(() => {
-    jest.clearAllMocks();
     mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
     service = new ArticleActionsService(mockDatabaseService);
   });

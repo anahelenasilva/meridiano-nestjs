@@ -63,10 +63,6 @@ describe('MarkdownArticleProcessor', () => {
     );
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   describe('onModuleInit', () => {
     it('starts a worker that notifies on terminal failure', () => {
       processor.onModuleInit();
@@ -214,7 +210,11 @@ describe('MarkdownArticleProcessor', () => {
 
       await expect(
         processor.processMarkdownArticle(createJob()),
-      ).rejects.toThrow('Markdown article processing failed for test-file.md');
+      ).rejects.toThrow(
+        new Error(
+          'Markdown article processing failed for test-file.md: S3 download failed',
+        ),
+      );
 
       expect(mockIngestionService.ingest).not.toHaveBeenCalled();
     });
@@ -239,7 +239,11 @@ describe('MarkdownArticleProcessor', () => {
 
       await expect(
         processor.processMarkdownArticle(createJob()),
-      ).rejects.toThrow('Markdown article processing failed for test-file.md');
+      ).rejects.toThrow(
+        new Error(
+          'Markdown article processing failed for test-file.md: Failed to persist article',
+        ),
+      );
 
       expect(pipeline.processArticle).not.toHaveBeenCalled();
     });

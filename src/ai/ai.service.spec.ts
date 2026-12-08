@@ -9,10 +9,8 @@ import { OpenAIAdapter } from './adapters/openai.adapter';
 import { AiService } from './ai.service';
 import { RateLimited } from './provider-error';
 
-describe('AiService', () => {
-  let service: AiService;
-
-  const configService = {
+function createConfigService() {
+  return {
     getModelConfig: jest.fn(() => ({
       embeddingModel: 'text-embedding-3-small',
       deepseekChatModel: 'deepseek-chat',
@@ -30,6 +28,11 @@ describe('AiService', () => {
       groqApiKey: 'test-groq-key',
     })),
   };
+}
+
+describe('AiService', () => {
+  let service: AiService;
+  let configService: ReturnType<typeof createConfigService>;
 
   let mockDeepseekAdapter: jest.Mocked<DeepseekAdapter>;
   let mockOpenaiAdapter: jest.Mocked<OpenAIAdapter>;
@@ -40,6 +43,7 @@ describe('AiService', () => {
   let mockGroqTtsPolicy: jest.Mocked<AiPolicyService>;
 
   beforeEach(async () => {
+    configService = createConfigService();
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AiService,
@@ -123,8 +127,6 @@ describe('AiService', () => {
     });
   });
 
-  afterEach(() => jest.clearAllMocks());
-
   describe('callChat', () => {
     it('delegates to chatPolicyService and returns result', async () => {
       mockChatPolicy.chat.mockResolvedValue('policy response');
@@ -191,9 +193,6 @@ describe('AiService', () => {
       await expect(service.callChatOrThrow('prompt')).rejects.toBe(
         providerError,
       );
-      await expect(service.callChatOrThrow('prompt')).rejects.toThrow(
-        'finish_reason=length',
-      );
     });
 
     it('throws BadRequestException when chatPolicyService is null', async () => {
@@ -227,8 +226,6 @@ describe('AiService', () => {
       await mod.init();
       initialized = mod.get(AiService);
     });
-
-    afterEach(() => jest.restoreAllMocks());
 
     it('sends the prompt to the picked provider, not the enabled one', async () => {
       openaiChat.mockResolvedValue('openai answer');
@@ -301,7 +298,9 @@ describe('AiService', () => {
     it('propagates error when policy throws', async () => {
       mockEmbedPolicy.embed.mockRejectedValue(new Error('auth error'));
 
-      await expect(service.getEmbedding('text')).rejects.toThrow('auth error');
+      await expect(service.getEmbedding('text')).rejects.toThrow(
+        new Error('auth error'),
+      );
     });
 
     it('throws when embedPolicyService is null', async () => {

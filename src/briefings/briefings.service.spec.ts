@@ -23,10 +23,6 @@ describe('BriefingsService', () => {
     service = module.get<BriefingsService>(BriefingsService);
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   describe('saveBrief', () => {
     it('returns the saved entity id', async () => {
       const entity = { id: 'new-uuid' } as BriefingEntity;
@@ -55,7 +51,7 @@ describe('BriefingsService', () => {
 
       await expect(
         service.saveBrief('content', [], FeedProfile.DEFAULT),
-      ).rejects.toThrow('DB error');
+      ).rejects.toThrow(new Error('DB error'));
     });
   });
 

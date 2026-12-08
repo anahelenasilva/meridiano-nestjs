@@ -14,10 +14,6 @@ describe('NotesController', () => {
     transform: true,
   });
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
   it('should not have @Public() on saveNote endpoint', () => {
     const isPublic = Reflect.getMetadata(
       IS_PUBLIC_KEY,

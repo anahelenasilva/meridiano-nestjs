@@ -20,9 +20,8 @@ import { ArticleRow, articleColumns, mapArticleRow } from './article-row';
 import { archiveClause, ArchiveScope } from './helpers/archive-scope';
 import { ArticleFilter, compileArticleFilter } from './helpers/article-filter';
 
-// pg returns COUNT(*) as a bigint string.
 interface CountRow {
-  count: string;
+  count: number;
 }
 
 // Row shape for listArticles only: has_audio comes from an EXISTS
@@ -577,7 +576,7 @@ export class ArticlesService {
         ...mapArticleRow(row),
         has_audio: row.has_audio,
       })),
-      total: Number(countRow?.count ?? 0),
+      total: countRow?.count ?? 0,
     };
   }
 

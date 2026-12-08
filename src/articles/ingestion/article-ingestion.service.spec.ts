@@ -43,10 +43,6 @@ describe('ArticleIngestionService', () => {
     service = new ArticleIngestionService(articlesService, aiService);
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   describe('articleExists', () => {
     it('returns true when articlesService reports the url exists', async () => {
       articlesService.articleExists.mockResolvedValue(true);
@@ -221,7 +217,7 @@ describe('ArticleIngestionService', () => {
       articlesService.addArticle.mockResolvedValue(null);
 
       await expect(service.ingest(makeInput())).rejects.toThrow(
-        'Failed to persist article: https://example.com/article',
+        new Error('Failed to persist article: https://example.com/article'),
       );
     });
 
@@ -231,7 +227,7 @@ describe('ArticleIngestionService', () => {
       articlesService.getArticleById.mockResolvedValue(null);
 
       await expect(service.ingest(makeInput())).rejects.toThrow(
-        'Article new-article-id not found after insertion',
+        new Error('Article new-article-id not found after insertion'),
       );
     });
   });

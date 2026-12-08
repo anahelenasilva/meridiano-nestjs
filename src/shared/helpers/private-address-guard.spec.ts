@@ -93,8 +93,6 @@ describe('createGuardedAgents', () => {
     }) as typeof dns.lookup);
   });
 
-  afterEach(() => jest.restoreAllMocks());
-
   it('fetches a URL whose host resolves to an allowed address', async () => {
     const response = await get(`${origin}/post`);
 

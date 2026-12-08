@@ -24,7 +24,7 @@ Each lib's behavior, gotchas and env vars: what one file read of its entry point
 - `DatabaseModule` is marked as global (`@Global()`).
 - It configures `TypeOrmModule.forRoot(...)`.
 - On startup, it attempts to run pending migrations with TypeORM.
-- Both `pg` pools, `DatabaseService`'s and TypeORM's, read TIMESTAMP columns as UTC through `typeParsers` in `type-parsers.ts`.
+- Both `pg` pools, `DatabaseService`'s and TypeORM's, read TIMESTAMP columns as UTC and INT8 values such as `COUNT(*)` as numbers through `typeParsers` in `type-parsers.ts`. A row type declares a count as `number`, not `string`. No column is `bigint`; one that can pass `Number.MAX_SAFE_INTEGER` needs its own parser there, since `Number` would round it.
 - On shutdown, it closes DB resources.
 - `isUniqueViolation(error)` in `unique-violation.ts` is the one duplicate-insert check: true only when the error's Postgres code is `23505` (`PG_UNIQUE_VIOLATION`). It ignores the message, so it does not match SQLite's `UNIQUE constraint` wording.
 

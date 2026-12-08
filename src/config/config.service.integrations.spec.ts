@@ -131,7 +131,9 @@ describe('ConfigService integrations and flags', () => {
       delete process.env.JWT_SECRET;
 
       expect(() => service.getJwtSecret()).toThrow(
-        'JWT_SECRET is required but not found in environment variables',
+        new Error(
+          'JWT_SECRET is required but not found in environment variables',
+        ),
       );
     });
 
@@ -139,7 +141,9 @@ describe('ConfigService integrations and flags', () => {
       process.env.JWT_SECRET = '   ';
 
       expect(() => service.getJwtSecret()).toThrow(
-        'JWT_SECRET is required but not found in environment variables',
+        new Error(
+          'JWT_SECRET is required but not found in environment variables',
+        ),
       );
     });
   });

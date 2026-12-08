@@ -24,7 +24,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
   const profiles = mock<ProfilesService>();
   const config = mock<ConfigService>();
   const realParseURL = Parser.prototype.parseURL;
-  const parseURL = jest.spyOn(Parser.prototype, 'parseURL');
+  let parseURL: jest.SpiedFunction<Parser['parseURL']>;
   let service: ScraperService;
 
   const rssFeed: RSSFeed = {
@@ -70,6 +70,7 @@ describe('ScraperService.scrapeFeedProfile', () => {
   }
 
   beforeEach(() => {
+    parseURL = jest.spyOn(Parser.prototype, 'parseURL');
     jest.useFakeTimers();
     service = new ScraperService(ingestion, profiles, config);
     config.getAppConfig.mockReturnValue({
@@ -86,11 +87,8 @@ describe('ScraperService.scrapeFeedProfile', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
     jest.useRealTimers();
   });
-
-  afterAll(() => parseURL.mockRestore());
 
   it('reports no sources and scrapes nothing for a profile without sources', async () => {
     givenSources([], []);
@@ -375,7 +373,6 @@ describe('ScraperService.scrapeFeedProfile', () => {
       }),
       expect.any(Function),
     );
-    get.mockRestore();
   });
 
   it('ingests sitemap entries newest-first, capped at maxArticlesForScrapping', async () => {

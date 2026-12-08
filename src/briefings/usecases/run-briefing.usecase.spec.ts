@@ -76,10 +76,6 @@ describe('RunBriefingUseCase', () => {
     });
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   const input = { feedProfile: FeedProfile.DEFAULT };
 
   it('scrapes, processes, rates, categorises and generates a brief when the profile has sources', async () => {

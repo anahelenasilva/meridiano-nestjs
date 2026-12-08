@@ -32,10 +32,6 @@ describe('AuthService', () => {
     service = module.get<AuthService>(AuthService);
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   it('should be defined', () => {
     expect(service).toBeDefined();
   });
@@ -114,7 +110,7 @@ describe('AuthService', () => {
       mockUsersService.getUserByEmail.mockResolvedValueOnce(user);
 
       await expect(service.login(email, password)).rejects.toThrow(
-        'Please verify your email before logging in',
+        new Error('Please verify your email before logging in'),
       );
     });
   });

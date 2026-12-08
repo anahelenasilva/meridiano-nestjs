@@ -53,8 +53,6 @@ describe('YoutubeTranscriptionsController', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
-
     mockNotesReadService.getActiveNote.mockResolvedValue(null);
     mockNotesReadService.getActiveNotesBySourceIds.mockResolvedValue(new Map());
     mockChannelCategoriesService.getCategoriesForChannels.mockResolvedValue(

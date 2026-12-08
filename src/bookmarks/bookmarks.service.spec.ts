@@ -22,7 +22,6 @@ describe('BookmarksService', () => {
   let service: BookmarksService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
     mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
     service = new BookmarksService(
       mockDatabaseService,
@@ -112,7 +111,7 @@ describe('BookmarksService', () => {
       });
 
       await expect(service.addBookmark(USER_ID, ARTICLE_ID)).rejects.toThrow(
-        'connection reset',
+        new Error('connection reset'),
       );
     });
   });

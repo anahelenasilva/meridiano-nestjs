@@ -9,10 +9,6 @@ import { GetYoutubeFeedQuery } from './get-youtube-feed.query';
 describe('GetYoutubeFeedQuery', () => {
   const mockYoutubeTranscriptionsService = mock<YoutubeTranscriptionsService>();
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
   function buildQuery() {
     return new GetYoutubeFeedQuery(mockYoutubeTranscriptionsService);
   }
@@ -248,6 +244,6 @@ describe('GetYoutubeFeedQuery', () => {
 
     await expect(
       query.execute('https://api.example.com/feeds/youtube.xml'),
-    ).rejects.toThrow('db unavailable');
+    ).rejects.toThrow(new Error('db unavailable'));
   });
 });

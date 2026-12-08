@@ -40,7 +40,6 @@ describe('AudioGenerationProcessor', () => {
     });
 
   beforeEach(() => {
-    jest.clearAllMocks();
     jest.mocked(createWorker).mockReturnValue(mockWorker);
     processor = new AudioGenerationProcessor(
       generateAudioUseCase,
@@ -183,7 +182,7 @@ describe('AudioGenerationProcessor', () => {
     );
 
     await expect(processor.processAudioGeneration(createJob())).rejects.toThrow(
-      'AudioUploadFailed: socket hang up',
+      new Error('AudioUploadFailed: socket hang up'),
     );
   });
 });

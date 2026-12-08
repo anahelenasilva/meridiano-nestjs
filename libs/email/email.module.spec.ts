@@ -35,10 +35,6 @@ describe('EmailModule', () => {
       );
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   it('builds the Mailgun client from the config its factory resolves', async () => {
     const testingModule = await Test.createTestingModule({
       imports: [

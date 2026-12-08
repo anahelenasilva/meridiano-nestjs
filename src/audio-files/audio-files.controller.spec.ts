@@ -9,7 +9,6 @@ describe('AudioController', () => {
   let controller: AudioController;
 
   beforeEach(() => {
-    jest.clearAllMocks();
     controller = new AudioController(
       mockListAudioLibraryQuery,
       mockAudioJobService,

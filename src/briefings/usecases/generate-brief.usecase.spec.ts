@@ -26,10 +26,6 @@ describe('GenerateBriefUseCase', () => {
     useCase = module.get<GenerateBriefUseCase>(GenerateBriefUseCase);
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   const input: GenerateBriefInputDto = { feedProfile: FeedProfile.DEFAULT };
 
   it('returns disabled error when feature flag off', async () => {

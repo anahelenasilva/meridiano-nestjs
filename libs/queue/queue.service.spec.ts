@@ -58,10 +58,6 @@ describe('QueueService', () => {
     service = module.get<QueueService>(QueueService);
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   it('should be defined', () => {
     expect(service).toBeDefined();
   });

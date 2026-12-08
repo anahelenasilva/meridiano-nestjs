@@ -49,10 +49,6 @@ describe('ArticleProcessor', () => {
     );
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   it('throws when the article is not found (already processed)', async () => {
     articlesService.getUnprocessedArticleById.mockResolvedValue(null);
 

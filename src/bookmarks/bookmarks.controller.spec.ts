@@ -31,7 +31,6 @@ describe('BookmarksController', () => {
   });
 
   beforeEach(() => {
-    jest.clearAllMocks();
     mockNotesReadService.getActiveNotesBySourceIds.mockResolvedValue(new Map());
   });
 

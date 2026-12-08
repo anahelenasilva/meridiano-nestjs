@@ -13,7 +13,6 @@ describe('AudioFilesService', () => {
   let service: AudioFilesService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
     mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
     service = new AudioFilesService(mockDatabaseService);
   });
@@ -177,9 +176,9 @@ describe('AudioFilesService', () => {
   });
 
   describe('countAudioLibrary', () => {
-    it('counts library rows and converts the bigint string', async () => {
+    it('counts library rows', async () => {
       mockDb.get.mockImplementation((query, params, callback) => {
-        callback(null, { total: '7' });
+        callback(null, { total: 7 });
       });
 
       await expect(service.countAudioLibrary()).resolves.toBe(7);
@@ -235,7 +234,7 @@ describe('AudioFilesService', () => {
 
       await expect(
         service.deleteAudioFileBySource('article', sourceId),
-      ).rejects.toThrow('db down');
+      ).rejects.toThrow(new Error('db down'));
     });
   });
 });

@@ -39,8 +39,6 @@ describe('AiService initializeClients', () => {
     warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
   });
 
-  afterEach(() => jest.restoreAllMocks());
-
   const init = async (
     apiKeys: Record<string, string | undefined>,
     enabledChatModel = 'deepseek',

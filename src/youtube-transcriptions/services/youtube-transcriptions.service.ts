@@ -201,8 +201,7 @@ export class YoutubeTranscriptionsService {
          LIMIT ? OFFSET ?`,
         [...params, perPage, offset],
       ),
-      // pg returns COUNT(*) as a bigint string.
-      queryOne<{ count: string }>(
+      queryOne<{ count: number }>(
         db,
         `SELECT COUNT(*) AS count ${TRANSCRIPTION_FROM_JOIN} WHERE ${where}`,
         params,
@@ -215,7 +214,7 @@ export class YoutubeTranscriptionsService {
         postedAt: row.postedAt ? new Date(row.postedAt) : undefined,
         processedAt: new Date(row.processedAt),
       })),
-      total: Number(countRow?.count ?? 0),
+      total: countRow?.count ?? 0,
     };
   }
 
@@ -403,10 +402,9 @@ export class YoutubeTranscriptionsService {
       params.push(end_date);
     }
 
-    // pg returns COUNT(*) as a bigint string.
-    const row = await queryOne<{ count: string }>(db, query, params);
+    const row = await queryOne<{ count: number }>(db, query, params);
 
-    return Number(row?.count ?? 0);
+    return row?.count ?? 0;
   }
 
   async delete(id: string): Promise<void> {

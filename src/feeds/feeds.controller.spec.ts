@@ -12,10 +12,6 @@ describe('FeedsController', () => {
   const mockGetArticlesFeedQuery = mock<GetArticlesFeedQuery>();
   const mockGetYoutubeFeedQuery = mock<GetYoutubeFeedQuery>();
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
   function buildController() {
     return new FeedsController(
       mockGetArticlesFeedQuery,
@@ -121,7 +117,7 @@ describe('FeedsController', () => {
     const controller = buildController();
 
     await expect(controller.getArticlesFeed(buildRequest())).rejects.toThrow(
-      'feed generation failed',
+      new Error('feed generation failed'),
     );
   });
 
@@ -199,6 +195,6 @@ describe('FeedsController', () => {
       controller.getYoutubeFeed(
         buildRequest({ originalUrl: '/feeds/youtube.xml' }),
       ),
-    ).rejects.toThrow('feed generation failed');
+    ).rejects.toThrow(new Error('feed generation failed'));
   });
 });

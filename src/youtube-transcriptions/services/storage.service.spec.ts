@@ -21,7 +21,6 @@ describe('StorageService', () => {
   } as VideoWithTranscript;
 
   beforeEach(() => {
-    jest.clearAllMocks();
     mockedFs.access.mockResolvedValue(undefined);
     mockedFs.writeFile.mockResolvedValue(undefined);
     service = new StorageService(mockConfigService, mockQueueService);

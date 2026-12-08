@@ -42,7 +42,6 @@ describe('CategoriesService', () => {
   };
 
   beforeEach(() => {
-    jest.resetAllMocks();
     mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
     service = new CategoriesService(mockDatabaseService);
   });
@@ -129,9 +128,9 @@ describe('CategoriesService', () => {
   });
 
   describe('listCategories', () => {
-    it('maps each row and reads channel_count as a number', async () => {
+    it('maps each row with its channel count', async () => {
       mockDb.all.mockImplementationOnce((sql, params, callback) => {
-        callback(null, [{ ...categoryRow, channel_count: '3' }]);
+        callback(null, [{ ...categoryRow, channel_count: 3 }]);
       });
 
       await expect(service.listCategories()).resolves.toEqual([

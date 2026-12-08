@@ -17,7 +17,6 @@ describe('BookmarksReadService', () => {
   let service: BookmarksReadService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
     mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
     service = new BookmarksReadService(mockDatabaseService);
   });
@@ -108,7 +107,7 @@ describe('BookmarksReadService', () => {
 
       await expect(
         service.getBookmarkedArticleIds(userId, [idA]),
-      ).rejects.toThrow('db down');
+      ).rejects.toThrow(new Error('db down'));
     });
   });
 });

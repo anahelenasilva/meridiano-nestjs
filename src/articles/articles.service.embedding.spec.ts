@@ -37,7 +37,9 @@ describe('ArticlesService', () => {
         callback(new Error('db error'));
       });
 
-      await expect(service.getArticlesToReembed()).rejects.toThrow('db error');
+      await expect(service.getArticlesToReembed()).rejects.toThrow(
+        new Error('db error'),
+      );
     });
   });
 
@@ -64,7 +66,7 @@ describe('ArticlesService', () => {
       );
 
       await expect(service.updateArticleEmbedding('a1', [0.1])).rejects.toThrow(
-        'update failed',
+        new Error('update failed'),
       );
     });
   });

@@ -8,10 +8,6 @@ describe('query helpers', () => {
     run: jest.fn(),
   };
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   describe('queryAll', () => {
     it('forwards sql and params and resolves the rows', async () => {
       db.all.mockImplementationOnce((sql, params, callback) => {
@@ -46,7 +42,7 @@ describe('query helpers', () => {
       });
 
       await expect(queryAll(db as never, 'SELECT 1')).rejects.toThrow(
-        'db down',
+        new Error('db down'),
       );
     });
   });
@@ -78,7 +74,7 @@ describe('query helpers', () => {
       });
 
       await expect(queryOne(db as never, 'SELECT 1')).rejects.toThrow(
-        'db down',
+        new Error('db down'),
       );
     });
   });
@@ -113,7 +109,7 @@ describe('query helpers', () => {
       });
 
       await expect(execute(db as never, 'DELETE FROM t')).rejects.toThrow(
-        'constraint',
+        new Error('constraint'),
       );
     });
   });

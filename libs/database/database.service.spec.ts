@@ -9,7 +9,7 @@ const mockPoolInstance = mock<Pool>();
 jest.mock('pg', () => {
   return {
     ...jest.requireActual<typeof import('pg')>('pg'),
-    Pool: jest.fn().mockImplementation(() => mockPoolInstance),
+    Pool: jest.fn(),
   };
 });
 
@@ -25,7 +25,7 @@ describe('DatabaseService', () => {
   };
 
   beforeEach(async () => {
-    jest.clearAllMocks();
+    jest.mocked(Pool).mockImplementation(() => mockPoolInstance);
 
     originalEnvState = {
       DATABASE_URL: {
@@ -106,8 +106,6 @@ describe('DatabaseService', () => {
     } else {
       delete process.env.DATABASE_NAME;
     }
-
-    jest.clearAllMocks();
   });
 
   it('should be defined', () => {
@@ -164,7 +162,9 @@ describe('DatabaseService', () => {
       const error = new Error('Connection failed');
       mockPoolInstance.connect.mockRejectedValueOnce(error as unknown as never);
 
-      await expect(service.initDb()).rejects.toThrow('Connection failed');
+      await expect(service.initDb()).rejects.toThrow(
+        new Error('Connection failed'),
+      );
     });
   });
 
@@ -182,7 +182,7 @@ describe('DatabaseService', () => {
 
     it('should throw error if database not initialized', () => {
       expect(() => service.getDbConnection()).toThrow(
-        'Database not initialized. Call initDb() first.',
+        new Error('Database not initialized. Call initDb() first.'),
       );
     });
   });
@@ -202,7 +202,9 @@ describe('DatabaseService', () => {
       mockPoolInstance.end.mockRejectedValueOnce(error as unknown as never);
 
       await service.initDb();
-      await expect(service.closeDb()).rejects.toThrow('Close failed');
+      await expect(service.closeDb()).rejects.toThrow(
+        new Error('Close failed'),
+      );
     });
 
     it('should not throw if database not initialized', async () => {
@@ -237,7 +239,9 @@ describe('DatabaseService', () => {
       mockPoolInstance.end.mockRejectedValueOnce(error as unknown as never);
 
       await service.initDb();
-      await expect(service.onModuleDestroy()).rejects.toThrow('Destroy failed');
+      await expect(service.onModuleDestroy()).rejects.toThrow(
+        new Error('Destroy failed'),
+      );
     });
   });
 

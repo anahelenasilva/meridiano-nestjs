@@ -10,7 +10,6 @@ describe('ArticleJobsService', () => {
   let service: ArticleJobsService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
     articleQueue.add.mockResolvedValue({ id: 'job-1' } as Job);
     markdownQueue.add.mockResolvedValue({ id: 'job-1' } as Job);
     service = new ArticleJobsService(articleQueue, markdownQueue);

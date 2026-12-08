@@ -43,7 +43,6 @@ describe('ListArticlesQuery', () => {
   let query: ListArticlesQuery;
 
   beforeEach(() => {
-    jest.clearAllMocks();
     mockProfilesService.getAvailableProfiles.mockReturnValue([
       FeedProfile.TECHNOLOGY,
     ]);

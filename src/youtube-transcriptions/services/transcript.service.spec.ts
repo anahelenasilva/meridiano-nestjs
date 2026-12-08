@@ -20,10 +20,6 @@ describe('TranscriptService', () => {
     transcript: { content: { body: { initial_segments: initialSegments } } },
   });
 
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   it('maps segments to items with numeric offset and duration', async () => {
     transcriptReturns(
       bodyWith([
@@ -77,7 +73,7 @@ describe('TranscriptService', () => {
     await expect(
       new TranscriptService().fetchTranscript('vid1'),
     ).rejects.toThrow(
-      'Failed to fetch transcript for video vid1: Video unavailable',
+      new Error('Failed to fetch transcript for video vid1: Video unavailable'),
     );
   });
 });

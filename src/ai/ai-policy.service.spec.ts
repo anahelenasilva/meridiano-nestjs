@@ -42,7 +42,6 @@ function makeFakeAdapter(
 
 describe('AiPolicyService', () => {
   afterEach(() => {
-    jest.clearAllMocks();
     // Restore spies before timers: a setTimeout spy left on the fake clock
     // removes global.setTimeout when useRealTimers runs.
     jest.restoreAllMocks();
@@ -260,7 +259,9 @@ describe('AiPolicyService', () => {
       const svc = new AiPolicyService(adapter, 1000);
 
       await expect(svc.embed('some text')).rejects.toThrow(
-        'Embedding failed for all 1 chunk(s): 400 Unable to access model',
+        new Error(
+          'Embedding failed for all 1 chunk(s): 400 Unable to access model',
+        ),
       );
       warnSpy.mockRestore();
       errorSpy.mockRestore();
@@ -316,7 +317,9 @@ describe('AiPolicyService', () => {
     });
 
     it('throws on empty array', () => {
-      expect(() => averageEmbeddings([])).toThrow('Cannot average empty');
+      expect(() => averageEmbeddings([])).toThrow(
+        new Error('Cannot average empty embeddings array'),
+      );
     });
   });
 

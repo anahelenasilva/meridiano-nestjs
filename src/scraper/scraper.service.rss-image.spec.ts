@@ -10,7 +10,7 @@ describe('ScraperService.scrapeFeedProfile RSS image', () => {
   const ingestion = mock<ArticleIngestionService>();
   const profiles = mock<ProfilesService>();
   const config = mock<ConfigService>();
-  const parseURL = jest.spyOn(Parser.prototype, 'parseURL');
+  let parseURL: jest.SpiedFunction<Parser['parseURL']>;
   let service: ScraperService;
 
   const rssFeed: RSSFeed = {
@@ -20,6 +20,7 @@ describe('ScraperService.scrapeFeedProfile RSS image', () => {
   };
 
   beforeEach(() => {
+    parseURL = jest.spyOn(Parser.prototype, 'parseURL');
     jest.useFakeTimers();
     service = new ScraperService(ingestion, profiles, config);
     config.getAppConfig.mockReturnValue({
@@ -36,11 +37,8 @@ describe('ScraperService.scrapeFeedProfile RSS image', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
     jest.useRealTimers();
   });
-
-  afterAll(() => parseURL.mockRestore());
 
   // Parses the XML with the service's own parser, so its customFields shape the items.
   function givenFeedXml(itemXml: string) {

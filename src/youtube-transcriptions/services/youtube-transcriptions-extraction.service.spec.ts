@@ -80,10 +80,6 @@ describe('YoutubeTranscriptionsExtractionService', () => {
     mockReset(mockYoutubeTranscriptionsService);
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   afterAll(async () => {
     await app.close();
   });
@@ -198,7 +194,9 @@ describe('YoutubeTranscriptionsExtractionService', () => {
       await expect(
         service.extractChannelTranscripts(mockChannelConfig),
       ).rejects.toThrow(
-        'Failed to extract any transcripts from channel Test Channel',
+        new Error(
+          'Failed to extract any transcripts from channel Test Channel (1 video(s) failed)',
+        ),
       );
     });
 
@@ -367,17 +365,17 @@ describe('YoutubeTranscriptionsExtractionService', () => {
   });
 
   describe('processSingleVideoUrl', () => {
-    afterEach(() => {
-      jest.restoreAllMocks();
-    });
-
     it('resolves the channel by its database uuid, not the youtube channelId', async () => {
       const channelDbId = 'c23fe6f0-ae5c-409d-910a-2581c7232359';
       mockYoutubeChannelsService.getChannelById.mockResolvedValue(null);
 
       await expect(
         service.processSingleVideoUrl('https://youtu.be/abc', channelDbId),
-      ).rejects.toThrow('not found in configuration');
+      ).rejects.toThrow(
+        new Error(
+          'Channel c23fe6f0-ae5c-409d-910a-2581c7232359 not found in configuration',
+        ),
+      );
 
       expect(mockYoutubeChannelsService.getChannelById).toHaveBeenCalledWith(
         channelDbId,

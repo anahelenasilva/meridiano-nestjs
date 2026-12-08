@@ -35,7 +35,6 @@ describe('ListTranscriptionsLeanQuery', () => {
   let query: ListTranscriptionsLeanQuery;
 
   beforeEach(() => {
-    jest.clearAllMocks();
     mockNotesReadService.getActiveNotesBySourceIds.mockResolvedValue(new Map());
 
     query = new ListTranscriptionsLeanQuery(mockService, mockNotesReadService);

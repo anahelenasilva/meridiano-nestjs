@@ -41,10 +41,6 @@ describe('ArticlesController', () => {
     const articleId = '11111111-1111-1111-1111-111111111111';
     const userId = 'user-1';
 
-    beforeEach(() => {
-      jest.clearAllMocks();
-    });
-
     function buildController() {
       return new ArticlesController(
         mock(),
@@ -353,7 +349,6 @@ describe('ArticlesController', () => {
     }
 
     beforeEach(() => {
-      jest.clearAllMocks();
       mockListArticlesQuery.execute.mockResolvedValue(null);
     });
 
@@ -411,10 +406,6 @@ describe('ArticlesController', () => {
         mock(),
       );
     }
-
-    beforeEach(() => {
-      jest.clearAllMocks();
-    });
 
     it('returns the archived article', async () => {
       const archived = { id: articleId, archived_at: new Date() };

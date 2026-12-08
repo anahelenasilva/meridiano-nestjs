@@ -35,10 +35,6 @@ describe('DigestArticleSelectorService', () => {
     );
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   describe('selectTopArticles', () => {
     it('returns empty array for empty input without calling AI', async () => {
       await expect(service.selectTopArticles([])).resolves.toEqual([]);
