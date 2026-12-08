@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { mock, mockReset } from 'jest-mock-extended';
 
-import { DatabaseService } from '@libs/database';
+import { DatabaseService, PG_UNIQUE_VIOLATION } from '@libs/database';
 import { QueueService } from '@libs/queue/queue.service';
 import { INestApplication } from '@nestjs/common';
 import { ChannelConfig } from '../../shared/types/channel';
@@ -367,6 +367,10 @@ describe('YoutubeTranscriptionsExtractionService', () => {
   });
 
   describe('processSingleVideoUrl', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
     it('resolves the channel by its database uuid, not the youtube channelId', async () => {
       const channelDbId = 'c23fe6f0-ae5c-409d-910a-2581c7232359';
       mockYoutubeChannelsService.getChannelById.mockResolvedValue(null);
@@ -520,12 +524,8 @@ describe('YoutubeTranscriptionsExtractionService', () => {
       await expect(service.addTranscription(video)).resolves.toBeNull();
     });
 
-    it.each([
-      ['a duplicate key message', uniqueError('duplicate key value violates')],
-      ['a UNIQUE constraint message', uniqueError('UNIQUE constraint failed')],
-      ['the Postgres unique violation code', uniqueError('conflict', '23505')],
-    ])('resolves null and logs on %s', async (_label, error) => {
-      insertAnswers(error);
+    it('resolves null and logs on the Postgres unique violation code', async () => {
+      insertAnswers(uniqueError('conflict', PG_UNIQUE_VIOLATION));
       const logSpy = jest
         .spyOn(service['logger'], 'log')
         .mockImplementation(() => undefined);
@@ -537,8 +537,11 @@ describe('YoutubeTranscriptionsExtractionService', () => {
       logSpy.mockRestore();
     });
 
-    it('rejects with any other database error', async () => {
-      const error = uniqueError('connection lost', '08006');
+    it.each([
+      ['a duplicate key message', uniqueError('duplicate key value violates')],
+      ['a UNIQUE constraint message', uniqueError('UNIQUE constraint failed')],
+      ['any other database error', uniqueError('connection lost', '08006')],
+    ])('rejects with %s', async (_label, error) => {
       insertAnswers(error);
 
       await expect(service.addTranscription(video)).rejects.toBe(error);

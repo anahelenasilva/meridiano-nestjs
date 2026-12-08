@@ -1,4 +1,4 @@
-import { DatabaseService } from '@libs/database';
+import { DatabaseService, PG_UNIQUE_VIOLATION } from '@libs/database';
 import { mock } from 'jest-mock-extended';
 import { NotFoundException } from '@nestjs/common';
 import { ArticlesService } from '../articles/articles.service';
@@ -185,7 +185,7 @@ describe('NotesService', () => {
         const error = new Error(
           'duplicate key value violates unique constraint',
         );
-        (error as Error & { code?: string }).code = '23505';
+        (error as Error & { code?: string }).code = PG_UNIQUE_VIOLATION;
         callback(error);
       })
       .mockImplementationOnce((query, params, callback) => {
@@ -210,6 +210,56 @@ describe('NotesService', () => {
     expect(mockNotesReadService.getActiveNote).toHaveBeenCalledTimes(2);
     expect(mockDb.get.mock.calls[0][0]).toContain('INSERT INTO notes');
     expect(mockDb.get.mock.calls[1][0]).toContain('UPDATE notes');
+  });
+
+  it('rethrows an insert error that is not a unique violation without retrying', async () => {
+    const articleId = '11111111-1111-1111-1111-111111111111';
+    mockArticlesService.getArticleById.mockResolvedValue({
+      id: articleId,
+    } as never);
+    mockNotesReadService.getActiveNote.mockResolvedValue(null);
+    const insertError = Object.assign(new Error('connection reset'), {
+      code: '08006',
+    });
+    mockDb.get.mockImplementationOnce((query, params, callback) => {
+      callback(insertError);
+    });
+
+    await expect(
+      service.saveNote('user-1', {
+        source_type: 'article',
+        source_id: articleId,
+        content: 'My note',
+      }),
+    ).rejects.toBe(insertError);
+    expect(mockNotesReadService.getActiveNote).toHaveBeenCalledTimes(1);
+  });
+
+  it('rethrows a second unique violation instead of retrying again', async () => {
+    const articleId = '11111111-1111-1111-1111-111111111111';
+    mockArticlesService.getArticleById.mockResolvedValue({
+      id: articleId,
+    } as never);
+    mockNotesReadService.getActiveNote.mockResolvedValue(null);
+    const conflict = Object.assign(new Error('conflict'), {
+      code: PG_UNIQUE_VIOLATION,
+    });
+    mockDb.get
+      .mockImplementationOnce((query, params, callback) => {
+        callback(conflict);
+      })
+      .mockImplementationOnce((query, params, callback) => {
+        callback(conflict);
+      });
+
+    await expect(
+      service.saveNote('user-1', {
+        source_type: 'article',
+        source_id: articleId,
+        content: 'My note',
+      }),
+    ).rejects.toBe(conflict);
+    expect(mockNotesReadService.getActiveNote).toHaveBeenCalledTimes(2);
   });
 
   it('rejects when the insert returns no row', async () => {

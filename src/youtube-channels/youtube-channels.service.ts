@@ -1,4 +1,10 @@
-import { DatabaseService, execute, queryAll, queryOne } from '@libs/database';
+import {
+  DatabaseService,
+  execute,
+  isUniqueViolation,
+  queryAll,
+  queryOne,
+} from '@libs/database';
 import {
   ConflictException,
   Injectable,
@@ -105,13 +111,9 @@ export class YoutubeChannelsService {
       `,
       [channelId, name, url, description, enabled, maxVideos ?? null],
     ).catch((err: unknown) => {
-      const errorWithCode = err as Error & { code?: string; detail?: string };
+      const errorWithCode = err as Error & { detail?: string };
 
-      if (
-        errorWithCode.message.includes('duplicate key value') ||
-        errorWithCode.message.includes('UNIQUE constraint') ||
-        errorWithCode.code === '23505'
-      ) {
+      if (isUniqueViolation(err)) {
         const errorDetail = errorWithCode.detail || errorWithCode.message;
 
         if (errorDetail.includes('channel_id')) {

@@ -1,4 +1,4 @@
-import { DatabaseService } from '@libs/database';
+import { DatabaseService, PG_UNIQUE_VIOLATION } from '@libs/database';
 import { mock } from 'jest-mock-extended';
 import { AudioFilesService } from './audio-files.service';
 
@@ -71,21 +71,22 @@ describe('AudioFilesService', () => {
       ).resolves.toBeNull();
     });
 
-    it('resolves null on a duplicate key message', async () => {
+    it('rejects on a duplicate key message without the unique violation code', async () => {
+      const error = duplicateError(
+        'duplicate key value violates unique constraint',
+      );
       mockDb.get.mockImplementation((query, params, callback) => {
-        callback(
-          duplicateError('duplicate key value violates unique constraint'),
-        );
+        callback(error);
       });
 
       await expect(
         service.saveAudioFile('article', sourceId, 'bucket', 'key', 1),
-      ).resolves.toBeNull();
+      ).rejects.toBe(error);
     });
 
     it('resolves null on the Postgres unique violation code', async () => {
       mockDb.get.mockImplementation((query, params, callback) => {
-        callback(duplicateError('conflict', '23505'));
+        callback(duplicateError('conflict', PG_UNIQUE_VIOLATION));
       });
 
       await expect(

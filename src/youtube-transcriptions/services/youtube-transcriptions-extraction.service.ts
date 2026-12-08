@@ -1,4 +1,4 @@
-import { DatabaseService, queryOne } from '@libs/database';
+import { DatabaseService, isUniqueViolation, queryOne } from '@libs/database';
 import { QueueService } from '@libs/queue';
 import { Injectable, Logger } from '@nestjs/common';
 import { ChannelConfig } from '../../shared/types/channel';
@@ -286,12 +286,7 @@ export class YoutubeTranscriptionsExtractionService {
       );
       return row?.id ?? null;
     } catch (err) {
-      const errorWithCode = err as Error & { code?: string };
-      if (
-        errorWithCode.message.includes('UNIQUE constraint failed') ||
-        errorWithCode.message.includes('duplicate key value') ||
-        errorWithCode.code === '23505'
-      ) {
+      if (isUniqueViolation(err)) {
         this.logger.log(
           `Transcription already exists for video: ${videoData.title} [videoId=${videoData.videoId}, channelId=${videoData.channel?.id}]`,
         );

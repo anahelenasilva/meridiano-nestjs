@@ -1,6 +1,7 @@
 import {
   DatabaseService,
   execute,
+  isUniqueViolation,
   queryAll,
   queryOne,
   SqlParams,
@@ -91,11 +92,7 @@ export class ArticlesService {
       );
       return row?.id ?? null;
     } catch (err) {
-      const errorWithCode = err as Error & { code?: string };
-      if (
-        errorWithCode.message.includes('duplicate key value') ||
-        errorWithCode.code === '23505' // PostgreSQL unique violation error code
-      ) {
+      if (isUniqueViolation(err)) {
         return null;
       }
       throw err;
