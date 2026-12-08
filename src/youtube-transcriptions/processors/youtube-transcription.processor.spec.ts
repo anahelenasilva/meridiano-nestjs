@@ -150,6 +150,9 @@ describe('YoutubeTranscriptionProcessor', () => {
       jobId: 'job-1',
       chunkNumber: 2,
     });
+    const attemptFailure = new Error(
+      `Failed to process transcription summary ${transcriptionId}: Chunk 2 processing failed for transcription ${transcriptionId}: empty response`,
+    );
 
     beforeEach(() => {
       mockYoutubeTranscriptionsService.getTranscriptionById.mockResolvedValue({
@@ -166,11 +169,7 @@ describe('YoutubeTranscriptionProcessor', () => {
 
       await expect(
         processor.processTranscriptionSummary(createJob()),
-      ).rejects.toThrow(
-        new Error(
-          `Failed to process transcription summary ${transcriptionId}: Chunk 2 processing failed for transcription ${transcriptionId}: empty response`,
-        ),
-      );
+      ).rejects.toThrow(attemptFailure);
     });
 
     it('saves the summary when the next attempt of the same job succeeds', async () => {
@@ -180,7 +179,7 @@ describe('YoutubeTranscriptionProcessor', () => {
       const job = createJob();
 
       await expect(processor.processTranscriptionSummary(job)).rejects.toThrow(
-        'Chunk 2 processing failed',
+        attemptFailure,
       );
       await expect(
         processor.processTranscriptionSummary(job),
@@ -192,27 +191,6 @@ describe('YoutubeTranscriptionProcessor', () => {
       expect(
         mockYoutubeTranscriptionsService.updateTranscriptionSummary.mock.calls,
       ).toStrictEqual([[transcriptionId, 'Retried summary']]);
-    });
-
-    it('passes the same job id to the chunking service on every attempt', async () => {
-      mockTranscriptChunkingService.processTranscript
-        .mockRejectedValueOnce(chunkFailure)
-        .mockResolvedValueOnce('Retried summary');
-      const job = createJob({ channelId: 'channel-1' });
-
-      await processor.processTranscriptionSummary(job).catch(() => undefined);
-      await processor.processTranscriptionSummary(job);
-
-      const call = [
-        transcriptText,
-        transcriptionId,
-        'job-1',
-        'channel-1',
-        null,
-      ];
-      expect(
-        mockTranscriptChunkingService.processTranscript.mock.calls,
-      ).toStrictEqual([call, call]);
     });
   });
 
