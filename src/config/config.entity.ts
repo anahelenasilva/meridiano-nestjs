@@ -25,7 +25,7 @@ export const CHAT_MODEL_IDS = Object.keys(
 ) as ValidChatModel[];
 
 export const VALID_TTS_MODELS = {
-  openai: 'tts-1',
+  openai: 'gpt-realtime-2.1-mini',
   groq: 'canopylabs/orpheus-v1-english',
 } as const;
 export type ValidTtsModel = keyof typeof VALID_TTS_MODELS;

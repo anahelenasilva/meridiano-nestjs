@@ -16,7 +16,7 @@ Meridiano is a NestJS-based intelligence briefing system that aggregates content
 ### AI/ML
 - **Chat/Summarization**: DeepSeek (primary), OpenAI (alternative)
 - **Embeddings**: OpenAI `text-embedding-3-small`
-- **Text-to-Speech**: OpenAI TTS, Groq Orpheus
+- **Text-to-Speech**: OpenAI Realtime (`gpt-realtime-2.1-mini`), Groq Orpheus
 
 ### Auth & Security
 - **Authentication**: JWT with Passport.js, bcrypt for passwords
