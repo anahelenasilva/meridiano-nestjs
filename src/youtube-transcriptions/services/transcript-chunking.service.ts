@@ -1,4 +1,3 @@
-import { RedisService } from '@libs/redis';
 import { Injectable } from '@nestjs/common';
 import { Effect } from 'effect';
 import { AiService } from '../../ai/ai.service';
@@ -19,8 +18,6 @@ import {
   truncateToChatTokens,
 } from '../../shared/helpers/token-estimation';
 import {
-  ChunkStorageFailed,
-  ChunkStorageOperation,
   ChunkSummaryFailed,
   FullContextSummaryFailed,
   StructureExtractionFailed,
@@ -50,15 +47,11 @@ export type TranscriptChunk = {
 const sectionsOverviewOf = (structure: VideoStructure): string =>
   structure.sections.map((s, i) => `${i + 1}. ${s.title}`).join('\n');
 
-const REDIS_KEY_PREFIX = 'transcript:chunk';
-const REDIS_TTL_SECONDS = 24 * 60 * 60; // 24 hours
-
 @Injectable()
 export class TranscriptChunkingService {
   constructor(
     private readonly configService: ConfigService,
     private readonly aiService: AiService,
-    private readonly redisService: RedisService,
   ) {}
 
   needsChunking(transcriptText: string): boolean {
@@ -225,80 +218,6 @@ export class TranscriptChunkingService {
     return substring;
   }
 
-  private getRedisKey(transcriptionId: string, jobId: string): string {
-    return `${REDIS_KEY_PREFIX}:${transcriptionId}:${jobId}`;
-  }
-
-  storeChunkSummaries(
-    transcriptionId: string,
-    jobId: string,
-    summaries: string[],
-  ): Effect.Effect<void, ChunkStorageFailed> {
-    return this.writeChunkSummaries(transcriptionId, jobId, 'store', (key) =>
-      this.redisService
-        .getClient()
-        .setex(key, REDIS_TTL_SECONDS, JSON.stringify(summaries)),
-    );
-  }
-
-  /**
-   * Runs after synthesis, so it never fails: a failed delete is logged and the
-   * key expires on its own, instead of a retry repeating every chat call.
-   */
-  clearChunkSummaries(
-    transcriptionId: string,
-    jobId: string,
-  ): Effect.Effect<void> {
-    return this.writeChunkSummaries(transcriptionId, jobId, 'clear', (key) =>
-      this.redisService.getClient().del(key),
-    ).pipe(
-      Effect.catchTag('ChunkStorageFailed', (error) =>
-        Effect.sync(() =>
-          console.error(
-            JSON.stringify({
-              event: 'transcript_chunk_summaries_clear_failed',
-              transcriptionId,
-              jobId,
-              reason: error.message,
-            }),
-          ),
-        ),
-      ),
-    );
-  }
-
-  private writeChunkSummaries(
-    transcriptionId: string,
-    jobId: string,
-    operation: ChunkStorageOperation,
-    write: (key: string) => Promise<unknown>,
-  ): Effect.Effect<void, ChunkStorageFailed> {
-    return Effect.tryPromise({
-      try: () => write(this.getRedisKey(transcriptionId, jobId)),
-      catch: (cause) =>
-        new ChunkStorageFailed({ transcriptionId, jobId, operation, cause }),
-    }).pipe(Effect.asVoid);
-  }
-
-  async getStoredChunkSummaries(
-    transcriptionId: string,
-    jobId: string,
-  ): Promise<string[] | null> {
-    const key = this.getRedisKey(transcriptionId, jobId);
-    const client = this.redisService.getClient();
-    const data = await client.get(key);
-
-    if (!data) {
-      return null;
-    }
-
-    try {
-      return JSON.parse(data) as string[];
-    } catch {
-      return null;
-    }
-  }
-
   synthesizeSummaries(
     summaries: string[],
     structure: VideoStructure,
@@ -413,10 +332,7 @@ export class TranscriptChunkingService {
     customPrompt?: string | null,
   ): Effect.Effect<
     string,
-    | StructureExtractionFailed
-    | ChunkSummaryFailed
-    | ChunkStorageFailed
-    | SynthesisFailed
+    StructureExtractionFailed | ChunkSummaryFailed | SynthesisFailed
   > {
     return Effect.gen(this, function* () {
       console.log(
@@ -484,8 +400,6 @@ export class TranscriptChunkingService {
         },
       );
 
-      yield* this.storeChunkSummaries(transcriptionId, jobId, summaries);
-
       const finalSummary = yield* this.synthesizeSummaries(
         summaries,
         structure,
@@ -493,8 +407,6 @@ export class TranscriptChunkingService {
         jobId,
         customPrompt,
       );
-
-      yield* this.clearChunkSummaries(transcriptionId, jobId);
 
       console.log(
         JSON.stringify({
@@ -539,24 +451,17 @@ export class TranscriptChunkingService {
           ),
       );
 
-      const result = yield* this.synthesizeSummaries(
+      return yield* this.synthesizeSummaries(
         summaries,
         { sections: [], keyThemes: [], crossReferences: [] },
         transcriptionId,
         jobId,
         customPrompt,
       );
-
-      yield* this.clearChunkSummaries(transcriptionId, jobId);
-
-      return result;
     });
   }
 
-  /**
-   * Summarises the chunks one at a time. When a chunk fails, the summaries
-   * finished so far are stored for a retry before the chunk's error surfaces.
-   */
+  /** Summarises the chunks one at a time; the first failed chunk fails the run. */
   private summariseChunks(
     chunks: TranscriptChunk[],
     transcriptionId: string,
@@ -564,56 +469,32 @@ export class TranscriptChunkingService {
     event: string,
     promptFor: (chunk: TranscriptChunk, index: number) => string,
   ): Effect.Effect<string[], ChunkSummaryFailed> {
-    // Built per run, so a re-run never stores another run's summaries.
-    return Effect.suspend(() => {
-      const done: string[] = [];
-      return Effect.forEach(chunks, (chunk, i) =>
-        Effect.gen(this, function* () {
-          const startTime = Date.now();
-          const summary = yield* this.chat(
-            promptFor(chunk, i),
-            (cause) =>
-              new ChunkSummaryFailed({
-                transcriptionId,
-                jobId,
-                chunkNumber: i + 1,
-                cause,
-              }),
-          );
-          done.push(summary);
-
-          console.log(
-            JSON.stringify({
-              event,
+    return Effect.forEach(chunks, (chunk, i) =>
+      Effect.gen(this, function* () {
+        const startTime = Date.now();
+        const summary = yield* this.chat(
+          promptFor(chunk, i),
+          (cause) =>
+            new ChunkSummaryFailed({
               transcriptionId,
-              chunkIndex: i,
-              chunkTokens: chunk.tokenCount,
-              processingTimeMs: Date.now() - startTime,
+              jobId,
+              chunkNumber: i + 1,
+              cause,
             }),
-          );
-          return summary;
-        }),
-      ).pipe(
-        Effect.tapError(() =>
-          this.storeChunkSummaries(transcriptionId, jobId, done).pipe(
-            // The chunk's provider error is the one worth reporting, so a
-            // failed partial write is logged rather than replacing it.
-            Effect.catchTag('ChunkStorageFailed', (error) =>
-              Effect.sync(() =>
-                console.error(
-                  JSON.stringify({
-                    event: 'transcript_partial_summaries_store_failed',
-                    transcriptionId,
-                    jobId,
-                    reason: error.message,
-                  }),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    });
+        );
+
+        console.log(
+          JSON.stringify({
+            event,
+            transcriptionId,
+            chunkIndex: i,
+            chunkTokens: chunk.tokenCount,
+            processingTimeMs: Date.now() - startTime,
+          }),
+        );
+        return summary;
+      }),
+    );
   }
 
   /**

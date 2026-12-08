@@ -1,6 +1,5 @@
 import { Effect, Either } from 'effect';
 import {
-  ChunkStorageFailed,
   StructureExtractionFailed,
   SynthesisFailed,
 } from '../errors/transcript-chunking.errors';
@@ -16,7 +15,6 @@ describe('TranscriptChunkingService', () => {
   let mockConfigService: ReturnType<
     typeof makeChunkingService
   >['configService'];
-  let mockRedisClient: ReturnType<typeof makeChunkingService>['redisClient'];
 
   const transcriptionId = 'test-transcription-id';
   const jobId = 'test-job-id';
@@ -27,7 +25,6 @@ describe('TranscriptChunkingService', () => {
       service,
       aiService: mockAiService,
       configService: mockConfigService,
-      redisClient: mockRedisClient,
     } = makeChunkingService());
   });
 
@@ -285,110 +282,6 @@ describe('TranscriptChunkingService', () => {
     });
   });
 
-  describe('Redis storage', () => {
-    const key = `transcript:chunk:${transcriptionId}:${jobId}`;
-
-    it('stores chunk summaries in Redis', async () => {
-      const summaries = ['summary1', 'summary2'];
-
-      await Effect.runPromise(
-        service.storeChunkSummaries(transcriptionId, jobId, summaries),
-      );
-
-      expect(mockRedisClient.setex).toHaveBeenCalledWith(
-        key,
-        24 * 60 * 60,
-        JSON.stringify(summaries),
-      );
-    });
-
-    it('fails with ChunkStorageFailed when the store write rejects', async () => {
-      const redisError = new Error('READONLY');
-      mockRedisClient.setex.mockRejectedValueOnce(redisError);
-
-      const result = await Effect.runPromise(
-        Effect.either(
-          service.storeChunkSummaries(transcriptionId, jobId, ['summary']),
-        ),
-      );
-
-      expect(result).toStrictEqual(
-        Either.left(
-          new ChunkStorageFailed({
-            transcriptionId,
-            jobId,
-            operation: 'store',
-            cause: redisError,
-          }),
-        ),
-      );
-    });
-
-    it('retrieves stored chunk summaries', async () => {
-      const summaries = ['summary1', 'summary2'];
-      mockRedisClient.get.mockResolvedValue(JSON.stringify(summaries));
-
-      const result = await service.getStoredChunkSummaries(
-        transcriptionId,
-        jobId,
-      );
-
-      expect(result).toEqual(summaries);
-      expect(mockRedisClient.get).toHaveBeenCalledWith(key);
-    });
-
-    it('returns null when no stored summaries exist', async () => {
-      mockRedisClient.get.mockResolvedValue(null);
-
-      const result = await service.getStoredChunkSummaries(
-        transcriptionId,
-        jobId,
-      );
-
-      expect(result).toBeNull();
-    });
-
-    it('returns null on invalid JSON in stored summaries', async () => {
-      mockRedisClient.get.mockResolvedValue('invalid json');
-
-      const result = await service.getStoredChunkSummaries(
-        transcriptionId,
-        jobId,
-      );
-
-      expect(result).toBeNull();
-    });
-
-    it('clears chunk summaries from Redis', async () => {
-      await Effect.runPromise(
-        service.clearChunkSummaries(transcriptionId, jobId),
-      );
-
-      expect(mockRedisClient.del).toHaveBeenCalledWith(key);
-    });
-
-    it('logs and succeeds when the clear write rejects', async () => {
-      const consoleError = jest.spyOn(console, 'error').mockImplementation();
-      mockRedisClient.del.mockRejectedValueOnce(
-        new Error('Connection is closed.'),
-      );
-
-      await Effect.runPromise(
-        service.clearChunkSummaries(transcriptionId, jobId),
-      );
-
-      expect(consoleError).toHaveBeenCalledWith(
-        JSON.stringify({
-          event: 'transcript_chunk_summaries_clear_failed',
-          transcriptionId,
-          jobId,
-          reason: `Failed to clear chunk summaries for transcription ${transcriptionId}: Connection is closed.`,
-        }),
-      );
-      consoleError.mockRestore();
-    });
-  });
-
   describe('synthesizeSummaries', () => {
     const mockStructure: VideoStructure = {
       sections: [
@@ -470,43 +363,6 @@ describe('TranscriptChunkingService', () => {
         Either.left(
           new SynthesisFailed({ transcriptionId, jobId, cause: providerError }),
         ),
-      );
-    });
-  });
-
-  describe('summariseChunks', () => {
-    it("stores only its own run's summaries when the same Effect runs again", async () => {
-      const chunks = [
-        { text: 'One.', tokenCount: 1, startIndex: 0 },
-        { text: 'Two.', tokenCount: 1, startIndex: 1 },
-      ];
-      const summarise = service['summariseChunks'](
-        chunks,
-        transcriptionId,
-        jobId,
-        'transcript_chunk_processed',
-        (chunk) => chunk.text,
-      );
-      mockAiService.callChatOrThrow
-        .mockResolvedValueOnce('First run summary')
-        .mockResolvedValueOnce('')
-        .mockResolvedValueOnce('');
-
-      await Effect.runPromise(Effect.either(summarise));
-      await Effect.runPromise(Effect.either(summarise));
-
-      const key = `transcript:chunk:${transcriptionId}:${jobId}`;
-      expect(mockRedisClient.setex).toHaveBeenNthCalledWith(
-        1,
-        key,
-        24 * 60 * 60,
-        JSON.stringify(['First run summary']),
-      );
-      expect(mockRedisClient.setex).toHaveBeenNthCalledWith(
-        2,
-        key,
-        24 * 60 * 60,
-        JSON.stringify([]),
       );
     });
   });

@@ -1,5 +1,4 @@
 import { DatabaseService, RunCallback } from '@libs/database';
-import { RedisService } from '@libs/redis';
 import { mock } from 'jest-mock-extended';
 import { AiService } from '../../ai/ai.service';
 import { AudioFilesCleanupService } from '../../audio-files/audio-files-cleanup.service';
@@ -67,25 +66,14 @@ export const defaultChunkingConfig = {
 export function makeChunkingService() {
   const aiService = mock<AiService>();
   const configService = mock<ConfigService>();
-  const redisService = mock<RedisService>();
-  const redisClient = {
-    setex: jest.fn().mockResolvedValue('OK'),
-    get: jest.fn().mockResolvedValue(null),
-    del: jest.fn().mockResolvedValue(1),
-  };
 
   configService.getYoutubeTranscriptionsChunkingConfig.mockReturnValue(
     defaultChunkingConfig,
   );
   configService.getProcessingModeForChannel.mockReturnValue('chunked');
-  redisService.getClient.mockReturnValue(redisClient as never);
 
-  const service = new TranscriptChunkingService(
-    configService,
-    aiService,
-    redisService,
-  );
-  return { service, aiService, configService, redisClient };
+  const service = new TranscriptChunkingService(configService, aiService);
+  return { service, aiService, configService };
 }
 
 // The rejection of a promise, for asserting on a tagged error's fields.

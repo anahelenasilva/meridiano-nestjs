@@ -1,9 +1,9 @@
 import {
-  ChunkStorageFailed,
   ChunkSummaryFailed,
   FullContextSummaryFailed,
   SynthesisFailed,
 } from '../errors/transcript-chunking.errors';
+import { estimateChatTokens } from '../../shared/helpers/token-estimation';
 import { TranscriptChunkingService } from './transcript-chunking.service';
 import { makeChunkingService, rejectionOf } from './test-helpers';
 
@@ -11,12 +11,10 @@ describe('TranscriptChunkingService.processTranscript', () => {
   let service: TranscriptChunkingService;
   let aiService: ReturnType<typeof makeChunkingService>['aiService'];
   let configService: ReturnType<typeof makeChunkingService>['configService'];
-  let redisClient: ReturnType<typeof makeChunkingService>['redisClient'];
 
   const transcriptionId = 'test-transcription-id';
   const jobId = 'test-job-id';
   const channelId = 'test-channel-id';
-  const key = `transcript:chunk:${transcriptionId}:${jobId}`;
   const providerError = new Error('429 Rate limit reached for requests');
 
   const runProcess = (text: string, customPrompt?: string) =>
@@ -31,9 +29,14 @@ describe('TranscriptChunkingService.processTranscript', () => {
   const chatPrompts = () =>
     aiService.callChatOrThrow.mock.calls.map((c) => c[0]);
 
+  // The JSON lines console.log printed for one event, parsed.
+  const loggedEvents = (log: jest.SpyInstance, event: string) =>
+    log.mock.calls
+      .map(([line]) => JSON.parse(String(line)) as { event: string })
+      .filter((entry) => entry.event === event);
+
   beforeEach(() => {
-    ({ service, aiService, configService, redisClient } =
-      makeChunkingService());
+    ({ service, aiService, configService } = makeChunkingService());
   });
 
   describe('full-context mode', () => {
@@ -53,6 +56,22 @@ describe('TranscriptChunkingService.processTranscript', () => {
       expect(configService.getProcessingModeForChannel).toHaveBeenCalledWith(
         channelId,
       );
+    });
+
+    it('logs the start of full-context mode', async () => {
+      const log = jest.spyOn(console, 'log').mockImplementation();
+      aiService.callChatOrThrow.mockResolvedValue('Summary');
+
+      await runProcess(shortText);
+
+      expect(loggedEvents(log, 'transcript_full_context_start')).toStrictEqual([
+        {
+          event: 'transcript_full_context_start',
+          transcriptionId,
+          processingMode: 'full-context',
+        },
+      ]);
+      log.mockRestore();
     });
 
     it('applies custom prompt in full-context mode', async () => {
@@ -133,23 +152,23 @@ describe('TranscriptChunkingService.processTranscript', () => {
       aiService.callChatOrThrow.mockResolvedValueOnce('Final summary');
     };
 
+    // Each Date.now() call returns 250 ms after the previous one.
+    const tickDateNow = () => {
+      let now = 0;
+      return jest.spyOn(Date, 'now').mockImplementation(() => (now += 250));
+    };
+
     it('splits the transcript into more than one chunk', () => {
       expect(chunkCount).toBeGreaterThan(1);
     });
 
-    it('extracts structure, summarises each chunk, synthesises and clears storage', async () => {
+    it('extracts structure, summarises each chunk and synthesises', async () => {
       answerStructuredRun();
 
       const result = await runProcess(longText);
 
       expect(result).toBe('Final summary');
       expect(aiService.callChatOrThrow).toHaveBeenCalledTimes(chunkCount + 2);
-      expect(redisClient.setex).toHaveBeenCalledWith(
-        key,
-        24 * 60 * 60,
-        JSON.stringify(chunkSummaries()),
-      );
-      expect(redisClient.del).toHaveBeenCalledWith(key);
       const prompts = chatPrompts();
       expect(prompts[1]).toContain(
         `section 1 of ${chunkCount} from a YouTube video`,
@@ -161,6 +180,75 @@ describe('TranscriptChunkingService.processTranscript', () => {
       expect(prompts[chunkCount + 1]).toContain(
         '## Section 1\nChunk 1 summary',
       );
+    });
+
+    it('logs each summarised chunk with its index, token count and processing time', async () => {
+      const log = jest.spyOn(console, 'log').mockImplementation();
+      const dateNow = tickDateNow();
+      answerStructuredRun();
+      const chunks = service.splitIntoChunks(longText);
+
+      await runProcess(longText);
+
+      expect(loggedEvents(log, 'transcript_chunk_processed')).toStrictEqual(
+        chunks.map((chunk, i) => ({
+          event: 'transcript_chunk_processed',
+          transcriptionId,
+          chunkIndex: i,
+          chunkTokens: chunk.tokenCount,
+          processingTimeMs: 250,
+        })),
+      );
+      dateNow.mockRestore();
+      log.mockRestore();
+    });
+
+    it('logs the start of chunked mode with the estimated token count', async () => {
+      const log = jest.spyOn(console, 'log').mockImplementation();
+      answerStructuredRun();
+
+      await runProcess(longText);
+
+      expect(loggedEvents(log, 'transcript_chunking_start')).toStrictEqual([
+        {
+          event: 'transcript_chunking_start',
+          transcriptionId,
+          processingMode: 'chunked',
+          estimatedTokens: estimateChatTokens(longText),
+        },
+      ]);
+      log.mockRestore();
+    });
+
+    it('logs the extracted structure, the chunks and completion', async () => {
+      const log = jest.spyOn(console, 'log').mockImplementation();
+      answerStructuredRun();
+      const chunks = service.splitIntoChunks(longText);
+
+      await runProcess(longText);
+
+      expect(loggedEvents(log, 'transcript_structure_extracted')).toStrictEqual(
+        [
+          {
+            event: 'transcript_structure_extracted',
+            transcriptionId,
+            sectionsCount: 1,
+            keyThemesCount: 1,
+          },
+        ],
+      );
+      expect(loggedEvents(log, 'transcript_chunks_created')).toStrictEqual([
+        {
+          event: 'transcript_chunks_created',
+          transcriptionId,
+          chunkCount,
+          chunkSizes: chunks.map((c) => c.tokenCount),
+        },
+      ]);
+      expect(loggedEvents(log, 'transcript_chunking_complete')).toStrictEqual([
+        { event: 'transcript_chunking_complete', transcriptionId, chunkCount },
+      ]);
+      log.mockRestore();
     });
 
     it('fills each chunk prompt with its position, the structure and its cross-references', async () => {
@@ -215,7 +303,7 @@ describe('TranscriptChunkingService.processTranscript', () => {
       }
     });
 
-    it('rejects with the chunk tag and the provider error as cause, storing the finished summaries', async () => {
+    it('rejects with the chunk tag and the provider error as cause, summarising no later chunk', async () => {
       aiService.callChatOrThrow
         .mockResolvedValueOnce(validStructureJson)
         .mockResolvedValueOnce('Chunk 1 summary')
@@ -229,12 +317,42 @@ describe('TranscriptChunkingService.processTranscript', () => {
       expect((error as Error).message).toBe(
         `Chunk 2 processing failed for transcription ${transcriptionId}: 429 Rate limit reached for requests`,
       );
-      expect(redisClient.setex).toHaveBeenCalledWith(
-        key,
-        24 * 60 * 60,
-        JSON.stringify(['Chunk 1 summary']),
-      );
       expect(aiService.callChatOrThrow).toHaveBeenCalledTimes(3);
+    });
+
+    it('summarises every chunk again when the same job runs a second time', async () => {
+      aiService.callChatOrThrow
+        .mockResolvedValueOnce(validStructureJson)
+        .mockResolvedValueOnce('Chunk 1 summary')
+        .mockRejectedValueOnce(providerError);
+      await rejectionOf(runProcess(longText));
+      aiService.callChatOrThrow.mockClear();
+      answerStructuredRun();
+
+      const result = await runProcess(longText);
+
+      expect(result).toBe('Final summary');
+      expect(aiService.callChatOrThrow).toHaveBeenCalledTimes(chunkCount + 2);
+      const chunks = service.splitIntoChunks(longText);
+      expect(chatPrompts()[1]).toContain(
+        `## This Section's Content\n${chunks[0].text}\n`,
+      );
+    });
+
+    it('synthesises only the summaries of its own run when the same job runs a second time', async () => {
+      aiService.callChatOrThrow
+        .mockResolvedValueOnce(validStructureJson)
+        .mockResolvedValueOnce('Stale summary')
+        .mockRejectedValueOnce(providerError);
+      await rejectionOf(runProcess(longText));
+      aiService.callChatOrThrow.mockClear();
+      answerStructuredRun();
+
+      await runProcess(longText);
+
+      const synthesisPrompt = chatPrompts()[chunkCount + 1];
+      expect(synthesisPrompt).toContain('## Section 1\nChunk 1 summary');
+      expect(synthesisPrompt).not.toContain('Stale summary');
     });
 
     it('rejects with the chunk tag on an empty chunk summary', async () => {
@@ -249,55 +367,6 @@ describe('TranscriptChunkingService.processTranscript', () => {
       expect((error as Error).message).toBe(
         `Chunk 1 processing failed for transcription ${transcriptionId}: empty response`,
       );
-    });
-
-    it('keeps the chunk tag when storing the partial summaries also fails', async () => {
-      const consoleError = jest.spyOn(console, 'error').mockImplementation();
-      redisClient.setex.mockRejectedValueOnce(new Error('READONLY'));
-      aiService.callChatOrThrow
-        .mockResolvedValueOnce(validStructureJson)
-        .mockRejectedValueOnce(providerError);
-
-      const error = await rejectionOf(runProcess(longText));
-
-      expect(error).toBeInstanceOf(ChunkSummaryFailed);
-      expect((error as ChunkSummaryFailed).cause).toBe(providerError);
-      expect(consoleError).toHaveBeenCalledWith(
-        JSON.stringify({
-          event: 'transcript_partial_summaries_store_failed',
-          transcriptionId,
-          jobId,
-          reason: `Failed to store chunk summaries for transcription ${transcriptionId}: READONLY`,
-        }),
-      );
-      consoleError.mockRestore();
-    });
-
-    it('rejects with the Redis tag when storing all chunk summaries fails, without summarising the chunks again', async () => {
-      const redisError = new Error('Connection is closed.');
-      redisClient.setex.mockRejectedValueOnce(redisError);
-      answerStructuredRun();
-
-      const error = await rejectionOf(runProcess(longText));
-
-      expect(error).toBeInstanceOf(ChunkStorageFailed);
-      expect(error).toMatchObject({
-        operation: 'store',
-        transcriptionId,
-        jobId,
-      });
-      expect((error as ChunkStorageFailed).cause).toBe(redisError);
-      // Structure extraction plus one call per chunk: no synthesis, no fallback.
-      expect(aiService.callChatOrThrow).toHaveBeenCalledTimes(chunkCount + 1);
-    });
-
-    it('returns the summary when clearing storage fails after synthesis', async () => {
-      const consoleError = jest.spyOn(console, 'error').mockImplementation();
-      redisClient.del.mockRejectedValueOnce(new Error('Connection is closed.'));
-      answerStructuredRun();
-
-      await expect(runProcess(longText)).resolves.toBe('Final summary');
-      consoleError.mockRestore();
     });
 
     it('rejects with SynthesisFailed without falling back', async () => {
@@ -350,7 +419,39 @@ describe('TranscriptChunkingService.processTranscript', () => {
         expect(prompts[chunkCount + 1]).toContain(
           'Key Themes: \nSections:\n\n',
         );
-        expect(redisClient.del).toHaveBeenCalledWith(key);
+      });
+
+      it('logs each fallback chunk under the simple chunking events', async () => {
+        const log = jest.spyOn(console, 'log').mockImplementation();
+        const dateNow = tickDateNow();
+        aiService.callChatOrThrow.mockRejectedValueOnce(providerError);
+        answerFallbackRun();
+        const chunks = service.splitIntoChunks(longText);
+
+        await runProcess(longText);
+
+        expect(
+          loggedEvents(log, 'transcript_simple_chunking_start'),
+        ).toStrictEqual([
+          {
+            event: 'transcript_simple_chunking_start',
+            transcriptionId,
+            chunkCount,
+          },
+        ]);
+        expect(
+          loggedEvents(log, 'transcript_simple_chunk_processed'),
+        ).toStrictEqual(
+          chunks.map((chunk, i) => ({
+            event: 'transcript_simple_chunk_processed',
+            transcriptionId,
+            chunkIndex: i,
+            chunkTokens: chunk.tokenCount,
+            processingTimeMs: 250,
+          })),
+        );
+        dateNow.mockRestore();
+        log.mockRestore();
       });
 
       it('falls back when the structure reply is not valid JSON', async () => {
@@ -403,11 +504,8 @@ describe('TranscriptChunkingService.processTranscript', () => {
         expect(error).toBeInstanceOf(ChunkSummaryFailed);
         expect(error).toMatchObject({ chunkNumber: 2 });
         expect((error as ChunkSummaryFailed).cause).toBe(providerError);
-        expect(redisClient.setex).toHaveBeenCalledWith(
-          key,
-          24 * 60 * 60,
-          JSON.stringify(['Chunk 1 summary']),
-        );
+        // Structure, chunk 1, then the failed chunk 2: nothing after it.
+        expect(aiService.callChatOrThrow).toHaveBeenCalledTimes(3);
       });
     });
   });

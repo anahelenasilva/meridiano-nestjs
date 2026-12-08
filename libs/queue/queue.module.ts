@@ -55,6 +55,10 @@ const QUEUE_TOKENS = [
       useFactory: (redisService: RedisService) => {
         return new Queue(YOUTUBE_TRANSCRIPTION_SUMMARY_QUEUE, {
           connection: redisService.getClient(),
+          defaultJobOptions: {
+            attempts: 3,
+            backoff: { type: 'exponential', delay: 5000 },
+          },
         });
       },
       inject: [RedisService],
