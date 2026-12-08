@@ -1,8 +1,12 @@
+import {
+  FakeRealtimeServer,
+  speakTone,
+  startFakeRealtimeServer,
+} from '../helpers/test-helpers';
 import { OpenAIAdapter } from './openai.adapter';
 
 describe('OpenAIAdapter', () => {
   const mockChatCreate = jest.fn();
-  const mockSpeechCreate = jest.fn();
   const mockEmbeddingsCreate = jest.fn();
 
   const mockChatClient = {
@@ -10,13 +14,9 @@ describe('OpenAIAdapter', () => {
     embeddings: { create: mockEmbeddingsCreate },
   } as any;
 
-  const mockTtsClient = {
-    audio: { speech: { create: mockSpeechCreate } },
-  } as any;
-
   const adapter = new OpenAIAdapter(
     mockChatClient,
-    mockTtsClient,
+    mockChatClient,
     'gpt-6-luna',
     2048,
     'alloy',
@@ -140,50 +140,55 @@ describe('OpenAIAdapter', () => {
   });
 
   describe('generateAudio', () => {
-    const mockArrayBuffer = new ArrayBuffer(8);
+    let server: FakeRealtimeServer;
 
-    it('calls TTS SDK with correct args for short text', async () => {
-      mockSpeechCreate.mockResolvedValue({
-        arrayBuffer: () => Promise.resolve(mockArrayBuffer),
-      });
+    afterEach(() => server.close());
 
-      const result = await adapter.generateAudio('Hello world', 'nova');
+    const ttsAdapter = () =>
+      new OpenAIAdapter(
+        mockChatClient,
+        server.client,
+        'gpt-6-luna',
+        2048,
+        'alloy',
+        'text-embedding-3-small',
+      );
 
-      expect(result).toBeInstanceOf(Buffer);
-      expect(mockSpeechCreate).toHaveBeenCalledTimes(1);
-      expect(mockSpeechCreate).toHaveBeenCalledWith(
+    it('speaks the text with gpt-realtime-2.1-mini and returns mp3', async () => {
+      server = await startFakeRealtimeServer(speakTone);
+
+      const result = await ttsAdapter().generateAudio('Hello world', 'marin');
+
+      // An mp3 frame starts with 11 set sync bits.
+      expect(result[0]).toBe(0xff);
+      expect(result[1] & 0xe0).toBe(0xe0);
+      expect(server.requests[0].url).toBe(
+        '/v1/realtime?model=gpt-realtime-2.1-mini',
+      );
+      expect(server.requests[0].event).toEqual(
         expect.objectContaining({
-          model: 'tts-1',
-          voice: 'nova',
-          input: 'Hello world',
-          response_format: 'mp3',
+          response: expect.objectContaining({
+            audio: expect.objectContaining({
+              output: expect.objectContaining({ voice: 'marin' }),
+            }),
+          }),
         }),
       );
     });
 
-    it('falls back to default voice for invalid voice', async () => {
-      mockSpeechCreate.mockResolvedValue({
-        arrayBuffer: () => Promise.resolve(mockArrayBuffer),
-      });
+    it('falls back to the default voice for a tts-1 voice Realtime lacks', async () => {
+      server = await startFakeRealtimeServer(speakTone);
 
-      await adapter.generateAudio('text', 'bad-voice');
+      await ttsAdapter().generateAudio('text', 'nova');
 
-      expect(mockSpeechCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ voice: 'alloy' }),
-      );
-    });
-
-    it('makes a single SDK call regardless of text length', async () => {
-      const longText = 'A'.repeat(5000);
-      mockSpeechCreate.mockResolvedValue({
-        arrayBuffer: () => Promise.resolve(mockArrayBuffer),
-      });
-
-      await adapter.generateAudio(longText, 'alloy');
-
-      expect(mockSpeechCreate).toHaveBeenCalledTimes(1);
-      expect(mockSpeechCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ input: longText }),
+      expect(server.requests[0].event).toEqual(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            audio: expect.objectContaining({
+              output: expect.objectContaining({ voice: 'alloy' }),
+            }),
+          }),
+        }),
       );
     });
   });
