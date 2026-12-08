@@ -5,6 +5,7 @@ import {
   ARTICLE_PROCESSING_QUEUE,
   CUSTOM_BRIEFING_GENERATION_QUEUE,
   INGEST_TRANSCRIPT_JOB,
+  PROCESS_TRANSCRIPTION_SUMMARY_JOB,
   TRANSCRIPT_BACKUP_QUEUE,
   YOUTUBE_TRANSCRIPT_INGEST_QUEUE,
   YOUTUBE_TRANSCRIPTION_SUMMARY_QUEUE,
@@ -63,6 +64,54 @@ describe('QueueService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  describe('addTranscriptionSummaryJob', () => {
+    it('enqueues the job data with no per-job options, so the queue defaults decide retries', async () => {
+      mockTranscriptionSummaryQueue.add.mockResolvedValue({
+        id: 'summary-job-1',
+      } as Job);
+
+      await service.addTranscriptionSummaryJob(
+        'transcription-1',
+        'Transcript text',
+        'Video title',
+        true,
+        'channel-1',
+      );
+
+      expect(mockTranscriptionSummaryQueue.add.mock.calls).toStrictEqual([
+        [
+          PROCESS_TRANSCRIPTION_SUMMARY_JOB,
+          {
+            transcriptionId: 'transcription-1',
+            transcriptText: 'Transcript text',
+            videoTitle: 'Video title',
+            generateAudio: true,
+            channelId: 'channel-1',
+          },
+        ],
+      ]);
+    });
+
+    it('returns the queued job id', async () => {
+      mockTranscriptionSummaryQueue.add.mockResolvedValue({
+        id: 'summary-job-1',
+      } as Job);
+
+      const result = await service.addTranscriptionSummaryJob(
+        'transcription-1',
+        'Transcript text',
+        'Video title',
+      );
+
+      expect(result).toStrictEqual({
+        success: true,
+        articleFileKey: 'transcription-1',
+        jobId: 'summary-job-1',
+        message: 'Transcription summary queued for processing',
+      });
+    });
   });
 
   describe('addTranscriptBackupJob', () => {

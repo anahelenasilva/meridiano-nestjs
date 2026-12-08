@@ -38,20 +38,23 @@ client and every other Nest module stay Promise-based.
   `ProcessorService` runs each batch step through `Effect.either`.
 
 - **`TranscriptChunkingService` runs its steps as Effects (#460).** Structure
-  extraction, each chunk summary, synthesis, the full-context summary and each
-  Redis write fail with a tagged error from
+  extraction, each chunk summary, synthesis and the full-context summary fail
+  with a tagged error from
   `src/youtube-transcriptions/errors/transcript-chunking.errors.ts`
   (`StructureExtractionFailed`, `ChunkSummaryFailed`, `SynthesisFailed`,
-  `FullContextSummaryFailed`, `ChunkStorageFailed`), with the provider or Redis
-  error in `cause`. Chat goes through `AiService.callChatOrThrow` in
-  `Effect.tryPromise`, since `callChat` returns `null` and loses the reason. The
-  chunk loop is a sequential `Effect.forEach`. Only `StructureExtractionFailed`
-  sends chunked mode to simple chunking (`Effect.catchTag`). Before, any error
+  `FullContextSummaryFailed`), with the provider error in `cause`. Chat goes
+  through `AiService.callChatOrThrow` in `Effect.tryPromise`, since `callChat`
+  returns `null` and loses the reason. The chunk loop is a sequential
+  `Effect.forEach`. Only `StructureExtractionFailed` sends chunked mode to
+  simple chunking (`Effect.catchTag`). Before, any error
   that was not a `TranscriptChunkingError`, such as a Redis write failing after
   the chunks were summarised, fell back and re-summarised every chunk.
   `processTranscript` still returns a Promise to `YoutubeTranscriptionProcessor`,
   running its program through `runPromiseOrThrow`, so the job rejects with the
-  tagged error and BullMQ retries it.
+  tagged error and BullMQ retries it: the summary queue gives each job three
+  attempts with exponential backoff from 5 s. The service keeps no chunk
+  summaries between attempts, so a retry summarises every chunk again (#468).
+  Nothing read the summaries it used to write to Redis.
 - **Typed provider errors.** `toProviderError` maps the SDKs' error classes to five
   tags: `RateLimited` (`RateLimitError`), `ProviderUnreachable`
   (`APIConnectionError`, or a `FetchError` whose `code` is `ECONNRESET`,

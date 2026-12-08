@@ -144,6 +144,56 @@ describe('YoutubeTranscriptionProcessor', () => {
     });
   });
 
+  describe('processTranscriptionSummary - retry', () => {
+    const chunkFailure = new ChunkSummaryFailed({
+      transcriptionId,
+      jobId: 'job-1',
+      chunkNumber: 2,
+    });
+    const attemptFailure = new Error(
+      `Failed to process transcription summary ${transcriptionId}: Chunk 2 processing failed for transcription ${transcriptionId}: empty response`,
+    );
+
+    beforeEach(() => {
+      mockYoutubeTranscriptionsService.getTranscriptionById.mockResolvedValue({
+        id: transcriptionId,
+        custom_prompt: null,
+      } as never);
+      mockTranscriptChunkingService.needsChunking.mockReturnValue(true);
+    });
+
+    it('rejects with the transcription id and the tagged error message, so BullMQ records why the attempt failed', async () => {
+      mockTranscriptChunkingService.processTranscript.mockRejectedValue(
+        chunkFailure,
+      );
+
+      await expect(
+        processor.processTranscriptionSummary(createJob()),
+      ).rejects.toThrow(attemptFailure);
+    });
+
+    it('saves the summary when the next attempt of the same job succeeds', async () => {
+      mockTranscriptChunkingService.processTranscript
+        .mockRejectedValueOnce(chunkFailure)
+        .mockResolvedValueOnce('Retried summary');
+      const job = createJob();
+
+      await expect(processor.processTranscriptionSummary(job)).rejects.toThrow(
+        attemptFailure,
+      );
+      await expect(
+        processor.processTranscriptionSummary(job),
+      ).resolves.toStrictEqual({
+        success: true,
+        message: `Transcription ${transcriptionId} summary generated and saved successfully`,
+      });
+
+      expect(
+        mockYoutubeTranscriptionsService.updateTranscriptionSummary.mock.calls,
+      ).toStrictEqual([[transcriptionId, 'Retried summary']]);
+    });
+  });
+
   describe('onModuleInit', () => {
     it('starts a worker on the YouTube Transcription summary queue', () => {
       processor.onModuleInit();

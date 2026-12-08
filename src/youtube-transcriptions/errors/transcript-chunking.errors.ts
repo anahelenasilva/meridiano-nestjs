@@ -62,20 +62,6 @@ export class FullContextSummaryFailed extends Data.TaggedError(
   }
 }
 
-export type ChunkStorageOperation = 'store' | 'clear';
-
-/** Redis rejected a write of the intermediate chunk summaries. */
-export class ChunkStorageFailed extends Data.TaggedError('ChunkStorageFailed')<{
-  readonly transcriptionId: string;
-  readonly jobId: string;
-  readonly operation: ChunkStorageOperation;
-  readonly cause: unknown;
-}> {
-  override get message() {
-    return `Failed to ${this.operation} chunk summaries for transcription ${this.transcriptionId}: ${messageOf(this.cause)}`;
-  }
-}
-
 /**
  * What `processTranscript` rejects with: `StructureExtractionFailed` never
  * escapes, since chunked mode catches it and falls back to simple chunking.
@@ -83,5 +69,4 @@ export class ChunkStorageFailed extends Data.TaggedError('ChunkStorageFailed')<{
 export type TranscriptChunkingFailure =
   | FullContextSummaryFailed
   | ChunkSummaryFailed
-  | SynthesisFailed
-  | ChunkStorageFailed;
+  | SynthesisFailed;

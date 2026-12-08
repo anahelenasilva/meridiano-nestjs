@@ -66,6 +66,18 @@ describe('QueueModule', () => {
     );
   });
 
+  it('gives transcription summary jobs three attempts with exponential backoff', () => {
+    expect(Queue).toHaveBeenCalledWith(
+      YOUTUBE_TRANSCRIPTION_SUMMARY_QUEUE,
+      expect.objectContaining({
+        defaultJobOptions: {
+          attempts: 3,
+          backoff: { type: 'exponential', delay: 5000 },
+        },
+      }),
+    );
+  });
+
   it('should export QueueService', () => {
     const service = module.get<QueueService>(QueueService);
     expect(service).toBeDefined();
