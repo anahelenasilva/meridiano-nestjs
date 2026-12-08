@@ -8,6 +8,10 @@ const logger = new Logger('OpenAIRealtimeSpeech');
 // https://developers.openai.com/api/reference/resources/realtime/client-events (RealtimeAudioFormats)
 export const REALTIME_PCM_SAMPLE_RATE = 24000;
 
+// gpt-realtime-2.1-mini reads Portuguese at about 15 chars per second. A clip
+// that only covers the text at twice that pace has skipped about half of it.
+const MIN_SPOKEN_CHARS_PER_SECOND = 30;
+
 // gpt-realtime-2.1-mini is a conversational model, not a TTS model, so it is
 // told to read the text and nothing else.
 const READ_ALOUD_INSTRUCTIONS =
@@ -144,17 +148,23 @@ export function speakWithRealtime({
           return;
         case 'response.done':
           if (event.response.status === 'completed') {
-            // The usage prices the call, and the transcript shows whether the
-            // model read the text word for word.
+            // The usage prices the call. The transcript can hold the whole
+            // text while the audio stops early, so the clip length is what
+            // shows skipped text.
             const seconds =
               Buffer.concat(audio).length / 2 / REALTIME_PCM_SAMPLE_RATE;
             const transcript = (event.response.output ?? [])
               .flatMap((item) => item.content ?? [])
               .map((part) => part.transcript ?? '')
               .join('');
-            logger.log(
-              `${model} spoke ${seconds.toFixed(1)} s for ${text.length} input chars, usage ${JSON.stringify(event.response.usage)}, transcript ${JSON.stringify(transcript)}`,
-            );
+            const message = `${model} spoke ${seconds.toFixed(1)} s for ${text.length} input chars, usage ${JSON.stringify(event.response.usage)}, transcript ${JSON.stringify(transcript)}`;
+            if (seconds < text.length / MIN_SPOKEN_CHARS_PER_SECOND) {
+              logger.warn(
+                `${message}. The clip is too short, so the model likely skipped text`,
+              );
+            } else {
+              logger.log(message);
+            }
             finish();
           } else {
             finish(

@@ -81,6 +81,25 @@ describe('speakWithRealtime', () => {
     );
   });
 
+  it('warns when the clip is too short for the text', async () => {
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    server = await startFakeRealtimeServer(speakTone);
+
+    await speakWithRealtime({
+      client: server.client,
+      model: 'gpt-realtime-2.1-mini',
+      voice: 'marin',
+      text: 'Olá, mundo. '.repeat(10),
+      timeoutMs: 5000,
+    });
+
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'spoke 1.0 s for 120 input chars, usage undefined, transcript "". The clip is too short',
+      ),
+    );
+  });
+
   it('rejects when the response ends without completing', async () => {
     server = await startFakeRealtimeServer((socket) =>
       sendEvent(socket, {
