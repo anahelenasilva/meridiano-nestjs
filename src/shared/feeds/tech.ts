@@ -166,6 +166,13 @@ export const techRSSFeeds: RSSFeed[] = [
       "Armin Ronacher's personal blog about programming, games and random thoughts that come to his mind.",
     enabled: true,
   },
+  {
+    url: 'https://www.darkreading.com/rss.xml',
+    name: 'Dark Reading',
+    category: 'cybersecurity',
+    description: 'Cybersecurity news and analysis for security professionals',
+    enabled: true,
+  },
 ];
 
 export const techSitemapSources: SitemapSource[] = [
