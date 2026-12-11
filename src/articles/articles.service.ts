@@ -451,8 +451,10 @@ export class ArticlesService {
               }
             });
           }
-        } catch {
-          return;
+        } catch (error) {
+          this.logger.warn(
+            `Skipping unparseable categories JSON ${row.categories}: ${(error as Error).message}`,
+          );
         }
       }
     });

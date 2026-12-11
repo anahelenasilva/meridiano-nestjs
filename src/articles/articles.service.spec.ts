@@ -316,6 +316,27 @@ describe('ArticlesService', () => {
     });
   });
 
+  describe('getDistinctCategories', () => {
+    it('skips a row whose categories JSON does not parse and logs it', async () => {
+      const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+      mockDb.all.mockImplementationOnce((query, params, callback) => {
+        callback(null, [
+          { categories: 'not json' },
+          { categories: '["b","a"]' },
+        ]);
+      });
+
+      const categories = await service.getDistinctCategories();
+
+      expect(categories).toEqual(['a', 'b']);
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Skipping unparseable categories JSON not json',
+        ),
+      );
+    });
+  });
+
   describe('getDistinctFeedSources', () => {
     it('returns each row feed_source in database order', async () => {
       mockDb.all.mockImplementationOnce((query, params, callback) => {
