@@ -34,7 +34,7 @@ describe('closeWorker', () => {
     expect(calls).toEqual(['waitUntilReady', 'close']);
   });
 
-  it('closes without waiting when the Redis client is still connecting', async () => {
+  it('closes without waiting when the Redis client is not ready', async () => {
     const calls: string[] = [];
 
     await closeWorker(workerOn(redisClient('reconnecting'), calls));
