@@ -16,7 +16,7 @@ function runQuery(
   });
 }
 
-function yesterdayNoonBrt(): string {
+function yesterdayNoonBrtInsideDigestAndBriefingWindows(): string {
   const BRT_OFFSET_MS = 3 * 60 * 60 * 1000;
   const nowBrt = new Date(Date.now() - BRT_OFFSET_MS);
   const yesterdayNoonUtc = Date.UTC(
@@ -61,7 +61,7 @@ describe('Archived Articles in AI selection reads (e2e, real Postgres)', () => {
     db = moduleFixture.get(DatabaseService).getDbConnection();
     service = moduleFixture.get(ArticlesService);
 
-    const published = yesterdayNoonBrt();
+    const published = yesterdayNoonBrtInsideDigestAndBriefingWindows();
     for (const id of seededIds) {
       await runQuery(
         db,

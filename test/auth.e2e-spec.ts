@@ -59,24 +59,24 @@ const createMockUsersService = (): MockProxy<UsersService> => {
 };
 
 @Module({})
-class MockConfigModule {}
+class GlobalConfigModuleStandIn {}
 
-const buildMockConfigModule = (
+const buildGlobalConfigModuleStandIn = (
   mockConfigService: MockProxy<ConfigService>,
 ): DynamicModule => ({
-  module: MockConfigModule,
+  module: GlobalConfigModuleStandIn,
   global: true,
   providers: [{ provide: ConfigService, useValue: mockConfigService }],
   exports: [ConfigService],
 });
 
 @Module({})
-class FakeUsersModule {}
+class UsersModuleWithoutDatabase {}
 
-const buildFakeUsersModule = (
+const buildUsersModuleWithoutDatabase = (
   mockUsersService: MockProxy<UsersService>,
 ): DynamicModule => ({
-  module: FakeUsersModule,
+  module: UsersModuleWithoutDatabase,
   providers: [{ provide: UsersService, useValue: mockUsersService }],
   exports: [UsersService],
 });
@@ -106,10 +106,10 @@ describe('Authentication (e2e)', () => {
     });
 
     moduleFixture = await Test.createTestingModule({
-      imports: [buildMockConfigModule(mockConfigService), AuthModule],
+      imports: [buildGlobalConfigModuleStandIn(mockConfigService), AuthModule],
     })
       .overrideModule(UsersModule)
-      .useModule(buildFakeUsersModule(mockUsersService))
+      .useModule(buildUsersModuleWithoutDatabase(mockUsersService))
       .overrideGuard(RateLimitGuard)
       .useValue({
         canActivate: () => true,
