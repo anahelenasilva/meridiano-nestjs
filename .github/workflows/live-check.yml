@@ -11,7 +11,8 @@ name: Live Check After A Merge
 #   1. Joins the tailnet as an ephemeral `tag:ci` node. The tailnet policy lets
 #      `tag:ci` reach only `svc:meridiano` on port 443.
 #   2. Waits until GET /api/health reports the merged commit, or a newer one
-#      that contains it (scripts/live-check-wait.sh), for at most 20 minutes.
+#      that contains it (scripts/live-check-wait.sh), for at most
+#      LIVE_CHECK_WAIT_SECONDS (set below).
 #   3. Smoke check, no AI: logs in as the live-check user and calls a fixed set
 #      of read routes (scripts/live-check-smoke.sh).
 #   4. When the smoke check passes, an agent checks what this merge changed:
@@ -24,7 +25,8 @@ name: Live Check After A Merge
 # TWO JOBS, ONE TOKEN
 #   `check` runs the agent and holds no token that can write to GitHub.
 #   `file` runs no agent and holds FACTORY_PAT. A label applied with the
-#   built-in token starts no workflow, so `agent:implement` needs the PAT.
+#   built-in token starts no workflow, so `agent:implement` needs the PAT
+#   (https://docs.github.com/en/actions/concepts/security/github_token#when-github_token-triggers-workflow-runs).
 #
 # WHEN IT DOES NOT FILE FOR THE IMPLEMENTER
 #   - The merge never went live. The Pi rolled it back, and the reason is in
@@ -67,6 +69,11 @@ concurrency:
   group: live-check
   cancel-in-progress: false
   queue: max
+
+env:
+  # How long the check waits for the merge to go live. scripts/live-check-wait.sh
+  # reads it, and the file job names it in the deploy issue.
+  LIVE_CHECK_WAIT_SECONDS: 1200
 
 jobs:
   check:
@@ -284,7 +291,7 @@ jobs:
 
           if [ "$CHECK_RESULT" = success ] && [ -z "$LIVE" ] && [ "$WAIT" = 1 ]; then
             printf '%s\n' \
-              "The live check after $change never saw ${SHA:0:12} on the live site: \`GET /api/health\` kept reporting an older commit for 20 minutes." \
+              "The live check after $change never saw ${SHA:0:12} on the live site: \`GET /api/health\` kept reporting an older commit for $((LIVE_CHECK_WAIT_SECONDS / 60)) minutes." \
               "" \
               "The Pi most likely failed the deploy and rolled back. The reason is in \`journalctl -u meridiano-deploy\` on the Pi." \
               "" \
@@ -297,7 +304,7 @@ jobs:
           # Every other way the check job can end without a report: the site
           # never answered (WAIT=2: the tailnet or the site is down), the
           # agent or a step broke, or GitHub dropped an output that held a
-          # secret.
+          # secret (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idoutputs).
           if [ "$CHECK_RESULT" != success ] || [ -z "$REPORT" ]; then
             reason="the check job ended as $CHECK_RESULT"
             [ "$WAIT" = 2 ] && reason="the site never answered \`GET /api/health\`, so the tailnet or the site is down"
