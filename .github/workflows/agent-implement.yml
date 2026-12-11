@@ -310,7 +310,16 @@ jobs:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}
         run: |
           set -euo pipefail
-          title="$(gh issue view "$ISSUE_NUMBER" --json title --jq .title)"
+          # The squash commit on main takes the PR title, so it needs the
+          # conventional prefix the issue title leaves out. The agent writes
+          # it to /tmp/pr-title.txt. The check is inline, not
+          # scripts/check-commit-message.sh, since this step runs nothing the
+          # agent could have edited. A bad title falls back to the issue's,
+          # and the PR Title job goes red.
+          title="$(head -n 1 /tmp/pr-title.txt 2>/dev/null || true)"
+          if ! printf '%s' "$title" | grep -qE '^(feat|fix|refactor|perf|test|docs|chore|build|ci|style|revert)(\([a-z0-9._/-]+\))?!?: [^ ]'; then
+            title="$(gh issue view "$ISSUE_NUMBER" --json title --jq .title)"
+          fi
           body_file=/tmp/pr-body.md
           [ -s "$body_file" ] || echo "Built by the implementer workflow." > "$body_file"
           {

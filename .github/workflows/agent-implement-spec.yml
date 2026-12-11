@@ -660,7 +660,14 @@ jobs:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}
         run: |
           set -euo pipefail
-          title=$(gh issue view "$TICKET" --json title --jq .title)
+          # Same as agent-implement.yml: the agent's /tmp/pr-title.txt adds
+          # the conventional prefix the ticket title leaves out, checked
+          # inline. A bad title falls back to the ticket's, and the PR Title
+          # job goes red.
+          title="$(head -n 1 /tmp/pr-title.txt 2>/dev/null || true)"
+          if ! printf '%s' "$title" | grep -qE '^(feat|fix|refactor|perf|test|docs|chore|build|ci|style|revert)(\([a-z0-9._/-]+\))?!?: [^ ]'; then
+            title=$(gh issue view "$TICKET" --json title --jq .title)
+          fi
           [ -s /tmp/pr-body.md ] || echo "Built by the implement-spec chain." > /tmp/pr-body.md
           {
             echo ""

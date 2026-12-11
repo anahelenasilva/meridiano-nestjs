@@ -1,0 +1,5 @@
+#!/bin/sh
+# Git runs this on every commit message: core.hooksPath=.githooks, set by the
+# prepare script on pnpm install. Skip it once with git commit --no-verify.
+
+exec bash scripts/check-commit-message.sh "$1"

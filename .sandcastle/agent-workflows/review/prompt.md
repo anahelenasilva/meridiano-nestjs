@@ -43,7 +43,8 @@ was already like this before it moved. A fix is done when `pnpm typecheck`,
 `pnpm lint`, `pnpm lint:boundaries`, `pnpm lint:layout`, `pnpm test`,
 `pnpm build` and `pnpm test:e2e` pass and the hook accepts its commit. When
 the API's shape changed, run `pnpm generate:openapi` and commit openapi.json.
-Commit each fix on its own. The workflow pushes your commits. Leave `.github/`
+Commit each fix on its own, with a conventional commit message such as
+`fix(feeds): skip a feed item that has no link`. The workflow pushes your commits. Leave `.github/`
 untouched.
 
 Every finding you leave becomes an inline comment on the first line it
