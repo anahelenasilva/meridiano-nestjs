@@ -219,9 +219,9 @@ esac
     assert.deepEqual(calls(), [
       `issue create --title ${sha.slice(0, 12)} goes live on the Pi --body-file ${dir}/body.md --label live-check`,
     ]);
-    assert.match(
-      readFileSync(join(dir, 'body.md'), 'utf8'),
-      /kept reporting an older commit for 20 minutes\./,
+    assert.equal(
+      readFileSync(join(dir, 'body.md'), 'utf8').split('\n')[0],
+      `The live check after commit ${sha.slice(0, 12)} never saw ${sha.slice(0, 12)} on the live site: \`GET /api/health\` kept reporting an older commit for 20 minutes.`,
     );
     assert.match(result.output, /^outcome=ana$/m);
   });
