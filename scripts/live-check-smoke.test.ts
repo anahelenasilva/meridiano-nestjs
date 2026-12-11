@@ -149,6 +149,24 @@ describe('scripts/live-check-smoke.sh', () => {
     ]);
   });
 
+  it('files the home page as status 000 and still writes the report when it gives no answer', async () => {
+    site = await liveSite((request) =>
+      request === 'GET /' ? { status: 0 } : undefined,
+    );
+
+    const result = await smoke(site.url);
+
+    assert.equal(result.status, 1);
+    assert.deepEqual(result.report.failures, [
+      {
+        title: "The live site's home page loads again",
+        request: 'GET /',
+        expected: '200',
+        actual: '000',
+      },
+    ]);
+  });
+
   it('files a login failure with its status, keeps the response body out of the output, and calls no read route', async () => {
     site = await liveSite((request) =>
       request === 'POST /api/auth/login'

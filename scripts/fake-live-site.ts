@@ -17,6 +17,7 @@ export interface FakeSite {
 
 // A stand-in for the live site on a free local port, for the live-check
 // scripts' specs. `respond` gets "METHOD /path?query" and returns the answer.
+// Status 0 closes the connection with no answer, as a site that is down does.
 export const startFakeSite = async (
   respond: (request: string) => FakeResponse,
 ): Promise<FakeSite> => {
@@ -27,6 +28,10 @@ export const startFakeSite = async (
     req.resume();
     req.on('end', () => {
       const { status, body } = respond(request);
+      if (status === 0) {
+        res.socket?.destroy();
+        return;
+      }
       res.writeHead(status, { 'Content-Type': 'application/json' });
       res.end(body === undefined ? '' : JSON.stringify(body));
     });

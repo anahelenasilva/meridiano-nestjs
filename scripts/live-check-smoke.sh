@@ -25,7 +25,9 @@ fail() {
 }
 
 # The frontend page, with no login.
-code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base_url/")"
+# curl exits nonzero when nothing answers, which `set -e` would turn into an
+# exit with no report.
+code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base_url/")" || code=000
 [ "$code" = 200 ] || fail "The live site's home page loads again" "GET /" "200" "$code"
 
 # Read routes the frontend opens first. Each is GET with the test user's JWT.
