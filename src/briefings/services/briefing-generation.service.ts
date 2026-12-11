@@ -259,7 +259,7 @@ export class BriefingGenerationService {
       customTitle = await this.aiService.callChatOrThrow(titlePrompt);
     } catch (error) {
       this.logger.warn(
-        `Custom brief title generation failed for [${feedProfile}]: ${error instanceof Error ? error.message : String(error)}`,
+        `Custom brief title generation failed for feed profile ${feedProfile}: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
 

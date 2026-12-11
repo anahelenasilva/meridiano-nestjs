@@ -350,7 +350,7 @@ describe('BriefingGenerationService', () => {
     );
 
     expect(warnSpy).toHaveBeenCalledWith(
-      `Custom brief title generation failed for [${FeedProfile.DEFAULT}]: title model unavailable`,
+      `Custom brief title generation failed for feed profile ${FeedProfile.DEFAULT}: title model unavailable`,
     );
     expect(result.success).toBe(true);
     expect(result.customTitle).toBeNull();
