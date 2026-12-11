@@ -13,8 +13,9 @@ import { runPromiseOrThrow } from './run-effect';
 
 const MAX_RETRIES = 2;
 
-// The SDKs already retry 408, 409, 429, 5xx, timeouts and connection errors, but
-// not a socket that drops while the body is read, after they have returned.
+// The SDKs already retry 408, 409, 429, 5xx, timeouts and connection errors
+// (node_modules/openai/core.js shouldRetry), but not a socket that drops while
+// the body is read, after they have returned.
 const isRetryable = (error: ProviderError) =>
   error._tag === 'ProviderUnreachable' && isSocketError(error.cause);
 

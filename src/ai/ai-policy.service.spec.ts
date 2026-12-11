@@ -40,7 +40,7 @@ function makeFakeAdapter(
 
 describe('AiPolicyService', () => {
   afterEach(() => {
-    // A setTimeout spy left on the fake clock removes it on useRealTimers.
+    // Restore before useRealTimers (docs/TESTING_STANDARDS.md, Mock resets).
     jest.restoreAllMocks();
     jest.useRealTimers();
   });

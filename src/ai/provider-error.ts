@@ -39,8 +39,9 @@ export class ProviderNotConfigured extends Data.TaggedError(
   readonly message: string;
 }> {}
 
-// Both SDKs read the body through node-fetch after the request resolves, so a
-// socket that drops mid-body throws node-fetch's FetchError, not APIConnectionError.
+// Both SDKs read the body through node-fetch after the request resolves
+// (node_modules/openai/core.js defaultParseResponse), so a socket that drops
+// mid-body throws node-fetch's FetchError, not APIConnectionError.
 const SOCKET_ERROR_CODES = new Set(['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT']);
 
 export const isSocketError = (error: unknown) =>
