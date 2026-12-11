@@ -10,15 +10,49 @@ import {
 } from './database.interface';
 import { typeParsers } from './type-parsers';
 
-const PLACEHOLDER_OR_SKIPPED =
-  /(?<![\w$])[eE]'(?:[^'\\]|\\[\s\S])*'|'[^']*'|"[^"]*"|\$([A-Za-z_]\w*)?\$[\s\S]*?\$\1\$|--[^\n]*|\/\*[\s\S]*?\*\/|\?\|(?!\|)|\?&(?!&)|\?/g;
+const ESCAPE_STRING = /(?<![\w$])[eE]'(?:[^'\\]|\\[\s\S])*'/;
+const STRING_LITERAL = /'[^']*'/;
+const QUOTED_IDENTIFIER = /"[^"]*"/;
+const DOLLAR_QUOTED = /(?<![\w$])\$(?<tag>[A-Za-z_]\w*)?\$[\s\S]*?\$\k<tag>\$/;
+const LINE_COMMENT = /--[^\n]*/;
+const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//;
+const JSONB_ANY_KEY = /\?\|(?!\|)/;
+const JSONB_ALL_KEYS = /\?&(?!&)/;
+const NATIVE_PLACEHOLDER = /(?<![\w$])\$\d+/;
+const PLACEHOLDER = /\?/;
 
-// A lone ? is always a placeholder, so the jsonb ? operator needs jsonb_exists.
+const SQL_TOKEN = new RegExp(
+  [
+    ESCAPE_STRING,
+    STRING_LITERAL,
+    QUOTED_IDENTIFIER,
+    DOLLAR_QUOTED,
+    LINE_COMMENT,
+    BLOCK_COMMENT,
+    JSONB_ANY_KEY,
+    JSONB_ALL_KEYS,
+    NATIVE_PLACEHOLDER,
+    PLACEHOLDER,
+  ]
+    .map((token) => token.source)
+    .join('|'),
+  'g',
+);
+
 function convertPlaceholders(sql: string): string {
   let index = 0;
-  return sql.replace(PLACEHOLDER_OR_SKIPPED, (match) =>
-    match === '?' ? `$${++index}` : match,
-  );
+  let hasNativePlaceholder = false;
+  const converted = sql.replace(SQL_TOKEN, (token) => {
+    if (token === '?') return `$${++index}`;
+    if (/^\$\d+$/.test(token)) hasNativePlaceholder = true;
+    return token;
+  });
+  if (hasNativePlaceholder && index > 0) {
+    throw new Error(
+      `SQL mixes ? and $n placeholders, so their numbers would collide: ${sql}`,
+    );
+  }
+  return converted;
 }
 
 class PostgresConnection implements DatabaseConnection {

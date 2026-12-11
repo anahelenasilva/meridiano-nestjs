@@ -352,8 +352,29 @@ describe('DatabaseService', () => {
       expect(await queriedSql(sql)).toBe(expected);
     });
 
-    it('numbers a ? after a native $n placeholder', async () => {
-      expect(await queriedSql('SELECT $1, ?')).toBe('SELECT $1, $1');
+    it('rejects SQL that mixes a native $n placeholder with a ?', async () => {
+      await service.initDb();
+
+      expect(() =>
+        service.getDbConnection().all('SELECT $1, ?', ['a', 'b']),
+      ).toThrow(
+        new Error(
+          'SQL mixes ? and $n placeholders, so their numbers would collide: SELECT $1, ?',
+        ),
+      );
+      expect(mockPoolInstance.query).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['native $n placeholders', 'SELECT $1, $2', 'SELECT $1, $2'],
+      ['a $n inside a literal', "SELECT '$1', ?", "SELECT '$1', $1"],
+      [
+        'an identifier holding $ before a ?',
+        'SELECT a$x$ FROM t WHERE id = ? AND b = $x$',
+        'SELECT a$x$ FROM t WHERE id = $1 AND b = $x$',
+      ],
+    ])('passes %s through', async (_case, sql, expected) => {
+      expect(await queriedSql(sql)).toBe(expected);
     });
   });
 

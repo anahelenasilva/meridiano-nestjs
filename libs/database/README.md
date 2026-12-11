@@ -179,7 +179,7 @@ The service automatically converts SQLite-style `?` placeholders to PostgreSQL-s
 db.get('SELECT * FROM users WHERE id = ? AND active = ?', ['123', true], callback);
 ```
 
-A `?` inside a string literal, quoted identifier, dollar-quoted string or comment is left as written, as are the jsonb `?|` and `?&` operators, so `title LIKE '%?%' AND id = ?` binds `id` to `$1`. A lone `?` is always a placeholder, so test a jsonb key with `jsonb_exists(column, key)` instead of the `?` operator.
+A `?` inside a string literal, quoted identifier, dollar-quoted string or comment is left as written, as are the jsonb `?|` and `?&` operators, so `title LIKE '%?%' AND id = ?` binds `id` to `$1`. A lone `?` is always a placeholder, so test a jsonb key with `jsonb_exists(column, key)` instead of the `?` operator. A `?` directly followed by `|` or `&` reads as that jsonb operator, so write `? & ?` with spaces to AND two parameters. SQL that mixes `?` with native `$n` placeholders throws, since their numbers would collide.
 
 ## Migrations
 
