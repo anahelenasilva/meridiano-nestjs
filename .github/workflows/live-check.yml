@@ -331,18 +331,21 @@ jobs:
 
           # The agent read text from the merged PR, so its failures go to the
           # implementer only when they have the shape report-schema.ts allows.
-          # This job has no checkout, so the shape is copied here, and
-          # scripts/live-check-workflow.test.ts fails when the two drift.
+          # This job has no checkout, so the shape is copied here.
+          # scripts/live-check-workflow.test.ts runs both over the same cases.
+          # `units` counts UTF-16 code units, as zod's .max() does: jq's
+          # `length` counts code points, so an emoji would count once, not twice.
           label=agent:implement
           [ "$LOOP" = true ] && label=agent:blocked
-          if ! jq -e '.failures | all(
+          if ! jq -e 'def units: [explode[] | if . > 65535 then 2 else 1 end] | add // 0;
+              .failures | all(
                 ((keys - ["kind"]) == ["actual", "expected", "request", "title"])
                 and (.kind == null or .kind == "infra")
                 and all(.[]; type == "string")
-                and (.request | test("\\A((GET|POST|PUT|PATCH|DELETE|HEAD) |page )/\\S*\\z"))
-                and (.title | length) >= 1 and (.title | length) <= 120
-                and (.expected | length) >= 1 and (.expected | length) <= 500
-                and (.actual | length) >= 1 and (.actual | length) <= 500)' /tmp/report.json >/dev/null; then
+                and (.request | test("\\A((GET|POST|PUT|PATCH|DELETE|HEAD) |page )/[!-~]*\\z"))
+                and (.title | units) >= 1 and (.title | units) <= 120
+                and (.expected | units) >= 1 and (.expected | units) <= 500
+                and (.actual | units) >= 1 and (.actual | units) <= 500)' /tmp/report.json >/dev/null; then
             echo "The report has a failure outside the allowed shape, so no agent picks these up."
             label=agent:blocked
           fi

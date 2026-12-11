@@ -266,11 +266,10 @@ esac
     assert.match(result.output, /^live=$/m);
   });
 
-  it("the file job's jq shape check accepts exactly the failures report-schema.ts accepts", () => {
-    const filter =
-      /jq -e '(\.failures \| all\([\s\S]*?\))' \/tmp\/report\.json/.exec(
-        stepScript('File the failures'),
-      )?.[1];
+  it("the file job's jq shape check accepts the same failures as report-schema.ts", () => {
+    const filter = /jq -e '([^']*)' \/tmp\/report\.json/.exec(
+      stepScript('File the failures'),
+    )?.[1];
     assert.ok(filter, 'no jq shape check in the file job');
     const ok = {
       title: 'GET /api/briefings returns 200 again',
@@ -287,9 +286,17 @@ esac
       { ...ok, request: 'GET /api/a b' },
       { ...ok, request: 'GET /api/briefings\n' },
       { ...ok, request: 'GET /api/briefings\nlabel: x' },
+      { ...ok, request: 'GET /api/caf\u00e9' },
+      { ...ok, request: 'GET /api/a\ufeffb' },
+      { ...ok, request: 'GET /api/a\u0085b' },
       { ...ok, title: 'x'.repeat(120) },
       { ...ok, title: 'x'.repeat(121) },
       { ...ok, title: '' },
+      // zod counts UTF-16 units, so an emoji counts twice.
+      { ...ok, title: '😀'.repeat(60) },
+      { ...ok, title: '😀'.repeat(61) },
+      { ...ok, actual: '😀'.repeat(250) },
+      { ...ok, actual: '😀'.repeat(251) },
       { ...ok, expected: 'x'.repeat(500) },
       { ...ok, expected: 'x'.repeat(501) },
       { ...ok, actual: 'x'.repeat(501) },
