@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { mock } from 'jest-mock-extended';
 import { Pool } from 'pg';
+import { DatabaseConnection, RunCallbackContext } from './database.interface';
 import { DatabaseService } from './database.service';
 import { queryOne } from './query-helpers';
 import { typeParsers } from './type-parsers';
@@ -435,29 +436,52 @@ describe('DatabaseService', () => {
       return service.getDbConnection();
     }
 
+    function recordRunCallback() {
+      const seen: { err: Error | null; changes?: number }[] = [];
+      function callback(this: RunCallbackContext, err: Error | null) {
+        seen.push({ err, changes: this.changes });
+      }
+      return { seen, callback };
+    }
+
     it('run sends [] when given no params and passes the row count to the callback', async () => {
       poolAnswers(null, { rows: [], rowCount: 3 });
       const db = await connection();
-      const seen: { err: Error | null; changes?: number }[] = [];
+      const { seen, callback } = recordRunCallback();
 
-      const result = db.run('DELETE FROM t', undefined, function (err) {
-        seen.push({ err, changes: this.changes });
-      });
+      const result = db.run('DELETE FROM t', undefined, callback);
 
       expect(mockPoolInstance.query.mock.calls[0][1]).toEqual([]);
       expect(seen).toStrictEqual([{ err: null, changes: 3 }]);
       expect(result).toStrictEqual({ changes: 3 });
     });
 
+    it.each([
+      ['run', (db: DatabaseConnection, sql: string) => db.run(sql, ['c1'])],
+      [
+        'prepare().run',
+        (db: DatabaseConnection, sql: string) => db.prepare(sql).run(['c1']),
+      ],
+    ])(
+      '%s sends an INSERT as written, without appending RETURNING',
+      async (_method, send) => {
+        const db = await connection();
+
+        send(db, 'INSERT INTO channel_categories (channel_id) VALUES (?)');
+
+        expect(mockPoolInstance.query.mock.calls[0][0]).toBe(
+          'INSERT INTO channel_categories (channel_id) VALUES ($1)',
+        );
+      },
+    );
+
     it('run reports 0 changes for a null row count and passes the error on', async () => {
       const error = new Error('boom');
       poolAnswers(error, { rows: [], rowCount: null });
       const db = await connection();
-      const seen: { err: Error | null; changes?: number }[] = [];
+      const { seen, callback } = recordRunCallback();
 
-      db.run('DELETE FROM t', [], function (err) {
-        seen.push({ err, changes: this.changes });
-      });
+      db.run('DELETE FROM t', [], callback);
 
       expect(seen).toStrictEqual([{ err: error, changes: 0 }]);
     });
@@ -503,12 +527,10 @@ describe('DatabaseService', () => {
     it('prepare().run converts placeholders and passes the row count to the callback', async () => {
       poolAnswers(null, { rows: [], rowCount: 2 });
       const db = await connection();
-      const seen: { err: Error | null; changes?: number }[] = [];
+      const { seen, callback } = recordRunCallback();
 
       const statement = db.prepare('UPDATE t SET v = ? WHERE k = ?');
-      const result = statement.run(['v', 'k'], function (err) {
-        seen.push({ err, changes: this.changes });
-      });
+      const result = statement.run(['v', 'k'], callback);
 
       expect(mockPoolInstance.query.mock.calls[0][0]).toBe(
         'UPDATE t SET v = $1 WHERE k = $2',
@@ -522,11 +544,9 @@ describe('DatabaseService', () => {
       const error = new Error('boom');
       poolAnswers(error, { rows: [], rowCount: null });
       const db = await connection();
-      const seen: { err: Error | null; changes?: number }[] = [];
+      const { seen, callback } = recordRunCallback();
 
-      db.prepare('DELETE FROM t').run([], function (err) {
-        seen.push({ err, changes: this.changes });
-      });
+      db.prepare('DELETE FROM t').run([], callback);
 
       expect(seen).toStrictEqual([{ err: error, changes: 0 }]);
     });
@@ -562,20 +582,6 @@ describe('DatabaseService', () => {
       db.close(callback);
 
       expect(callback).toHaveBeenCalledWith(expected);
-    });
-  });
-
-  describe('run', () => {
-    it('sends an INSERT as written, without appending RETURNING', async () => {
-      await service.initDb();
-
-      service
-        .getDbConnection()
-        .run('INSERT INTO channel_categories (channel_id) VALUES (?)', ['c1']);
-
-      expect(mockPoolInstance.query.mock.calls[0][0]).toBe(
-        'INSERT INTO channel_categories (channel_id) VALUES ($1)',
-      );
     });
   });
 });
