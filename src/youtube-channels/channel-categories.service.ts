@@ -136,7 +136,6 @@ export class ChannelCategoriesService {
         INSERT INTO channel_categories (channel_id, category_id)
         VALUES ${placeholders}
         ON CONFLICT DO NOTHING
-        RETURNING channel_id
         `,
       params,
     );

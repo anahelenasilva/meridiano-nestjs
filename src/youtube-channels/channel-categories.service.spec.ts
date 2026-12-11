@@ -165,7 +165,7 @@ describe('ChannelCategoriesService', () => {
       const [insertSql, insertParams] = mockDb.run.mock.calls[1];
       expect(insertSql).toContain('VALUES (?, ?)');
       expect(insertSql).toContain('ON CONFLICT DO NOTHING');
-      expect(insertSql).toContain('RETURNING channel_id');
+      expect(insertSql).not.toContain('RETURNING');
       expect(insertParams).toEqual(['ch-1', 'add']);
     });
 

@@ -10,22 +10,49 @@ import {
 } from './database.interface';
 import { typeParsers } from './type-parsers';
 
-// Numbers every `?` left to right into the $1, $2 form pg accepts. It does not
-// parse the SQL, so a `?` that is not a placeholder gets numbered too and
-// shifts every later parameter. Two cases to avoid:
-//
-//   LIKE '%?%'   a ? inside a string literal. Pass the pattern as a parameter
-//                instead: `LIKE ?` with '%?%' in the params array.
-//   ? ?| ?&      the jsonb operators. Use jsonb_exists, jsonb_exists_any or
-//                jsonb_exists_all instead.
-//
-// libs/database/database.service.spec.ts pins both. See issue #79.
+const ESCAPE_STRING = /(?<![\w$])[eE]'(?:[^'\\]|\\[\s\S])*'/;
+const STRING_LITERAL = /'[^']*'/;
+const QUOTED_IDENTIFIER = /"[^"]*"/;
+const DOLLAR_QUOTED = /(?<![\w$])\$(?<tag>[A-Za-z_]\w*)?\$[\s\S]*?\$\k<tag>\$/;
+const LINE_COMMENT = /--[^\n]*/;
+const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//;
+const JSONB_ANY_KEY = /\?\|(?!\|)/;
+const JSONB_ALL_KEYS = /\?&(?!&)/;
+const NATIVE_PLACEHOLDER = /(?<![\w$])\$\d+/;
+const PLACEHOLDER = /\?/;
+
+const SQL_TOKEN = new RegExp(
+  [
+    ESCAPE_STRING,
+    STRING_LITERAL,
+    QUOTED_IDENTIFIER,
+    DOLLAR_QUOTED,
+    LINE_COMMENT,
+    BLOCK_COMMENT,
+    JSONB_ANY_KEY,
+    JSONB_ALL_KEYS,
+    NATIVE_PLACEHOLDER,
+    PLACEHOLDER,
+  ]
+    .map((token) => token.source)
+    .join('|'),
+  'g',
+);
+
 function convertPlaceholders(sql: string): string {
   let index = 0;
-  return sql.replace(/\?/g, () => {
-    index++;
-    return `$${index}`;
+  let hasNativePlaceholder = false;
+  const converted = sql.replace(SQL_TOKEN, (token) => {
+    if (token === '?') return `$${++index}`;
+    if (/^\$\d+$/.test(token)) hasNativePlaceholder = true;
+    return token;
   });
+  if (hasNativePlaceholder && index > 0) {
+    throw new Error(
+      `SQL mixes ? and $n placeholders, so their numbers would collide: ${sql}`,
+    );
+  }
+  return converted;
 }
 
 type Queryable = Pick<ClientBase, 'query'>;
@@ -43,28 +70,15 @@ class PostgresConnection implements DatabaseConnection {
   run(sql: string, params?: SqlParams, callback?: RunCallback): RunResult {
     const result: RunResult = {};
 
-    let querySql = sql;
-    const isInsert = /^\s*INSERT\s+/i.test(sql.trim());
-    if (isInsert && !/RETURNING/i.test(sql)) {
-      querySql = sql.replace(/;?\s*$/, '') + ' RETURNING id';
-    }
-
-    querySql = convertPlaceholders(querySql);
-
     this.queryable.query(
-      querySql,
+      convertPlaceholders(sql),
       params || [],
       (err: Error | null, res?: QueryResult) => {
         if (res) {
-          if (isInsert && res.rows[0]?.id) {
-            result.lastID = String(res.rows[0].id);
-          }
-
           result.changes = res.rowCount || 0;
         }
         if (callback) {
           const callbackContext: RunCallbackContext = {
-            lastID: result.lastID,
             changes: result.changes,
           };
           callback.call(callbackContext, err);
@@ -79,10 +93,8 @@ class PostgresConnection implements DatabaseConnection {
     params?: SqlParams,
     callback?: (err: Error | null, rows?: T[]) => void,
   ): void {
-    const querySql = convertPlaceholders(sql);
-
     this.queryable.query(
-      querySql,
+      convertPlaceholders(sql),
       params || [],
       (err: Error | null, res?: QueryResult) => {
         if (callback) {
@@ -97,10 +109,8 @@ class PostgresConnection implements DatabaseConnection {
     params?: SqlParams,
     callback?: (err: Error | null, row?: T) => void,
   ): void {
-    const querySql = convertPlaceholders(sql);
-
     this.queryable.query(
-      querySql,
+      convertPlaceholders(sql),
       params || [],
       (err: Error | null, res?: QueryResult) => {
         if (callback) {
@@ -132,29 +142,16 @@ class PostgresPreparedStatement implements PreparedStatement {
   run(params: SqlParams, callback?: RunCallback): RunResult {
     const result: RunResult = {};
 
-    // Modify SQL to include RETURNING id for INSERT statements
-    let querySql = this.sql;
-    const isInsert = /^\s*INSERT\s+/i.test(this.sql.trim());
-    if (isInsert && !/RETURNING/i.test(this.sql)) {
-      querySql = this.sql.replace(/;?\s*$/, '') + ' RETURNING id';
-    }
-
-    querySql = convertPlaceholders(querySql);
-
     this.queryable.query(
-      querySql,
+      convertPlaceholders(this.sql),
       params,
       (err: Error | null, res?: QueryResult) => {
         if (res) {
-          if (isInsert && res.rows[0]?.id) {
-            result.lastID = String(res.rows[0].id);
-          }
           result.changes = res.rowCount || 0;
         }
 
         if (callback) {
           const callbackContext: RunCallbackContext = {
-            lastID: result.lastID,
             changes: result.changes,
           };
           callback.call(callbackContext, err);
@@ -171,11 +168,6 @@ class PostgresPreparedStatement implements PreparedStatement {
   }
 }
 
-// Reads process.env directly rather than going through ConfigService:
-// ConfigService depends on YoutubeChannelsService, which depends on
-// DatabaseService, so importing ConfigService here creates a circular import
-// (Nest resolves the constructor param as `Object` and DI fails). Mirrors the
-// same constraint in typeorm.config.ts.
 @Injectable()
 export class DatabaseService implements OnModuleDestroy {
   private pool: Pool | null = null;
