@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { mock } from 'jest-mock-extended';
 import { Pool } from 'pg';
 import { DatabaseService } from './database.service';
+import { queryOne } from './query-helpers';
 import { typeParsers } from './type-parsers';
 
 const mockPoolInstance = mock<Pool>();
@@ -113,10 +114,14 @@ describe('DatabaseService', () => {
   });
 
   describe('initDb', () => {
-    it('should initialize database connection', async () => {
+    it('should initialize database connection and release the test client', async () => {
+      const client = { release: jest.fn() };
+      mockPoolInstance.connect.mockResolvedValue(client as never);
+
       await service.initDb();
 
       expect(mockPoolInstance.connect).toHaveBeenCalledTimes(1);
+      expect(client.release).toHaveBeenCalledTimes(1);
     });
 
     it('should use DATABASE_URL if provided', async () => {
@@ -211,8 +216,6 @@ describe('DatabaseService', () => {
       await expect(service.closeDb()).resolves.not.toThrow();
     });
 
-    // Shutdown calls closeDb twice: once from this service's onModuleDestroy,
-    // then again from DatabaseModule.onModuleDestroy.
     it('should end the pool only once when closed twice', async () => {
       mockPoolInstance.end.mockResolvedValue(undefined as unknown as never);
 
@@ -263,28 +266,293 @@ describe('DatabaseService', () => {
       );
     });
 
-    // The documented limitation from issue #79: a ? inside a string literal is
-    // numbered like a placeholder and shifts every parameter after it, so the
-    // id below binds $2 while the caller passes it as the first parameter.
-    // Pass the LIKE pattern as a parameter instead.
-    it('rewrites a ? inside a string literal and shifts the parameters after it', async () => {
-      const converted = await queriedSql(
-        "SELECT id FROM articles WHERE title LIKE '%?%' AND id = ?",
+    it('runs LIKE with a ? inside a string literal and one parameter, and gets the matching row', async () => {
+      const rows = [
+        { id: 'article-1', title: 'Why?' },
+        { id: 'article-2', title: 'Why?' },
+      ];
+      mockPoolInstance.query.mockImplementation(((
+        sql: string,
+        params: string[],
+        callback: (err: Error | null, res: { rows: unknown[] }) => void,
+      ) => {
+        const expectedSql =
+          "SELECT id, title FROM articles WHERE title LIKE '%?%' AND id = $1";
+        callback(null, {
+          rows:
+            sql === expectedSql
+              ? rows.filter((row) => row.id === params[0])
+              : [],
+        });
+      }) as never);
+      await service.initDb();
+
+      const row = await queryOne(
+        service.getDbConnection(),
+        "SELECT id, title FROM articles WHERE title LIKE '%?%' AND id = ?",
+        ['article-2'],
       );
 
-      expect(converted).toBe(
-        "SELECT id FROM articles WHERE title LIKE '%$1%' AND id = $2",
+      expect(row).toEqual({ id: 'article-2', title: 'Why?' });
+    });
+
+    it.each([
+      [
+        'a doubled quote in a literal',
+        "SELECT 'it''s ?' AS t, ?",
+        "SELECT 'it''s ?' AS t, $1",
+      ],
+      [
+        'an escape string',
+        "SELECT E'it\\'s ?' AS t, ?",
+        "SELECT E'it\\'s ?' AS t, $1",
+      ],
+      [
+        'a quoted identifier',
+        'SELECT "a?b" FROM t WHERE id = ?',
+        'SELECT "a?b" FROM t WHERE id = $1',
+      ],
+      [
+        'a dollar-quoted string',
+        'SELECT $$?$$, $tag$ ? $tag$, ?',
+        'SELECT $$?$$, $tag$ ? $tag$, $1',
+      ],
+      [
+        'a line comment',
+        'SELECT 1 -- why?\nWHERE id = ?',
+        'SELECT 1 -- why?\nWHERE id = $1',
+      ],
+      [
+        'a block comment',
+        'SELECT /* ? */ id FROM t WHERE id = ?',
+        'SELECT /* ? */ id FROM t WHERE id = $1',
+      ],
+      [
+        'the jsonb ?| operator',
+        'SELECT id FROM t WHERE tags ?| ? AND id = ?',
+        'SELECT id FROM t WHERE tags ?| $1 AND id = $2',
+      ],
+      [
+        'the jsonb ?& operator',
+        'SELECT id FROM t WHERE tags ?& ? AND id = ?',
+        'SELECT id FROM t WHERE tags ?& $1 AND id = $2',
+      ],
+    ])('leaves a ? inside %s alone', async (_case, sql, expected) => {
+      expect(await queriedSql(sql)).toBe(expected);
+    });
+
+    it.each([
+      ['||', 'SELECT ?||? AS t', 'SELECT $1||$2 AS t'],
+      [
+        '&&',
+        'SELECT id FROM t WHERE tags ?&&? ',
+        'SELECT id FROM t WHERE tags $1&&$2 ',
+      ],
+    ])('numbers a ? directly followed by %s', async (_op, sql, expected) => {
+      expect(await queriedSql(sql)).toBe(expected);
+    });
+
+    it('numbers a ? after a native $n placeholder', async () => {
+      expect(await queriedSql('SELECT $1, ?')).toBe('SELECT $1, $1');
+    });
+  });
+
+  describe('connection string defaults', () => {
+    it('falls back to the PG* variables', async () => {
+      jest.replaceProperty(process, 'env', {
+        PGUSER: 'pg-user',
+        PGPASSWORD: 'pg-pass',
+        PGHOST: 'pg-host',
+        PGPORT: '6543',
+        PGDATABASE: 'pg-db',
+      });
+
+      await service.initDb();
+
+      expect(Pool).toHaveBeenCalledWith(
+        expect.objectContaining({
+          connectionString: 'postgresql://pg-user:pg-pass@pg-host:6543/pg-db',
+          ssl: false,
+        }),
       );
     });
 
-    // Same cause as the literal case: jsonb ? ?| ?& read as placeholders.
-    it('rewrites the jsonb ? operator', async () => {
-      const converted = await queriedSql(
-        "SELECT id FROM articles WHERE metadata ? 'author' AND id = ?",
-      );
+    it('uses localhost defaults with no variables, and SSL when DATABASE_SSL is true', async () => {
+      jest.replaceProperty(process, 'env', { DATABASE_SSL: 'true' });
 
-      expect(converted).toBe(
-        "SELECT id FROM articles WHERE metadata $1 'author' AND id = $2",
+      await service.initDb();
+
+      expect(Pool).toHaveBeenCalledWith(
+        expect.objectContaining({
+          connectionString: 'postgresql://postgres:@localhost:5432/meridian',
+          ssl: { rejectUnauthorized: false },
+        }),
+      );
+    });
+  });
+
+  describe('connection', () => {
+    type QueryCallback = (
+      err: Error | null,
+      res?: { rows: unknown[]; rowCount: number | null },
+    ) => void;
+
+    function poolAnswers(
+      err: Error | null,
+      res?: { rows: unknown[]; rowCount: number | null },
+    ): void {
+      mockPoolInstance.query.mockImplementation(((
+        _sql: string,
+        _params: unknown[],
+        callback: QueryCallback,
+      ) => callback(err, res)) as never);
+    }
+
+    async function connection() {
+      await service.initDb();
+      return service.getDbConnection();
+    }
+
+    it('run sends [] when given no params and passes the row count to the callback', async () => {
+      poolAnswers(null, { rows: [], rowCount: 3 });
+      const db = await connection();
+      const seen: { err: Error | null; changes?: number }[] = [];
+
+      const result = db.run('DELETE FROM t', undefined, function (err) {
+        seen.push({ err, changes: this.changes });
+      });
+
+      expect(mockPoolInstance.query.mock.calls[0][1]).toEqual([]);
+      expect(seen).toStrictEqual([{ err: null, changes: 3 }]);
+      expect(result).toStrictEqual({ changes: 3 });
+    });
+
+    it('run reports 0 changes for a null row count and passes the error on', async () => {
+      const error = new Error('boom');
+      poolAnswers(error, { rows: [], rowCount: null });
+      const db = await connection();
+      const seen: { err: Error | null; changes?: number }[] = [];
+
+      db.run('DELETE FROM t', [], function (err) {
+        seen.push({ err, changes: this.changes });
+      });
+
+      expect(seen).toStrictEqual([{ err: error, changes: 0 }]);
+    });
+
+    it('all and get send [] when given no params', async () => {
+      poolAnswers(null, { rows: [], rowCount: 0 });
+      const db = await connection();
+
+      db.all('SELECT 1');
+      db.get('SELECT 1');
+
+      expect(mockPoolInstance.query.mock.calls[0][1]).toEqual([]);
+      expect(mockPoolInstance.query.mock.calls[1][1]).toEqual([]);
+    });
+
+    it('get returns the first row', async () => {
+      poolAnswers(null, { rows: [{ id: 'a' }, { id: 'b' }], rowCount: 2 });
+      const db = await connection();
+      const callback = jest.fn();
+
+      db.get('SELECT id FROM t WHERE id = ?', ['a'], callback);
+
+      expect(mockPoolInstance.query.mock.calls[0][0]).toBe(
+        'SELECT id FROM t WHERE id = $1',
+      );
+      expect(callback).toHaveBeenCalledWith(null, { id: 'a' });
+    });
+
+    it.each(['all', 'get'] as const)(
+      '%s passes the error and no rows on failure',
+      async (method) => {
+        const error = new Error('boom');
+        poolAnswers(error, { rows: [{ id: 'a' }], rowCount: 1 });
+        const db = await connection();
+        const callback = jest.fn();
+
+        db[method]('SELECT id FROM t', [], callback);
+
+        expect(callback).toHaveBeenCalledWith(error, undefined);
+      },
+    );
+
+    it('prepare().run converts placeholders and passes the row count to the callback', async () => {
+      poolAnswers(null, { rows: [], rowCount: 2 });
+      const db = await connection();
+      const seen: { err: Error | null; changes?: number }[] = [];
+
+      const statement = db.prepare('UPDATE t SET v = ? WHERE k = ?');
+      const result = statement.run(['v', 'k'], function (err) {
+        seen.push({ err, changes: this.changes });
+      });
+
+      expect(mockPoolInstance.query.mock.calls[0][0]).toBe(
+        'UPDATE t SET v = $1 WHERE k = $2',
+      );
+      expect(mockPoolInstance.query.mock.calls[0][1]).toEqual(['v', 'k']);
+      expect(seen).toStrictEqual([{ err: null, changes: 2 }]);
+      expect(result).toStrictEqual({ changes: 2 });
+    });
+
+    it('prepare().run reports 0 changes for a null row count and passes the error on', async () => {
+      const error = new Error('boom');
+      poolAnswers(error, { rows: [], rowCount: null });
+      const db = await connection();
+      const seen: { err: Error | null; changes?: number }[] = [];
+
+      db.prepare('DELETE FROM t').run([], function (err) {
+        seen.push({ err, changes: this.changes });
+      });
+
+      expect(seen).toStrictEqual([{ err: error, changes: 0 }]);
+    });
+
+    it('finalize calls back with no error', async () => {
+      const db = await connection();
+      const callback = jest.fn();
+
+      db.prepare('SELECT 1').finalize(callback);
+
+      expect(callback).toHaveBeenCalledWith(null);
+    });
+
+    it('serialize runs the callback', async () => {
+      const db = await connection();
+      const callback = jest.fn();
+
+      db.serialize(callback);
+
+      expect(callback).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      [new Error('end failed'), new Error('end failed')],
+      [undefined, null],
+    ])('close passes %p from pool.end as %p', async (endError, expected) => {
+      mockPoolInstance.end.mockImplementation(((
+        callback: (err?: Error) => void,
+      ) => callback(endError)) as never);
+      const db = await connection();
+      const callback = jest.fn();
+
+      db.close(callback);
+
+      expect(callback).toHaveBeenCalledWith(expected);
+    });
+  });
+
+  describe('run', () => {
+    it('sends an INSERT as written, without appending RETURNING', async () => {
+      await service.initDb();
+
+      service
+        .getDbConnection()
+        .run('INSERT INTO channel_categories (channel_id) VALUES (?)', ['c1']);
+
+      expect(mockPoolInstance.query.mock.calls[0][0]).toBe(
+        'INSERT INTO channel_categories (channel_id) VALUES ($1)',
       );
     });
   });

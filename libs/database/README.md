@@ -115,7 +115,6 @@ const db = this.databaseService.getDbConnection();
 const stmt = db.prepare('INSERT INTO users (name, email) VALUES (?, ?)');
 
 stmt.run(['John Doe', 'john@example.com'], function(err) {
-  console.log('Inserted ID:', this.lastID);
   console.log('Rows affected:', this.changes);
 });
 
@@ -138,7 +137,7 @@ db.run('UPDATE users SET name = ? WHERE id = ?', ['Jane Doe', '123'], function(e
 });
 ```
 
-**Note:** For INSERT statements, the service automatically appends `RETURNING id` to get the inserted ID, which is available as `this.lastID` in the callback.
+The service sends the statement as written and appends no `RETURNING`. To read back an inserted id, write `RETURNING id` yourself and run the statement with `queryOne`.
 
 #### `all<T = unknown>(sql: string, params?: SqlParams, callback?: (err: Error | null, rows?: T[]) => void): void`
 
@@ -179,6 +178,8 @@ The service automatically converts SQLite-style `?` placeholders to PostgreSQL-s
 ```typescript
 db.get('SELECT * FROM users WHERE id = ? AND active = ?', ['123', true], callback);
 ```
+
+A `?` inside a string literal, quoted identifier, dollar-quoted string or comment is left as written, as are the jsonb `?|` and `?&` operators, so `title LIKE '%?%' AND id = ?` binds `id` to `$1`. A lone `?` is always a placeholder, so test a jsonb key with `jsonb_exists(column, key)` instead of the `?` operator.
 
 ## Migrations
 

@@ -28,11 +28,5 @@ function getTypeParser(oid: number, format: 'text' | 'binary' = 'text') {
   return types.getTypeParser(oid, 'text');
 }
 
-/**
- * Type parsers for both `pg` pools, `DatabaseService`'s and TypeORM's. TIMESTAMP
- * columns store UTC wall time, from `toISOString()` or from `CURRENT_TIMESTAMP`
- * in a UTC session, so TIMESTAMP reads as UTC, not in the process's time zone.
- * INT8 (bigint, the type of COUNT(*) and SUM over integers) reads as a number:
- * no column is bigint, and a count stays far below Number.MAX_SAFE_INTEGER.
- */
+// node-pg parses TIMESTAMP in the process's time zone and INT8 as a string.
 export const typeParsers: CustomTypesConfig = { getTypeParser };
