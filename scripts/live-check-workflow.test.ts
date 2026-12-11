@@ -12,6 +12,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
+import { liveCheckReportSchema } from '../.sandcastle/agent-workflows/live-check/report-schema';
+
 const workflow = readFileSync(
   resolve(__dirname, '../.github/workflows/live-check.yml'),
   'utf8',
@@ -92,6 +94,50 @@ describe('.github/workflows/live-check.yml', () => {
     assert.equal(result.status, 0);
     assert.match(result.output, /^code=1$/m);
     assert.match(result.output, /^live=$/m);
+  });
+
+  it("the file job's jq shape check accepts exactly the failures report-schema.ts accepts", () => {
+    const filter =
+      /jq -e '(\.failures \| all\([\s\S]*?\))' \/tmp\/report\.json/.exec(
+        stepScript('File the failures'),
+      )?.[1];
+    assert.ok(filter, 'no jq shape check in the file job');
+    const ok = {
+      title: 'GET /api/briefings returns 200 again',
+      request: 'GET /api/briefings',
+      expected: '200',
+      actual: 'HTTP 500',
+    };
+    const cases: Record<string, unknown>[] = [
+      ok,
+      { ...ok, request: 'page /briefings' },
+      { ...ok, request: 'DELETE /api/bookmarks/1?x=y' },
+      { ...ok, request: 'FETCH /api/briefings' },
+      { ...ok, request: 'GET api/briefings' },
+      { ...ok, request: 'GET /api/a b' },
+      { ...ok, request: 'GET /api/briefings\n' },
+      { ...ok, request: 'GET /api/briefings\nlabel: x' },
+      { ...ok, title: 'x'.repeat(120) },
+      { ...ok, title: 'x'.repeat(121) },
+      { ...ok, title: '' },
+      { ...ok, expected: 'x'.repeat(500) },
+      { ...ok, expected: 'x'.repeat(501) },
+      { ...ok, actual: 'x'.repeat(501) },
+      { ...ok, actual: '' },
+      { ...ok, extra: 'x' },
+      { title: ok.title, request: ok.request, expected: ok.expected },
+    ];
+    const failure = liveCheckReportSchema.shape.failures.element;
+
+    const disagreements = cases.filter((f) => {
+      const jq = spawnSync('jq', ['-e', filter], {
+        input: JSON.stringify({ failures: [f] }),
+        encoding: 'utf8',
+      });
+      return (jq.status === 0) !== failure.safeParse(f).success;
+    });
+
+    assert.deepEqual(disagreements, []);
   });
 
   it('the smoke step records passed=false when the smoke check fails', () => {
