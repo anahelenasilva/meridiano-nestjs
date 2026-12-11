@@ -215,18 +215,23 @@ jobs:
           # whose body starts with the text below. A thread a bot started
           # stays out. The repo is public, so a thread with any comment from
           # someone outside it stays out too: the agent can push.
+          # --paginate walks every page of reviewThreads. A thread with over 100
+          # comments fails the step: a comment left unread could be an
+          # outsider's, which this filter must see.
           # The query's $variables are GraphQL's, not the shell's.
           # shellcheck disable=SC2016
-          gh api graphql -F owner="${GH_REPO%/*}" -F name="${GH_REPO#*/}" -F number="$PR_NUMBER" -f query='
-            query($owner: String!, $name: String!, $number: Int!) {
+          gh api graphql -F owner="${GH_REPO%/*}" -F name="${GH_REPO#*/}" -F number="$PR_NUMBER" --paginate -f query='
+            query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
               repository(owner: $owner, name: $name) {
                 pullRequest(number: $number) {
-                  reviewThreads(first: 100) {
+                  reviewThreads(first: 100, after: $endCursor) {
+                    pageInfo { hasNextPage endCursor }
                     nodes {
                       isResolved
                       path
                       line
-                      comments(first: 50) {
+                      comments(first: 100) {
+                        pageInfo { hasNextPage }
                         nodes { author { login __typename } authorAssociation body url pullRequestReview { body } }
                       }
                     }
@@ -236,6 +241,7 @@ jobs:
             }' --jq '
             .data.repository.pullRequest.reviewThreads.nodes[]
             | select(.isResolved | not)
+            | if .comments.pageInfo.hasNextPage then error("thread \(.path):\(.line) has over 100 comments, so the agent cannot check every author") else . end
             | .comments.nodes as $comments
             | select($comments[0].author.__typename != "Bot")
             | select(all($comments[]; .authorAssociation
