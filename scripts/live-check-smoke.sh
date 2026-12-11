@@ -12,9 +12,9 @@ set -euo pipefail
 
 base_url="${1:?usage: live-check-smoke.sh <base-url> <report.json>}"
 report="${2:?usage: live-check-smoke.sh <base-url> <report.json>}"
-S="$(git rev-parse --show-toplevel)/.claude/skills/verify-meridiano-api/scripts"
+helpers="$(git rev-parse --show-toplevel)/.claude/skills/verify-meridiano-api/scripts"
 
-attach_out="$("$S/attach.sh" "$base_url")"
+attach_out="$("$helpers/attach.sh" "$base_url")"
 echo "$attach_out" >&2
 export VERIFY_RUN="${attach_out##*VERIFY_RUN=}"
 
@@ -50,11 +50,11 @@ routes=(
 
 # login.sh prints the response body when it fails, and this log is public, so
 # its stderr stays on the runner and the report carries the status only.
-if "$S/login.sh" >/dev/null 2>"$VERIFY_RUN/login-err"; then
+if "$helpers/login.sh" >/dev/null 2>"$VERIFY_RUN/login-err"; then
   # A failure reports the status only: the repo is public, and a body holds
   # Ana's data.
   for path in "${routes[@]}"; do
-    if ! EXPECT=200 "$S/api.sh" smoke GET "$path" >/dev/null 2>"$VERIFY_RUN/last-err"; then
+    if ! EXPECT=200 "$helpers/api.sh" smoke GET "$path" >/dev/null 2>"$VERIFY_RUN/last-err"; then
       fail "GET ${path%%\?*} returns 200 on the live site again" "GET $path" "200" \
         "$(grep -oE 'HTTP [0-9]+' "$VERIFY_RUN/last-err" | head -n1 || echo 'no answer')"
     fi
