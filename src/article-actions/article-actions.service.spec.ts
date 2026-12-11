@@ -113,8 +113,8 @@ describe('ArticleActionsService', () => {
     expect(sql).toContain('a.processed_content IS NOT NULL');
     expect(sql).toContain('aa.id IS NULL');
     expect(sql).toContain('ORDER BY a.created_at ASC');
-    // Midnight in Sao Paulo, as the UTC wall clock articles.created_at holds.
-    expect(params).toEqual(['2026-11-07T03:00:00.000Z']);
+    const saoPauloMidnightAsUtc = '2026-11-07T03:00:00.000Z';
+    expect(params).toEqual([saoPauloMidnightAsUtc]);
   });
 
   it('create saves reference_only as status reference with a null proposal', async () => {
@@ -190,21 +190,45 @@ describe('ArticleActionsService', () => {
     expect(mockDb.get).not.toHaveBeenCalled();
   });
 
-  it('create rejects connect_to_note targeting wiki/log.md', async () => {
-    await expect(
-      service.create(
-        saveInput({
-          disposition: 'connect_to_note',
-          proposal: proposal({
-            definition_of_done: null,
-            target: 'wiki/log.md',
-            wiki_bullet: '- Source: How MCP servers work',
-          }),
-        }),
+  function connectToNote(target: string): SaveArticleActionDto {
+    return saveInput({
+      disposition: 'connect_to_note',
+      proposal: proposal({
+        definition_of_done: null,
+        target,
+        wiki_bullet: '- Source: How MCP servers work',
+      }),
+    });
+  }
+
+  it.each([
+    'wiki/index.md',
+    'wiki/log.md',
+    'wiki/../secrets.md',
+    'wiki/topics/..md',
+    'notes/mcp.md',
+    'wiki/mcp.txt',
+  ])('create rejects connect_to_note targeting %s', async (target) => {
+    await expect(service.create(connectToNote(target))).rejects.toThrow(
+      new BadRequestException(
+        'connect_to_note requires proposal.target as wiki/<page>.md, not wiki/index.md or wiki/log.md',
       ),
-    ).rejects.toThrow(BadRequestException);
+    );
     expect(mockDb.get).not.toHaveBeenCalled();
   });
+
+  it.each(['wiki/mcp.md', 'wiki/topics/index.md'])(
+    'create accepts connect_to_note targeting %s',
+    async (target) => {
+      nextGet(actionRow({ disposition: 'connect_to_note' }));
+
+      await service.create(connectToNote(target));
+
+      expect(JSON.parse(mockDb.get.mock.calls[0][1][3])).toEqual(
+        expect.objectContaining({ target }),
+      );
+    },
+  );
 
   it('create returns 409 when the article already has an action', async () => {
     nextGet(undefined, pgError(PG_UNIQUE_VIOLATION));

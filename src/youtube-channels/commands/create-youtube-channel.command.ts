@@ -95,9 +95,6 @@ export class CreateYoutubeChannelCommand {
         categoryNames,
       );
     } catch (error) {
-      // The channel row is already committed at this point — it now exists
-      // uncategorized rather than not existing at all, so this needs its own
-      // log line naming the channel for an operator to find and retry.
       console.error(
         `Channel ${channel.id} was created but category assignment failed:`,
         error,

@@ -57,8 +57,15 @@ describe('ChannelCategoriesService', () => {
       },
     );
 
+  let transactionOutcome: Promise<unknown> | undefined;
+
   beforeEach(() => {
+    transactionOutcome = undefined;
     mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
+    mockDatabaseService.transaction.mockImplementation((work) => {
+      transactionOutcome = work(mockDb as never);
+      return transactionOutcome as never;
+    });
     service = new ChannelCategoriesService(mockDatabaseService);
   });
 
@@ -196,6 +203,65 @@ describe('ChannelCategoriesService', () => {
         service.replaceChannelCategories('ch-1', ['add']),
       ).rejects.toEqual(
         new InternalServerErrorException('Failed to update channel categories'),
+      );
+    });
+
+    it('runs the read, the delete and the insert in one transaction', async () => {
+      allReturns([{ category_id: 'drop' }]);
+      runSucceeds();
+
+      await service.replaceChannelCategories('ch-1', ['add']);
+
+      expect(mockDatabaseService.transaction).toHaveBeenCalledTimes(1);
+      expect(mockDatabaseService.getDbConnection).not.toHaveBeenCalled();
+      expect(mockDb.all).toHaveBeenCalledTimes(1);
+      expect(mockDb.run).toHaveBeenCalledTimes(2);
+    });
+
+    it('fails the transaction when the insert fails after the delete, so the old categories stay', async () => {
+      allReturns([{ category_id: 'old' }]);
+      mockDb.run
+        .mockImplementationOnce(
+          (_sql: string, _params: unknown[], callback: RunCallback) => {
+            callback.call({ changes: 1 }, null);
+          },
+        )
+        .mockImplementationOnce(
+          (_sql: string, _params: unknown[], callback: RunCallback) => {
+            callback.call({}, new Error('insert failed'));
+          },
+        );
+
+      await expect(
+        service.replaceChannelCategories('ch-1', ['new']),
+      ).rejects.toEqual(
+        new InternalServerErrorException('Failed to update channel categories'),
+      );
+
+      const [deleteSql] = mockDb.run.mock.calls[0];
+      expect(deleteSql).toContain('DELETE FROM channel_categories');
+      const [insertSql] = mockDb.run.mock.calls[1];
+      expect(insertSql).toContain('INSERT INTO channel_categories');
+      await expect(transactionOutcome).rejects.toEqual(
+        new InternalServerErrorException('Failed to update channel categories'),
+      );
+    });
+
+    it('logs and rejects with an InternalServerErrorException when the transaction itself fails', async () => {
+      const failure = new Error('commit failed');
+      mockDatabaseService.transaction.mockRejectedValue(failure);
+      const consoleError = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+
+      await expect(
+        service.replaceChannelCategories('ch-1', ['add']),
+      ).rejects.toEqual(
+        new InternalServerErrorException('Failed to update channel categories'),
+      );
+      expect(consoleError).toHaveBeenCalledWith(
+        'Error replacing categories of channel ch-1:',
+        failure,
       );
     });
   });

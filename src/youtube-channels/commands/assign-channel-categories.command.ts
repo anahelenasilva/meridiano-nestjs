@@ -29,9 +29,6 @@ export class AssignChannelCategoriesCommand {
       categories.map((category) => category.id),
     );
 
-    // Re-read rather than return `categories` directly: guarantees the
-    // response reflects the actual persisted set (consistently sorted by
-    // name) rather than the in-memory list computed before the write.
     return this.channelCategoriesService.getCategoriesForChannel(channelId);
   }
 }

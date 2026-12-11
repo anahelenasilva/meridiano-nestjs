@@ -100,6 +100,17 @@ export class MyService {
 }
 ```
 
+### Run several writes in one transaction
+
+`transaction(work)` runs `work` between `BEGIN` and `COMMIT` on one pool client, and rolls back and rethrows when `work` rejects. Use the `db` it hands you for every query in the transaction: a connection from `getDbConnection()` runs outside it.
+
+```typescript
+await this.databaseService.transaction(async (db) => {
+  await execute(db, 'DELETE FROM channel_categories WHERE channel_id = ?', [channelId]);
+  await execute(db, 'INSERT INTO channel_categories (channel_id, category_id) VALUES (?, ?) RETURNING channel_id', [channelId, categoryId]);
+});
+```
+
 The raw callback methods below still exist for code that has not moved to the helpers.
 
 ### Database Connection API
