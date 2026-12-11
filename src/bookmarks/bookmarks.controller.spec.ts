@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  NotFoundException,
-  ValidationPipe,
-} from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { mock } from 'jest-mock-extended';
 import { ArticlesService } from '../articles/articles.service';
 import { DBArticle } from '../articles/article.entity';
@@ -10,6 +6,7 @@ import { NotesReadService } from '../notes/notes-read.service';
 import { CreateBookmarkDto } from './bookmark.entity';
 import { BookmarksController } from './bookmarks.controller';
 import { BookmarksService } from './bookmarks.service';
+import { createValidationPipe } from '../shared/helpers/validation-pipe';
 
 const OWNER_ID = '11111111-1111-1111-1111-111111111111';
 const ATTACKER_ID = '99999999-9999-9999-9999-999999999999';
@@ -24,11 +21,7 @@ describe('BookmarksController', () => {
     mockArticlesService,
     mockNotesReadService,
   );
-  const validationPipe = new ValidationPipe({
-    whitelist: true,
-    forbidNonWhitelisted: true,
-    transform: true,
-  });
+  const validationPipe = createValidationPipe();
 
   beforeEach(() => {
     mockNotesReadService.getActiveNotesBySourceIds.mockResolvedValue(new Map());

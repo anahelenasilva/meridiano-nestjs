@@ -1,10 +1,5 @@
 import { QueueService } from '@libs/queue';
-import {
-  BadRequestException,
-  NotFoundException,
-  Type,
-  ValidationPipe,
-} from '@nestjs/common';
+import { BadRequestException, NotFoundException, Type } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { mock } from 'jest-mock-extended';
 import { IS_PUBLIC_KEY } from '../auth/decorators';
@@ -15,14 +10,11 @@ import { BriefingsService } from './briefings.service';
 import { ListBriefingsQuery } from './queries/list-briefings.query';
 import { GenerateBriefUseCase } from './usecases/generate-brief.usecase';
 import { GenerateCustomBriefUseCase } from './usecases/generate-custom-brief.usecase';
+import { createValidationPipe } from '../shared/helpers/validation-pipe';
 
 // The body type comes from the route's own parameter metadata, so an inline
 // or type-only body (which the pipe skips) fails the tests that use this.
-const validationPipe = new ValidationPipe({
-  whitelist: true,
-  forbidNonWhitelisted: true,
-  transform: true,
-});
+const validationPipe = createValidationPipe();
 const validateBody = (
   route: keyof BriefingsController,
   bodyIndex: number,

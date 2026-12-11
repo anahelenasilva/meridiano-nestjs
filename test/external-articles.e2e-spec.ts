@@ -6,7 +6,7 @@
 import { RateLimitService } from '@libs/rate-limit';
 import { InMemoryRedis } from '@libs/rate-limit/in-memory-redis.fake';
 import { RedisService } from '@libs/redis';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { mock, MockProxy } from 'jest-mock-extended';
 import request from 'supertest';
@@ -16,6 +16,7 @@ import { ArticleJobsService } from '../src/articles/services/article-jobs.servic
 import { ConfigService } from '../src/config/config.service';
 import { ScraperService } from '../src/scraper/scraper.service';
 import { FeedProfile } from '../src/shared/types/feed';
+import { createValidationPipe } from '../src/shared/helpers/validation-pipe';
 
 describe('External Articles Integration Tests', () => {
   let app: INestApplication<App>;
@@ -77,13 +78,7 @@ describe('External Articles Integration Tests', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    );
+    app.useGlobalPipes(createValidationPipe());
     await app.init();
   });
 

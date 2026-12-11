@@ -7,7 +7,7 @@
 import { RateLimitGuard, RateLimitService } from '@libs/rate-limit';
 import { InMemoryRedis } from '@libs/rate-limit/in-memory-redis.fake';
 import { RedisService } from '@libs/redis';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
@@ -35,6 +35,7 @@ import {
 } from '../src/shared/swagger/api-error-response.dto';
 import { User } from '../src/users/user.entity';
 import { UsersService } from '../src/users/users.service';
+import { createValidationPipe } from '../src/shared/helpers/validation-pipe';
 
 const JWT_SECRET = 'feedback-e2e-jwt-secret';
 const GITHUB_TOKEN = 'ghp_feedback_e2e_secret_token';
@@ -99,13 +100,7 @@ describe('Feedback (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    );
+    app.useGlobalPipes(createValidationPipe());
     await app.init();
 
     const jwtService = moduleFixture.get(JwtService);

@@ -9,11 +9,7 @@
 import { AudioJobService } from '@libs/audio';
 import { QueueService } from '@libs/queue';
 import { S3Service } from '@libs/s3';
-import {
-  ExecutionContext,
-  INestApplication,
-  ValidationPipe,
-} from '@nestjs/common';
+import { ExecutionContext, INestApplication } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
 import { mock, MockProxy } from 'jest-mock-extended';
@@ -28,6 +24,7 @@ import { ListArticlesQuery } from '../src/articles/queries/list-articles.query';
 import { ArticleJobsService } from '../src/articles/services/article-jobs.service';
 import { ConfigService } from '../src/config/config.service';
 import { ScraperService } from '../src/scraper/scraper.service';
+import { createValidationPipe } from '../src/shared/helpers/validation-pipe';
 
 describe('Article listing pagination (e2e)', () => {
   let app: INestApplication<App>;
@@ -69,13 +66,7 @@ describe('Article listing pagination (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    );
+    app.useGlobalPipes(createValidationPipe());
     await app.init();
   });
 
