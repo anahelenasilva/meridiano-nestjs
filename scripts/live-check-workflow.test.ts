@@ -39,10 +39,14 @@ const stepScript = (name: string): string => {
 
 // Runs a step's script as an unconfigured `run:` step does, `bash -e`
 // (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#defaultsrunshell),
-// in `dir`, and returns what it wrote to GITHUB_OUTPUT.
+// in `dir`, and returns what it wrote to GITHUB_OUTPUT. The step's
+// /tmp/live-check becomes `dir`/work, so each spec reads its own files.
 const runStep = (dir: string, name: string, env: Record<string, string>) => {
   const script = join(dir, 'step.sh');
-  writeFileSync(script, stepScript(name));
+  writeFileSync(
+    script,
+    stepScript(name).replaceAll('/tmp/live-check', join(dir, 'work')),
+  );
   const output = join(dir, 'output');
   writeFileSync(output, '');
   const result = spawnSync('bash', ['-e', script], {
@@ -331,6 +335,82 @@ esac
     });
 
     assert.deepEqual(disagreements, []);
+  });
+
+  // A repo in `dir`: main has a base, a route change, then a docs change.
+  // A side branch off the base holds a commit main does not, as the old main
+  // does after a force push. Returns the base, main's tip and that commit.
+  const pushRepo = () => {
+    const git = (...args: string[]) =>
+      spawnSync(
+        'git',
+        [
+          '-c',
+          'user.name=t',
+          '-c',
+          'user.email=t@t',
+          '-c',
+          'core.hooksPath=/dev/null',
+          ...args,
+        ],
+        { cwd: dir, encoding: 'utf8' },
+      ).stdout.trim();
+    const commit = (file: string, message: string) => {
+      writeFileSync(join(dir, file), message);
+      git('add', file);
+      git('commit', '-q', '-m', message);
+      return git('rev-parse', 'HEAD');
+    };
+    git('init', '-q');
+    const base = commit('base.txt', 'base');
+    git('checkout', '-q', '-b', 'side');
+    const replaced = commit(
+      'dropped.txt',
+      'chore: a commit a force push dropped',
+    );
+    git('checkout', '-q', '-');
+    commit('routes.ts', 'feat: add a route');
+    const head = commit('README.md', 'docs: the README names the route');
+    return { base, head, replaced };
+  };
+
+  // The change step after a push from `before` to `head`, in `dir`.
+  const changeStep = (before: string, head: string) => {
+    stubGh();
+    const result = runStep(dir, 'Read the change', {
+      PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
+      GH_REPO: 'o/r',
+      BEFORE: before,
+      SHA: head,
+    });
+    assert.equal(result.status, 0);
+    return {
+      diff: readFileSync(join(dir, 'work', 'diff.patch'), 'utf8'),
+      change: readFileSync(join(dir, 'work', 'change.md'), 'utf8'),
+    };
+  };
+
+  it('the change step reads every commit a direct push added, not only the last', () => {
+    const { base, head } = pushRepo();
+
+    const { diff, change } = changeStep(base, head);
+
+    assert.match(diff, /^\+\+\+ b\/routes\.ts$/m);
+    assert.match(diff, /^\+\+\+ b\/README\.md$/m);
+    assert.match(change, /^feat: add a route$/m);
+    assert.match(change, /^docs: the README names the route$/m);
+  });
+
+  it('the change step reads only the last commit when the push replaced history', () => {
+    const { head, replaced } = pushRepo();
+
+    const { diff, change } = changeStep(replaced, head);
+
+    assert.deepEqual(
+      [...diff.matchAll(/^diff --git a\/(\S+)/gm)].map((m) => m[1]),
+      ['README.md'],
+    );
+    assert.doesNotMatch(change, /add a route|force push dropped/);
   });
 
   it('the smoke step records passed=false when the smoke check fails', () => {

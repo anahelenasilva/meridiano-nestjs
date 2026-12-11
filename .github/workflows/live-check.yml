@@ -111,23 +111,33 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 2
+          # All history for all branches and tags, so the diff can start at
+          # the commit before the push
+          # (https://github.com/actions/checkout/blob/v4/README.md).
+          fetch-depth: 0
 
       - name: Read the change
         id: change
         env:
           GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
           mkdir -p /tmp/live-check
-          git diff "$SHA^" "$SHA" > /tmp/live-check/diff.patch
+          # Every commit the push added: a direct push to main can hold
+          # several, and a squash merge holds one. When `before` is not an
+          # ancestor of the pushed commit (a force push), only the last
+          # commit is read.
+          base="$SHA^"
+          git merge-base --is-ancestor "$BEFORE" "$SHA" 2>/dev/null && base="$BEFORE"
+          git diff "$base" "$SHA" > /tmp/live-check/diff.patch
 
           # The PR this push merged, not any PR that happens to hold the commit.
           pr="$(gh api "repos/$GH_REPO/commits/$SHA/pulls" \
             --jq "[.[] | select(.merge_commit_sha == \"$SHA\")][0].number // empty")"
           echo "pr=$pr" >> "$GITHUB_OUTPUT"
           if [ -z "$pr" ]; then
-            printf '# Direct push to main, no pull request\n\n%s\n' "$(git log -1 --format=%B "$SHA")" \
+            printf '# Direct push to main, no pull request\n\n%s\n' "$(git log --format=%B "$base..$SHA")" \
               > /tmp/live-check/change.md
             echo "loop=false" >> "$GITHUB_OUTPUT"
             exit 0
