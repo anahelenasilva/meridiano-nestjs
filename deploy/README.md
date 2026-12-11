@@ -23,6 +23,14 @@ The script runs as root so it can restart the unit and write to `/var/backups`.
 Every `git` and `pnpm` call drops to `anahelena` with `sudo -u`. Running those as
 root would leave root-owned files in the checkout and break the next deploy.
 
+## Which commit is live
+
+`pnpm run build` ends with `scripts/write-build-info.mjs`, which writes
+`git rev-parse HEAD` to `dist/build-info.json`. `GET /api/health` returns it as
+`commit`, so anything outside the Pi can tell which commit is running, including
+after a rollback rebuilt the previous one. A build with no git history writes
+`"commit": null`.
+
 ## Setup
 
 Pull the files straight out of `origin/main` without moving the checkout. Do
