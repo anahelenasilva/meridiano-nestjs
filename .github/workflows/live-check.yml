@@ -136,8 +136,16 @@ jobs:
           pr="$(gh api "repos/$GH_REPO/commits/$SHA/pulls" \
             --jq "[.[] | select(.merge_commit_sha == \"$SHA\")][0].number // empty")"
           echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          # A `for` list or a command's argument is read into a variable
+          # first. A bare assignment exits with its command substitution's
+          # status, so `set -e` stops on a failed call
+          # (https://www.gnu.org/software/bash/manual/html_node/Simple-Command-Expansion.html).
+          # Inside `for ... in` or an argument the status is lost: a `for`
+          # over an empty list returns 0
+          # (https://www.gnu.org/software/bash/manual/html_node/Looping-Constructs.html).
           if [ -z "$pr" ]; then
-            printf '# Direct push to main, no pull request\n\n%s\n' "$(git log --format=%B "$base..$SHA")" \
+            messages="$(git log --format=%B "$base..$SHA")"
+            printf '# Direct push to main, no pull request\n\n%s\n' "$messages" \
               > /tmp/live-check/change.md
             echo "loop=false" >> "$GITHUB_OUTPUT"
             exit 0
@@ -150,7 +158,8 @@ jobs:
           # login. Any closed `live-check` issue makes this merge a fix from
           # the live check, which arms the loop guard in the file job.
           loop=false
-          for issue in $(gh pr view "$pr" --json closingIssuesReferences --jq '.closingIssuesReferences[].number'); do
+          issues="$(gh pr view "$pr" --json closingIssuesReferences --jq '.closingIssuesReferences[].number')"
+          for issue in $issues; do
             labels="$(gh issue view "$issue" --json labels --jq '[.labels[].name]')"
             if jq -e 'index("live-check")' <<<"$labels" >/dev/null; then loop=true; fi
             if ! jq -e 'index("feedback")' <<<"$labels" >/dev/null; then

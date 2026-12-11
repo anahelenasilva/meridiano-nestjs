@@ -382,10 +382,12 @@ esac
   // A stand-in for `gh` on a push of `head` that merged PR 42, which closes
   // `issues`.
   // It answers each call from the JSON GitHub would send and applies the
-  // call's --jq, so the step's own filters run.
+  // call's --jq, so the step's own filters run. A call whose arguments
+  // contain `failing` exits 1, as gh does when GitHub errors.
   const stubGhPr = (
     head: string,
     issues: { number: number; labels: string[]; body: string }[],
+    failing?: string,
   ) => {
     const data = join(dir, 'gh');
     mkdirSync(data, { recursive: true });
@@ -408,7 +410,7 @@ esac
       join(dir, 'bin', 'gh'),
       `#!/usr/bin/env bash
 set -euo pipefail
-filter=.
+${failing ? `case "$*" in *'${failing}'*) exit 1 ;; esac\n` : ''}filter=.
 prev=
 for arg in "$@"; do [ "$prev" = --jq ] && filter="$arg"; prev="$arg"; done
 case "$1 $2" in
@@ -503,6 +505,42 @@ jq -r "$filter" '${data}'/"$file"
     );
 
     assert.match(output, /^loop=false$/m);
+  });
+
+  it('the change step fails when it cannot read the issues the PR closes, so the loop guard is never silently off', () => {
+    const { base, head } = pushRepo();
+    stubGhPr(head, [], 'closingIssuesReferences');
+
+    const result = runStep(dir, 'Read the change', {
+      PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
+      GH_REPO: 'o/r',
+      BEFORE: base,
+      SHA: head,
+    });
+
+    assert.notEqual(result.status, 0);
+    assert.doesNotMatch(result.output, /^loop=/m);
+  });
+
+  it('the change step fails when it cannot read the commit messages of a direct push', () => {
+    const { base, head } = pushRepo();
+    stubGh();
+    // A git that fails on `log` and runs the real git otherwise.
+    writeFileSync(
+      join(dir, 'bin', 'git'),
+      `#!/usr/bin/env bash\n[ "$1" = log ] && exit 1\nPATH='${process.env.PATH}' exec git "$@"\n`,
+    );
+    chmodSync(join(dir, 'bin', 'git'), 0o755);
+
+    const result = runStep(dir, 'Read the change', {
+      PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
+      GH_REPO: 'o/r',
+      BEFORE: base,
+      SHA: head,
+    });
+
+    assert.notEqual(result.status, 0);
+    assert.doesNotMatch(result.output, /^loop=/m);
   });
 
   it('the smoke step records passed=false when the smoke check fails', () => {
