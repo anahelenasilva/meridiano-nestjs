@@ -1,7 +1,13 @@
 import { AUDIO_GENERATION_QUEUE } from '@libs/queue';
 import { closeWorker } from '@libs/queue/close-worker';
 import { createWorker } from '@libs/queue/create-worker';
-import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { Job, Queue, UnrecoverableError, Worker } from 'bullmq';
 import { Effect, Either } from 'effect';
 import { GenerateAudioUseCase } from '../usecases/generate-audio.usecase';
@@ -47,7 +53,7 @@ function findInvalidInput({
 }
 
 @Injectable()
-export class AudioGenerationProcessor implements OnModuleInit {
+export class AudioGenerationProcessor implements OnModuleInit, OnModuleDestroy {
   private worker: Worker;
   private readonly logger = new Logger(AudioGenerationProcessor.name);
 
