@@ -424,7 +424,11 @@ jq -r "$filter" '${data}'/"$file"
 
   // The change step after a push from `before` to `head`, in `dir`, with
   // `stub` standing in for `gh`.
-  const changeStep = (before: string, head: string, stub = () => stubGh()) => {
+  const changeStep = (
+    before: string,
+    head: string,
+    stub: () => unknown = stubGh,
+  ) => {
     stub();
     const result = runStep(dir, 'Read the change', {
       PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
