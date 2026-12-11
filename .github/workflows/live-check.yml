@@ -8,8 +8,9 @@ name: Live Check After A Merge
 #   live site as a real user would.
 #
 # WHAT IT DOES
-#   1. Joins the tailnet as an ephemeral `tag:ci` node. The tailnet policy lets
-#      `tag:ci` reach only `svc:meridiano` on port 443.
+#   1. Joins the tailnet as an ephemeral `tag:ci` node. The tailnet policy, set
+#      in the Tailscale admin console, lets `tag:ci` reach only `svc:meridiano`
+#      on port 443.
 #   2. Waits until GET /api/health reports the merged commit, or a newer one
 #      that contains it (scripts/live-check-wait.sh), for at most
 #      LIVE_CHECK_WAIT_SECONDS (set below).
@@ -37,11 +38,12 @@ name: Live Check After A Merge
 #   - A failure has `kind: infra`: no change to this repo fixes it, such as
 #     the separately deployed frontend or the login rate limit. That issue
 #     gets `live-check` only.
-#   - The merge closed an issue that a live check filed. A failure then gets
-#     `agent:blocked` instead of `agent:implement`, so a fix that does not fix
-#     anything cannot loop. Closed issues are not searched: when the fix's own
-#     check passed and a later merge breaks the same request, that is a new
-#     regression, and it goes to the implementer.
+#   - The merged PR closed an issue that a live check filed. A failure then
+#     gets `agent:blocked` instead of `agent:implement`, so a fix that does not
+#     fix anything cannot loop. A direct push to main does not arm it, since
+#     only a PR lists the issues it closes. Closed issues are not searched:
+#     when the fix's own check passed and a later merge breaks the same
+#     request, that is a new regression, and it goes to the implementer.
 #   - A failure is outside the shape report-schema.ts allows. The agent read
 #     the merged PR's text, so an odd report goes to a person: `agent:blocked`.
 #   - An open `live-check` issue already covers the same request (a hidden
@@ -50,16 +52,16 @@ name: Live Check After A Merge
 # WHAT STAYS PRIVATE
 #   The repo is public, so its logs, artifacts and issues are too. The agent
 #   logs to a file on the runner, nothing is uploaded, the file job prints
-#   only the verdict, and a failure names the request and status with no
-#   response data.
+#   only the verdict, the failure count and issue numbers, and a failure
+#   names the request and status with no response data.
 #
 # WHAT IT NEEDS
 #   secrets.TS_OAUTH_CLIENT_ID, secrets.TS_OAUTH_SECRET - a Tailscale OAuth
 #     client with the writable auth_keys scope and the tag `tag:ci`.
 #   secrets.LIVE_CHECK_EMAIL, secrets.LIVE_CHECK_PASSWORD - the live-check
 #     user on the live database.
-#   secrets.CLAUDE_CODE_OAUTH_TOKEN, secrets.FACTORY_PAT - as the other
-#     factory workflows.
+#   secrets.CLAUDE_CODE_OAUTH_TOKEN, secrets.FACTORY_PAT, secrets.BOARD_TOKEN -
+#     as the other factory workflows.
 
 on:
   push:
@@ -125,9 +127,11 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/live-check
           # Every commit the push added: a direct push to main can hold
-          # several, and a squash merge holds one. When `before` is not an
-          # ancestor of the pushed commit (a force push), only the last
-          # commit is read.
+          # several, and a squash merge holds one. `before` is main's tip
+          # before the push
+          # (https://docs.github.com/en/webhooks/webhook-events-and-payloads#push).
+          # When it is not an ancestor of the pushed commit (a force push),
+          # only the last commit is read.
           base="$SHA^"
           git merge-base --is-ancestor "$BEFORE" "$SHA" 2>/dev/null && base="$BEFORE"
           git diff "$base" "$SHA" > /tmp/live-check/diff.patch
@@ -180,8 +184,8 @@ jobs:
 
       - name: Wait for the deploy
         id: wait
-        # code 1: the site kept an older commit, so the deploy failed.
-        # code 2: the site never answered, so the tailnet or the site is down.
+        # `code` is scripts/live-check-wait.sh's exit code. The script's header
+        # says what 1 and 2 mean.
         # An unconfigured `run:` step is `bash -e`, so `|| code=$?` keeps a
         # nonzero exit from ending the step before it writes its outputs
         # (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#defaultsrunshell).
