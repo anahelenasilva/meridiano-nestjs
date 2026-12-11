@@ -14,12 +14,26 @@ jobs:
   conventional-title:
     name: Conventional commit title
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-
       - name: Check the title
         env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TITLE: ${{ github.event.pull_request.title }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          set -euo pipefail
+          # Runs main's copy of the script, so a PR cannot loosen the rule
+          # that judges its own title. Main has no copy until the PR that
+          # adds the script merges, so that one PR runs its own.
+          script() {
+            gh api -H 'Accept: application/vnd.github.raw' \
+              "repos/${GH_REPO}/contents/scripts/check-commit-message.sh?ref=$1"
+          }
+          script "$BASE_SHA" > /tmp/check-commit-message.sh \
+            || script "$HEAD_SHA" > /tmp/check-commit-message.sh
           printf '%s\n' "$TITLE" > /tmp/pr-title.txt
-          bash scripts/check-commit-message.sh /tmp/pr-title.txt
+          bash /tmp/check-commit-message.sh --pr-title /tmp/pr-title.txt
