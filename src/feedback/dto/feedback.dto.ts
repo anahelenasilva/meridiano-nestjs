@@ -23,6 +23,7 @@ export class CreateFeedbackDto {
 
   // Single line only: the issue body renders it as an inline code span, and a
   // line break would let it escape into markdown.
+  // https://spec.commonmark.org/0.31.2/#code-spans
   @ApiPropertyOptional({
     maxLength: FEEDBACK_PAGE_CONTEXT_MAX_LENGTH,
     description:

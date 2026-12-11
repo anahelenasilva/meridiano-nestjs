@@ -4,11 +4,7 @@
  * these tests assert the HTTP contract: status codes, response body and what
  * reaches the answerer.
  */
-import {
-  ExecutionContext,
-  INestApplication,
-  ValidationPipe,
-} from '@nestjs/common';
+import { ExecutionContext, INestApplication } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
 import { mock, MockProxy } from 'jest-mock-extended';
@@ -22,6 +18,7 @@ import { AskService } from '../src/ask/ask.service';
 import { ConfigService } from '../src/config/config.service';
 import { YoutubeTranscription } from '../src/youtube-transcriptions/entities/youtube-transcription.entity';
 import { YoutubeTranscriptionsService } from '../src/youtube-transcriptions/services/youtube-transcriptions.service';
+import { createValidationPipe } from '../src/shared/helpers/validation-pipe';
 
 const ARTICLE_ID = '4f9d1f3e-8a5b-4c2d-9e7f-1a2b3c4d5e6f';
 const TRANSCRIPTION_ID = '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
@@ -68,13 +65,7 @@ describe('Ask (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    );
+    app.useGlobalPipes(createValidationPipe());
     await app.init();
   });
 

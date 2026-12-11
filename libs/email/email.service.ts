@@ -28,7 +28,6 @@ export class EmailService {
     });
   }
 
-  /** Rejects with Mailgun's error if the send fails. */
   async sendEmail({
     from,
     to,

@@ -5,8 +5,6 @@ import {
   subtractFromMeridianoDate,
 } from './meridiano-day';
 
-// 22:00 on 2026-10-25 in Sao Paulo, already 2026-10-26 in UTC: the instant
-// from issue #333 where a UTC host and a BRT host disagreed on "yesterday".
 const lateEvening = new Date('2026-10-26T01:00:00Z');
 
 describe('meridianoDate', () => {
@@ -49,6 +47,7 @@ describe('startOfMeridianoDay', () => {
 
   it('follows the zone offset of the day, not a hardcoded one', () => {
     // 2018-12-01 fell inside Brazil's last summer time, at UTC-2.
+    // https://github.com/eggert/tz/blob/2025b/southamerica#L946-L958
     expect(startOfMeridianoDay('2018-12-01').toISOString()).toBe(
       '2018-12-01T02:00:00.000Z',
     );
@@ -56,6 +55,7 @@ describe('startOfMeridianoDay', () => {
 
   it('starts a day whose midnight a clock jump skipped at the jump', () => {
     // Summer time began at midnight on 2018-11-04, so 00:00 never happened.
+    // https://github.com/eggert/tz/blob/2025b/southamerica#L946
     const start = startOfMeridianoDay('2018-11-04');
 
     expect(start.toISOString()).toBe('2018-11-04T03:00:00.000Z');
@@ -84,9 +84,6 @@ describe('startOfNextMeridianoDay', () => {
   });
 });
 
-// The rest of the suite runs under the zone jest-global-setup pins, which is
-// the one zone where host-local date math happened to agree with the digest.
-// These repeat the answers that matter with the host moved off it.
 describe('with the host in another zone', () => {
   const hostTimeZone = process.env.TZ;
 

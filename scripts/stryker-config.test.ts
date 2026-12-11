@@ -33,8 +33,7 @@ describe('stryker.config.mjs', () => {
 
   // Stryker resolves named plugins only once a mutation run starts, so one
   // that is not installed fails there first (resolvePluginModules in
-  // node_modules/@stryker-mutator/core/dist/src/di/plugin-loader.js). Why
-  // plugins are named at all: the comment above `plugins` in stryker.config.mjs.
+  // node_modules/@stryker-mutator/core/dist/src/di/plugin-loader.js).
   it('names only plugins that resolve from the repo root', async () => {
     const config = await loadConfig();
     const requireFromRoot = createRequire(resolve(repoRoot, 'package.json'));
@@ -51,8 +50,6 @@ describe('stryker.config.mjs jest options', () => {
     mkdirSync(dirname(join(repo, path)), { recursive: true });
     writeFileSync(join(repo, path), '');
   };
-  // Loads the config in a fresh process, since it reads MUTATION_FILE when
-  // the module is evaluated.
   const jestOptionsFor = (mutationFile: string) => {
     const result = spawnSync(
       'node',

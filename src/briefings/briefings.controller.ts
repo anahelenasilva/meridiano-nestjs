@@ -61,6 +61,7 @@ export class BriefingsController {
 
     // TypeORM passes any non-null take through, so a limit under 1 would reach
     // Postgres as `LIMIT 0`/`LIMIT -5` (issue #331).
+    // (typeorm@0.3.31 query-builder/SelectQueryBuilder.js:1368)
     if (parsedLimit !== undefined && parsedLimit < 1) {
       throw new BadRequestException('limit must be an integer of 1 or more');
     }

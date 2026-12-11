@@ -21,8 +21,6 @@ describe('QueueModule', () => {
   let module: TestingModule;
 
   beforeEach(async () => {
-    // RedisService reads ConfigService, which the app registers globally.
-    // Overriding it keeps this spec free of app code.
     module = await Test.createTestingModule({
       imports: [QueueModule],
     })

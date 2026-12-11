@@ -13,11 +13,6 @@ export type DateUnit =
   | keyof typeof DAYS_PER_UNIT
   | keyof typeof MONTHS_PER_UNIT;
 
-/**
- * Returns a new Date `amount` units before `date`. Seconds to hours are
- * absolute time, days and weeks move the local calendar, and months and years
- * clamp to the target month's last day (May 31 minus 3 months is Feb 29).
- */
 export function subtractFromDate(
   date: Date,
   amount: number,
@@ -42,6 +37,7 @@ export function subtractFromDate(
 
 // Sets year, month and day in one call so no intermediate date can land in a
 // DST gap and shift the wall-clock hour.
+// https://tc39.es/ecma262/#sec-utc-t
 function subtractMonths(date: Date, months: number): Date {
   const year = date.getFullYear();
   const month = date.getMonth() - months;

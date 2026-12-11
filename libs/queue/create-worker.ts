@@ -8,15 +8,10 @@ export interface CreateWorkerOptions<Data, Result> {
 }
 
 // Redis drops the worker's connection on shutdown and on transient network
-// blips; BullMQ reconnects on its own, so these are not worth an error log.
+// blips; BullMQ reconnects on its own, so these are not worth an error log
+// (bullmq@5.66.0 dist/cjs/classes/redis-connection.js:32).
 const CONNECTION_NOISE = ['ECONNRESET', 'closed'];
 
-/**
- * Starts a BullMQ worker on `queue` using the queue's own Redis connection.
- * Logs completions, retries and terminal failures under `logger`, and calls
- * `onTerminalFailure` once per job, after its last attempt fails or it throws
- * an `UnrecoverableError`. The caller owns `worker.close()`.
- */
 export function createWorker<Data, Result>(
   queue: Queue,
   handler: Processor<Data, Result>,

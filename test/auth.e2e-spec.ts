@@ -1,10 +1,5 @@
 import { RateLimitGuard } from '@libs/rate-limit';
-import {
-  DynamicModule,
-  INestApplication,
-  Module,
-  ValidationPipe,
-} from '@nestjs/common';
+import { DynamicModule, INestApplication, Module } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
@@ -16,6 +11,7 @@ import { ConfigService } from '../src/config/config.service';
 import { User } from '../src/users/user.entity';
 import { UsersModule } from '../src/users/users.module';
 import { UsersService } from '../src/users/users.service';
+import { createValidationPipe } from '../src/shared/helpers/validation-pipe';
 
 // Test fixture data
 const MOCK_USER_PASSWORD = 'TestPass123';
@@ -128,13 +124,7 @@ describe('Authentication (e2e)', () => {
     app = moduleFixture.createNestApplication();
 
     // Configure ValidationPipe for DTO validation
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    );
+    app.useGlobalPipes(createValidationPipe());
 
     await app.init();
   });

@@ -82,7 +82,6 @@ describe('NotesReadService', () => {
 
     it('returns a map keyed by source_id, omitting sources with no active note', async () => {
       mockDb.all.mockImplementationOnce((query, params, callback) => {
-        // Only idA and idC have active notes; idB is absent from the result set.
         callback(null, [
           {
             id: 'note-a',

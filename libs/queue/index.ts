@@ -24,4 +24,3 @@ export type { ProcessTranscriptionSummaryJobData } from './interfaces/youtube-tr
 export { QueueModule } from './queue.module';
 export { QueueService } from './queue.service';
 export type { JobInfo, JobStatus } from './queue.service';
-// Note: AudioJobService is now exported from @libs/audio

@@ -37,10 +37,8 @@ export class GenerateAudioUseCase {
     private readonly configService: ConfigService,
   ) {}
 
-  /** Succeeds with the saved audio file's id. */
   execute(input: GenerateAudioInputDto) {
     return Effect.gen(this, function* () {
-      // Checked before TTS so a missing bucket does not pay for audio first.
       const s3Bucket = this.configService.getS3ArticlesBucketName();
       if (!s3Bucket) {
         return yield* new StorageNotConfigured({

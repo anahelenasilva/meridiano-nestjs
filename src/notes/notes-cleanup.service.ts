@@ -6,11 +6,6 @@ import { NoteSourceType } from './note.entity';
 export class NotesCleanupService {
   constructor(private readonly databaseService: DatabaseService) {}
 
-  /**
-   * Permanently removes every note attached to a source, including
-   * soft-deleted history rows, so deleting the parent content cannot leave
-   * orphaned records behind. Returns the number of rows removed.
-   */
   async purgeNotesForSource(
     sourceType: NoteSourceType,
     sourceId: string,

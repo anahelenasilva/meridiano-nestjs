@@ -77,8 +77,6 @@ describe('ConfigService', () => {
     });
   });
 
-  // Each builder fills its template's placeholders, so a builder that passes
-  // no variables leaves `{name}` in the prompt the model receives.
   describe('prompt builders', () => {
     it('fills the article summary prompt with the article content', () => {
       const result = service.getArticleSummaryPrompt('ARTICLE BODY');

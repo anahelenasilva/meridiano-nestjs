@@ -1,7 +1,3 @@
-/**
- * Fixed category color palette. Mirrored identically in the frontend
- * (`meridiano-frontend`); keep both in sync when changing it.
- */
 export const CATEGORY_COLORS = {
   pink: '#ec4899',
   blue: '#3b82f6',
@@ -14,11 +10,6 @@ export const CATEGORY_COLORS = {
 export const CATEGORY_COLOR_PALETTE: readonly string[] =
   Object.values(CATEGORY_COLORS);
 
-/**
- * Picks a color for a new category: a not-yet-used palette color at random,
- * falling back to any palette color once all six are taken. `random` is
- * injectable so callers can make the choice deterministic in tests.
- */
 export function pickCategoryColor(
   usedColors: string[],
   random: () => number = Math.random,

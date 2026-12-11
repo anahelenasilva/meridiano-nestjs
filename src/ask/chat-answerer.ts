@@ -10,11 +10,6 @@ Rules:
 - Quote or point to the relevant passage when it helps the reader check the answer.
 - Format the answer as markdown.`;
 
-/**
- * v1 answerer: one prompt with the whole source text, sent to the chat
- * provider the owner picked through `callChatModelOrThrow`, so retries apply
- * and a provider failure reaches `AskService` as an error.
- */
 @Injectable()
 export class ChatAnswerer implements Answerer {
   constructor(private readonly aiService: AiService) {}

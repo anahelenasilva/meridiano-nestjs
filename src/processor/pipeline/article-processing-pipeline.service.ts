@@ -27,16 +27,6 @@ import type { ProcessingNotifier } from './processing-notifier';
 const SUMMARY_CONTENT_LIMIT = 4000;
 const CATEGORY_CONTENT_LIMIT = 2000;
 
-/**
- * Deep module for the Article Summary -> Impact Rating -> categorisation
- * pipeline. The queue workers run all three steps through `processArticle`; the
- * scheduled briefing run calls `summariseArticle`, `rateArticle` and
- * `categoriseArticle` as separate batch stages. Every entry point returns an
- * Effect for the caller to run, and each step alerts through the notifier once
- * when it fails. It depends on the {@link AiAdapter} interface (never the
- * concrete `AiService`) so it can be unit tested with a fake adapter and no real
- * provider, database, or queue.
- */
 @Injectable()
 export class ArticleProcessingPipelineService {
   private readonly logger = new Logger(ArticleProcessingPipelineService.name);
@@ -50,7 +40,6 @@ export class ArticleProcessingPipelineService {
     private readonly profilesService: ProfilesService,
   ) {}
 
-  /** Waits `getArticleProcessingDelayMs()` before each AI step after the first. */
   processArticle(article: DBArticle) {
     return Effect.gen(this, function* () {
       const delayMs = this.configService.getArticleProcessingDelayMs();
@@ -94,25 +83,14 @@ export class ArticleProcessingPipelineService {
     });
   }
 
-  /**
-   * Generates the summary, embeds it, and persists both. The summary is
-   * persisted even when embedding fails, but the step still fails with
-   * `EmbeddingFailed` so the failure is alerted and counted.
-   */
   summariseArticle(article: DBArticle) {
     return this.alertOnFailure(article, 'summarise', this.summarise(article));
   }
 
-  /** Rates `summary`; the batch stage passes the article's saved `processed_content`. */
   rateArticle(article: DBArticle, summary: string) {
     return this.alertOnFailure(article, 'rate', this.rate(article, summary));
   }
 
-  /**
-   * Categorises `summary`; the batch stage passes the article's saved
-   * `processed_content`. A failed or unparseable AI response falls back to
-   * OTHER; only a persistence error fails the step.
-   */
   categoriseArticle(article: DBArticle, summary: string) {
     return this.alertOnFailure(
       article,
@@ -133,7 +111,6 @@ export class ArticleProcessingPipelineService {
       this.logger.error(
         `Article ${article.id} failed at ${step} step: ${error.message}`,
       );
-      // EmailProcessingNotifier catches its own send errors, so this never rejects.
       return Effect.promise(() =>
         this.notifier.notifyFailure({ article, step, error: error.message }),
       );

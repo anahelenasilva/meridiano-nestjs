@@ -43,8 +43,6 @@ describe('isBlockedIpAddress', () => {
 });
 
 describe('createGuardedAgents', () => {
-  // The production policy blocks loopback, where the test server lives, so
-  // these tests block only the metadata address and fake one DNS name for it.
   const metadataAddress = '169.254.169.254';
   const agents = createGuardedAgents((address) => address === metadataAddress);
   const realLookup = dns.lookup;

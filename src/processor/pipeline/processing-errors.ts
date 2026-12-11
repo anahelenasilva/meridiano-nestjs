@@ -6,7 +6,6 @@ export type ProcessingStep = 'summarise' | 'rate' | 'categorise';
 const messageOf = (cause: unknown) =>
   cause instanceof Error ? cause.message : String(cause);
 
-/** `AiAdapter.chat` rejected, after `AiPolicyService` spent its retries. */
 export class AiCallFailed extends Data.TaggedError('AiCallFailed')<{
   readonly cause: unknown;
 }> {
@@ -15,7 +14,6 @@ export class AiCallFailed extends Data.TaggedError('AiCallFailed')<{
   }
 }
 
-/** `ArticlesService` could not persist a step's output. */
 export class SaveFailed extends Data.TaggedError('SaveFailed')<{
   readonly cause: unknown;
 }> {
@@ -32,10 +30,6 @@ export class SummaryEmpty extends Data.TaggedError('SummaryEmpty')<{
   }
 }
 
-/**
- * The summary was saved without its embedding. It carries the summary so the
- * failure still reports what the step produced.
- */
 export class EmbeddingFailed extends Data.TaggedError('EmbeddingFailed')<{
   readonly summary: string;
   readonly cause: unknown;
@@ -62,10 +56,6 @@ export class RatingOutOfRange extends Data.TaggedError('RatingOutOfRange')<{
   }
 }
 
-/**
- * A step threw synchronously, such as a prompt builder bug. Kept as a step
- * failure so it still alerts and a batch moves on to the next article.
- */
 export class StepCrashed extends Data.TaggedError('StepCrashed')<{
   readonly cause: unknown;
 }> {
@@ -83,10 +73,6 @@ export type StepError =
   | RatingUnparseable
   | RatingOutOfRange;
 
-/**
- * Failure of `processArticle`. `summary` and `rating` hold what the earlier
- * steps produced; a missing field means that step never completed.
- */
 export class ArticleProcessingFailed extends Data.TaggedError(
   'ArticleProcessingFailed',
 )<{

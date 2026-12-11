@@ -29,7 +29,6 @@ describe(`.dependency-cruiser.cjs ${RULE}`, () => {
     writeFileSync(join(repo, path), content);
   };
 
-  // Cruises `importer`, which imports `target`, with the repo's real config.
   const violationsFor = (importer: string, target: string): Violation[] => {
     const specifier = join(
       ...Array<string>(importer.split('/').length - 1).fill('..'),
@@ -41,8 +40,9 @@ describe(`.dependency-cruiser.cjs ${RULE}`, () => {
       cwd: repo,
       encoding: 'utf8',
     });
-    // depcruise exits non-zero when it finds violations, so only a missing
-    // stdout means it failed to run.
+    // depcruise's json reporter exits 0 even when it finds violations, so
+    // only a missing stdout means it failed to run.
+    // (dependency-cruiser@18.7.2 src/report/json.mjs:11)
     assert.ok(
       result.stdout,
       `depcruise ${importer} printed nothing (status ${result.status}): ${result.stderr}`,
@@ -61,6 +61,7 @@ describe(`.dependency-cruiser.cjs ${RULE}`, () => {
     );
     // The config's options.tsConfig names tsconfig.json, and depcruise
     // fails to start without it.
+    // (dependency-cruiser@18.7.2 src/config-utl/extract-ts-config.mjs:51)
     writeFileSync(
       join(repo, 'tsconfig.json'),
       JSON.stringify({ compilerOptions: { baseUrl: './' } }),

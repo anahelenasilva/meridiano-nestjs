@@ -3,7 +3,6 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '../../config/config.service';
 import { AudioFilesService } from '../audio-files.service';
 
-// Caps page size so one request cannot force an unbounded scan + per-row presign.
 const MAX_PER_PAGE = 100;
 
 export type ListAudioLibraryRequest = {
@@ -48,6 +47,7 @@ export class ListAudioLibraryQuery {
     request: ListAudioLibraryRequest,
   ): Promise<ListAudioLibraryResponse> {
     // Query-string params arrive as strings; Number() normalizes both forms.
+    // (express@5.2.1 lib/application.js:97, lib/utils.js:172)
     const page = Math.max(1, Number(request.page) || 1);
     const perPage = Math.min(
       MAX_PER_PAGE,

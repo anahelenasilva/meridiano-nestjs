@@ -22,8 +22,6 @@ interface BookmarkRow {
   created_at: string;
 }
 
-// Bookmark columns carry a prefix so the article columns keep their own names
-// and the row can go straight through mapArticleRow.
 interface BookmarkWithArticleRow extends ArticleRow {
   bookmark_id: string;
   bookmark_user_id: string;
@@ -34,8 +32,6 @@ interface CountRow {
   count: number;
 }
 
-// Archived articles are hidden everywhere articles are served, bookmarks
-// included. The alias matches the joined queries below.
 const ACTIVE_ARTICLE = archiveClause('active', 'a.archived_at');
 
 @Injectable()
@@ -65,7 +61,6 @@ export class BookmarksService {
         if (!isUniqueViolation(err)) {
           throw err;
         }
-        // Bookmark already exists; the read below returns the existing row.
         return false;
       },
     );

@@ -11,15 +11,8 @@ export class AudioFilesCleanupService {
     private readonly s3Service: S3Service,
   ) {}
 
-  /**
-   * Removes the audio a source owns when that source is deleted: first the S3
-   * object, then the audio_files row. S3 goes first so that if it fails the row
-   * stays behind as a pointer to retry from rather than an orphaned object with
-   * no record. The reverse order can leave a row pointing at a deleted object,
-   * but S3 DeleteObject is idempotent so retrying still converges. Only the
-   * exact key recorded for this source is touched, so the blast radius never
-   * extends beyond the one object.
-   */
+  // S3 DeleteObject is idempotent, so retrying a delete still converges.
+  // https://docs.aws.amazon.com/AmazonS3/latest/API/API_DeleteObject.html
   async purgeAudioForSource(
     sourceType: 'article' | 'transcription',
     sourceId: string,

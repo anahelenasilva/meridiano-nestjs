@@ -21,5 +21,5 @@ export interface TranscriptItem {
 
 export interface VideoWithTranscript extends VideoMetadata {
   transcript: TranscriptItem[];
-  transcriptText: string; // Full transcript as a single string
+  transcriptText: string;
 }

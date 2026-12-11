@@ -1,10 +1,5 @@
 import { QueueService } from '@libs/queue';
-import {
-  BadRequestException,
-  NotFoundException,
-  Type,
-  ValidationPipe,
-} from '@nestjs/common';
+import { BadRequestException, NotFoundException, Type } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { mock } from 'jest-mock-extended';
 import { IS_PUBLIC_KEY } from '../auth/decorators';
@@ -15,15 +10,12 @@ import { BriefingsService } from './briefings.service';
 import { ListBriefingsQuery } from './queries/list-briefings.query';
 import { GenerateBriefUseCase } from './usecases/generate-brief.usecase';
 import { GenerateCustomBriefUseCase } from './usecases/generate-custom-brief.usecase';
+import { createValidationPipe } from '../shared/helpers/validation-pipe';
 
-// Same options as the global pipe in main.ts. The body type comes from the
-// route's own parameter metadata, so an inline or type-only body (which the
-// pipe skips) fails the tests that use this.
-const validationPipe = new ValidationPipe({
-  whitelist: true,
-  forbidNonWhitelisted: true,
-  transform: true,
-});
+// The body type comes from the route's own parameter metadata, so an inline
+// or type-only body (which the pipe skips) fails the tests that use this.
+// (@nestjs/common@11.2.10 pipes/validation.pipe.js:60, :226-232)
+const validationPipe = createValidationPipe();
 const validateBody = (
   route: keyof BriefingsController,
   bodyIndex: number,
@@ -147,6 +139,7 @@ describe('BriefingsController', () => {
 
     // TypeORM passes any non-null take straight through, so a negative limit
     // reaches Postgres as `LIMIT -5` (issue #331).
+    // (typeorm@0.3.31 query-builder/SelectQueryBuilder.js:1368)
     it.each(['0', '-5'])('rejects limit=%s with a 400', async (limit) => {
       await expect(
         controller.listBriefings(undefined, limit),
@@ -230,8 +223,6 @@ describe('BriefingsController', () => {
       const validateCustomBody = (body: unknown) =>
         validateBody('generateCustomBriefing', 0, body);
       const articleId = '5f1c9a4e-2b7d-4c3a-9e8f-1a2b3c4d5e6f';
-      // Each rejection test changes one field of this body, so it fails only
-      // for the reason it names.
       const validBody = {
         articleIds: [articleId, '8d3e7b21-6a4f-4e9c-b1d2-7f8e9a0b1c2d'],
         feedProfile: FeedProfile.DEFAULT,

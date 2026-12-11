@@ -40,7 +40,6 @@ describe('ScraperService.scrapeFeedProfile RSS image', () => {
     jest.useRealTimers();
   });
 
-  // Parses the XML with the service's own parser, so its customFields shape the items.
   function givenFeedXml(itemXml: string) {
     const xml = `<?xml version="1.0"?>
       <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
@@ -58,8 +57,6 @@ describe('ScraperService.scrapeFeedProfile RSS image', () => {
     });
   }
 
-  // ScraperService waits 500 ms after each ingested article; advancing fake
-  // timers while the call is pending makes that wait pass instantly.
   async function scrape() {
     const pending = service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
     await jest.runAllTimersAsync();

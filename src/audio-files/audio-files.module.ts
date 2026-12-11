@@ -16,9 +16,6 @@ import { ListAudioLibraryQuery } from './queries/list-audio-library.query';
 import { GenerateAudioUseCase } from './usecases/generate-audio.usecase';
 
 @Module({
-  // AudioModule provides AudioJobService (queue job status/listing), matching how
-  // other feature modules (articles, youtube-transcriptions, processor, scraper)
-  // consume @libs/audio: import the module rather than re-registering the provider.
   imports: [
     DatabaseModule,
     S3Module,

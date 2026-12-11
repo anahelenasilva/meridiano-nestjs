@@ -9,7 +9,7 @@
  * itself needs a test database; see the issue's testing decisions.
  */
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { mock, MockProxy } from 'jest-mock-extended';
 import request from 'supertest';
@@ -18,6 +18,7 @@ import { CategoriesController } from '../src/categories/categories.controller';
 import { CategoriesService } from '../src/categories/categories.service';
 import { CATEGORY_COLORS } from '../src/categories/category-colors';
 import { Category } from '../src/categories/domain/category';
+import { createValidationPipe } from '../src/shared/helpers/validation-pipe';
 
 describe('Categories (e2e)', () => {
   let app: INestApplication<App>;
@@ -44,13 +45,7 @@ describe('Categories (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    );
+    app.useGlobalPipes(createValidationPipe());
     await app.init();
   });
 

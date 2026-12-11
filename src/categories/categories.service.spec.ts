@@ -48,7 +48,6 @@ describe('CategoriesService', () => {
 
   describe('createCategory', () => {
     it('inserts the category with a not-yet-used palette color', async () => {
-      // Only cyan is unused.
       usedColorsAre([
         CATEGORY_COLORS.pink,
         CATEGORY_COLORS.blue,

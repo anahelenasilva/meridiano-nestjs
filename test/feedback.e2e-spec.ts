@@ -7,10 +7,11 @@
 import { RateLimitGuard, RateLimitService } from '@libs/rate-limit';
 import { InMemoryRedis } from '@libs/rate-limit/in-memory-redis.fake';
 import { RedisService } from '@libs/redis';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
+import { DECORATORS } from '@nestjs/swagger';
 import { Test, TestingModule } from '@nestjs/testing';
 import { mock, MockProxy } from 'jest-mock-extended';
 import request from 'supertest';
@@ -29,8 +30,13 @@ import { FeedbackController } from '../src/feedback/feedback.controller';
 import { FeedbackRateLimitGuard } from '../src/feedback/feedback-rate-limit.guard';
 import { FeedbackService } from '../src/feedback/feedback.service';
 import { GithubIssuesClient } from '../src/feedback/github-issues.client';
+import {
+  UnauthorizedResponseDto,
+  ValidationErrorResponseDto,
+} from '../src/shared/swagger/api-error-response.dto';
 import { User } from '../src/users/user.entity';
 import { UsersService } from '../src/users/users.service';
+import { createValidationPipe } from '../src/shared/helpers/validation-pipe';
 
 const JWT_SECRET = 'feedback-e2e-jwt-secret';
 const GITHUB_TOKEN = 'ghp_feedback_e2e_secret_token';
@@ -40,6 +46,18 @@ const users: Record<string, User> = {
   'user-1': { id: 'user-1', email: 'anahelenasilva@hotmail.com' } as User,
   'user-2': { id: 'user-2', email: 'someone@example.com' } as User,
 };
+
+// @nestjs/swagger stores each @ApiProperty name as ':<name>'
+// (@nestjs/swagger@11.4.5 dist/decorators/helpers.js:39, createPropertyDecorator)
+const documentedFields = (dto: abstract new () => unknown): string[] =>
+  (
+    Reflect.getMetadata(
+      DECORATORS.API_MODEL_PROPERTIES_ARRAY,
+      dto.prototype as object,
+    ) as string[]
+  )
+    .map((name) => name.slice(1))
+    .sort();
 
 describe('Feedback (e2e)', () => {
   let app: INestApplication<App>;
@@ -83,13 +101,7 @@ describe('Feedback (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    );
+    app.useGlobalPipes(createValidationPipe());
     await app.init();
 
     const jwtService = moduleFixture.get(JwtService);
@@ -197,6 +209,31 @@ describe('Feedback (e2e)', () => {
     await sendFeedback({ message: 'Hi' }, null).expect(401);
 
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('answers 401 with the body UnauthorizedResponseDto documents', async () => {
+    const res = await sendFeedback({ message: 'Hi' }, null).expect(401);
+
+    expect(Object.keys(res.body as object).sort()).toStrictEqual(
+      documentedFields(UnauthorizedResponseDto),
+    );
+    expect(res.body).toStrictEqual({
+      statusCode: 401,
+      message: 'Unauthorized',
+    });
+  });
+
+  it('answers 400 with the body ValidationErrorResponseDto documents', async () => {
+    const res = await sendFeedback({ message: 'Hi', extra: 1 }).expect(400);
+
+    expect(Object.keys(res.body as object).sort()).toStrictEqual(
+      documentedFields(ValidationErrorResponseDto),
+    );
+    expect(res.body).toStrictEqual({
+      statusCode: 400,
+      message: ['property extra should not exist'],
+      error: 'Bad Request',
+    });
   });
 
   it.each([
