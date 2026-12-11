@@ -49,9 +49,6 @@ export function buildArticlesService({
 }
 
 export function resetArticlesServiceMocks(): void {
-  // clearAllMocks keeps an unconsumed mockImplementationOnce for the next test:
-  // https://jestjs.io/docs/mock-function-api#mockfnmockreset
-  jest.resetAllMocks();
   jest.restoreAllMocks();
   jest.useRealTimers();
 }
