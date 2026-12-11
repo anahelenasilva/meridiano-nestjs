@@ -15,15 +15,19 @@ const isVideo = (node: Helpers.YTNode): node is YTNodes.Video =>
 export class YouTubeService {
   private youtube: Innertube | null = null;
 
-  private async initialize() {
+  private async getClient(): Promise<Innertube> {
+    this.youtube ??= await Innertube.create({
+      generate_session_locally: true,
+      lang: 'en',
+      location: 'US',
+      retrieve_player: false,
+    });
+
     if (!this.youtube) {
-      this.youtube = await Innertube.create({
-        generate_session_locally: true,
-        lang: 'en',
-        location: 'US',
-        retrieve_player: false,
-      });
+      throw new Error('Failed to initialize YouTube client');
     }
+
+    return this.youtube;
   }
 
   async getVideoMetadata(
@@ -34,15 +38,11 @@ export class YouTubeService {
     channelDatabaseId: string,
   ): Promise<VideoMetadata> {
     try {
-      await this.initialize();
-
-      if (!this.youtube) {
-        throw new Error('Failed to initialize YouTube client');
-      }
+      const youtube = await this.getClient();
 
       console.log(`Fetching metadata for video: ${videoId}`);
 
-      const info = await this.youtube.getInfo(videoId);
+      const info = await youtube.getInfo(videoId);
       const basicInfo = info.basic_info;
 
       const metadata: VideoMetadata = {
@@ -72,11 +72,7 @@ export class YouTubeService {
 
   async getChannelVideos(channelConfig: ChannelConfig) {
     try {
-      await this.initialize();
-
-      if (!this.youtube) {
-        throw new Error('Failed to initialize YouTube client');
-      }
+      const youtube = await this.getClient();
 
       const {
         channelId,
@@ -88,7 +84,7 @@ export class YouTubeService {
 
       console.log(`Fetching videos from channel ${channelName}`);
 
-      const channelData = await this.youtube.getChannel(channelId);
+      const channelData = await youtube.getChannel(channelId);
       const videos = await channelData.getVideos();
 
       const videoMetadataList: VideoMetadata[] = videos.videos
