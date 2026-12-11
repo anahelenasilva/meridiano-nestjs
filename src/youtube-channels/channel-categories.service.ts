@@ -123,7 +123,6 @@ export class ChannelCategoriesService {
     const placeholders = categoryIds.map(() => '(?, ?)').join(', ');
     const params = categoryIds.flatMap((categoryId) => [channelId, categoryId]);
 
-    // execute() appends `RETURNING id` to an INSERT without one, and this table has no id.
     await this.writeAssignments(
       db,
       `

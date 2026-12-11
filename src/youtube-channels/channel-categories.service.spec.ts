@@ -218,7 +218,7 @@ describe('ChannelCategoriesService', () => {
       expect(mockDb.run).toHaveBeenCalledTimes(2);
     });
 
-    it('fails the transaction when the insert fails after the delete, so the old categories stay', async () => {
+    it('rejects the transaction when the insert fails after the delete', async () => {
       allReturns([{ category_id: 'old' }]);
       mockDb.run
         .mockImplementationOnce(
@@ -238,10 +238,10 @@ describe('ChannelCategoriesService', () => {
         new InternalServerErrorException('Failed to update channel categories'),
       );
 
-      const [deleteSql] = mockDb.run.mock.calls[0];
-      expect(deleteSql).toContain('DELETE FROM channel_categories');
-      const [insertSql] = mockDb.run.mock.calls[1];
-      expect(insertSql).toContain('INSERT INTO channel_categories');
+      const [, deleteParams] = mockDb.run.mock.calls[0];
+      expect(deleteParams).toEqual(['ch-1', ['old']]);
+      const [, insertParams] = mockDb.run.mock.calls[1];
+      expect(insertParams).toEqual(['ch-1', 'new']);
       await expect(transactionOutcome).rejects.toEqual(
         new InternalServerErrorException('Failed to update channel categories'),
       );
