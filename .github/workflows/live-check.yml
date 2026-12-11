@@ -99,6 +99,12 @@ jobs:
       GH_REPO: ${{ github.repository }}
       LIVE_URL: https://meridiano.tail53ca3a.ts.net
       SHA: ${{ github.sha }}
+      # Where the verify-meridiano-api helpers write a run's evidence. A path
+      # under /tmp, since the runner context is not available in a job's env
+      # (https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#context-availability).
+      # The login secrets stay on the steps that use them, so the install
+      # scripts in Install dependencies never see them.
+      VERIFY_EVIDENCE_ROOT: /tmp/live-check/evidence
 
     steps:
       - name: Checkout
@@ -173,7 +179,6 @@ jobs:
         env:
           VERIFY_EMAIL: ${{ secrets.LIVE_CHECK_EMAIL }}
           VERIFY_PASSWORD: ${{ secrets.LIVE_CHECK_PASSWORD }}
-          VERIFY_EVIDENCE_ROOT: ${{ runner.temp }}/evidence
         run: |
           set -uo pipefail
           code=0
@@ -213,7 +218,6 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           OUTPUT_DIR: ${{ runner.temp }}
           FRONTEND_DIR: ${{ runner.temp }}/frontend
-          VERIFY_EVIDENCE_ROOT: ${{ runner.temp }}/evidence
           VERIFY_EMAIL: ${{ secrets.LIVE_CHECK_EMAIL }}
           VERIFY_PASSWORD: ${{ secrets.LIVE_CHECK_PASSWORD }}
           E2E_USERNAME: ${{ secrets.LIVE_CHECK_EMAIL }}
