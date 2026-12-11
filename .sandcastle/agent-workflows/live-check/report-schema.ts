@@ -32,9 +32,9 @@ export const liveCheckReportSchema = z
           request: z
             .string()
             .min(1)
-            // Printable ASCII after the slash, not \S: JavaScript's \s and
-            // jq's \s disagree on U+FEFF and U+0085, and the file job's jq
-            // check has to accept the same requests as this schema.
+            // Printable ASCII after the slash, not \S, so this regex and the
+            // file job's jq check in live-check.yml need no shared definition
+            // of whitespace to accept the same requests.
             .regex(/^(?:(?:GET|POST|PUT|PATCH|DELETE|HEAD) |page )\/[!-~]*$/)
             .describe(
               'The method and the percent-encoded path (`GET /api/briefings`), or `page <path>` for a browser page (`page /briefings`).',

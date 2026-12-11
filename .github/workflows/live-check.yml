@@ -338,8 +338,13 @@ jobs:
           # implementer only when they have the shape report-schema.ts allows.
           # This job has no checkout, so the shape is copied here.
           # scripts/live-check-workflow.test.ts runs both over the same cases.
-          # `units` counts UTF-16 code units, as zod's .max() does: jq's
-          # `length` counts code points, so an emoji would count once, not twice.
+          # `units` counts UTF-16 code units, as zod's .max() does: it reads
+          # the string's .length
+          # (https://github.com/colinhacks/zod/blob/v3.25.76/packages/zod/src/v4/core/checks.ts#L617),
+          # which counts UTF-16 code units
+          # (https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/length).
+          # jq's `length` counts code points (https://jqlang.org/manual/#length),
+          # so an emoji would count once, not twice.
           label=agent:implement
           [ "$LOOP" = true ] && label=agent:blocked
           if ! jq -e 'def units: [explode[] | if . > 65535 then 2 else 1 end] | add // 0;
