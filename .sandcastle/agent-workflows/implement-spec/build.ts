@@ -4,7 +4,7 @@ import { noSandbox } from '@ai-hero/sandcastle/sandboxes/no-sandbox';
 import { claudeAgent } from '../shared/common';
 
 // Like the one-off implementer: the agent edits and commits, through the
-// pre-commit hook; the workflow pushes and opens the PR.
+// pre-commit and commit-msg hooks; the workflow pushes and opens the PR.
 await sandcastle.run({
   name: 'build-ticket',
   agent: claudeAgent('claude-sonnet-5-5'),

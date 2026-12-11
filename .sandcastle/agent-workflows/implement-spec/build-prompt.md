@@ -33,8 +33,9 @@ Read docs/CODING_STANDARDS.md and docs/agents/domain.md.
 - Commit with `git commit` on the current branch. Each message starts as a
   conventional commit with the area in parentheses, such as
   `fix(feeds): skip a feed item that has no link`; the commit-msg hook
-  rejects any other. When a hook rejects a commit, fix it and commit again. The hook stays as it is:
-  no `--no-verify`, no edits to `.githooks/` or `core.hooksPath`.
+  rejects any other. When a hook rejects a commit, fix the work or the
+  message it names and commit again. The hooks stay as they are: no
+  `--no-verify`, no edits to `.githooks/` or `core.hooksPath`.
 - Finish with at least one commit and a clean working tree; without one, the
   ticket is parked for a person. The workflow pushes and opens the pull
   request.
