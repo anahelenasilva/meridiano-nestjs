@@ -111,7 +111,7 @@ export class YouTubeService {
       return videoMetadataList;
     } catch (error) {
       console.error(
-        `Error fetching videos from channel ${channelConfig.channelId}: ${channelConfig.channelName}:`,
+        `Error fetching videos from channel ${channelConfig.channelName} (${channelConfig.channelId}):`,
         error,
       );
       throw error;

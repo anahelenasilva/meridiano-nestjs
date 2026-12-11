@@ -145,7 +145,7 @@ describe('YouTubeService', () => {
         new YouTubeService().getChannelVideos(channelConfig),
       ).rejects.toBe(failure);
       expect(console.error).toHaveBeenCalledWith(
-        'Error fetching videos from channel UC123: Channel:',
+        'Error fetching videos from channel Channel (UC123):',
         failure,
       );
     });
