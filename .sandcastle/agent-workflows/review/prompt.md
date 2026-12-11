@@ -51,6 +51,20 @@ Every finding you leave becomes an inline comment on the first line it
 concerns, one comment per finding. You will be asked for them as structured
 output. Its body says what decision it needs.
 
+A problem you would reject this change for, with no rule against it in
+docs/CODING_STANDARDS.md, gets its rule: add it under the heading it belongs
+to, in the voice of the rules around it, as its own `docs(standards): ...`
+commit, then fix the problem. Ana keeps or reverts the rule in the PR diff.
+
+## Comments people left on the diff
+
+/tmp/review-threads.md holds the open comment threads a person wrote or
+answered on this PR: a reply to a finding an earlier review left, or a
+comment of their own. Open it after both axes are done, so your review stays
+your own. Each thread is a decision: build what its latest comment asks, as
+its own fix commit, like any other finding. A thread whose latest comment
+says the change is already in, naming a commit on this branch, needs nothing.
+
 ## The verdict
 
 Write your verdict on the branch, after your fixes, to /tmp/review-verdict.md:
@@ -62,10 +76,16 @@ Write your verdict on the branch, after your fixes, to /tmp/review-verdict.md:
     ## Spec: PASS | CHANGES REQUESTED
     One line of reasoning, then each finding you fixed.
 
-    ## Rules this review wanted and could not find
-    List each problem you would have rejected this change for if
-    docs/CODING_STANDARDS.md had a rule against it.
-    The retro reads this list.
+    ## Comments you answered
+    Each thread from /tmp/review-threads.md: its link, then its fix commit
+    or why nothing changed. Leave this section out when the file has none.
+
+    ## Rules this review added
+    Each rule you added to docs/CODING_STANDARDS.md: its commit and its
+    heading.
 
 The workflow adds the findings you left to each section, from your structured
 output. They appear there once, not in your text.
+
+When the PR body check is done, end your last message with
+`<promise>COMPLETE</promise>`.

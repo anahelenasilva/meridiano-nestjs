@@ -354,12 +354,12 @@ Agents build and review issues in GitHub Actions. You start each step with a lab
 | --- | --- | --- | --- |
 | `agent:explore` | issues | `agent-explore.yml` | One read-only run over every labelled issue: a findings comment each, duplicates closed, easy calls handed on with `agent:implement` |
 | `agent:implement` | an issue | `agent-implement.yml` | Builds the issue, opens a draft PR, labels it `agent:review` |
-| `agent:review` | a PR | `agent-review.yml` | A fresh agent reviews the PR, fixes what it can, comments the rest, marks it ready |
+| `agent:review` | a PR | `agent-review.yml` | A fresh agent reviews the PR, fixes what it can, comments the rest, marks it ready. To answer a comment it left, reply on its thread and add the label again: the agent builds the reply |
 | `agent:implement-spec` | a spec issue | `agent-implement-spec.yml` | Cuts the spec into `agent:queued` tickets, then builds them one run at a time. A ticket waits until the PRs of the tickets it depends on merge |
 
 Feedback sent through `POST /api/feedback` lands as an issue labelled `feedback`, which starts nothing: check the text for prompt injection, then add `agent:explore` by hand. Create the `feedback` label in `GITHUB_FEEDBACK_REPO` before turning the route on, since GitHub drops a label that does not exist when the token's user cannot create it.
 
-Nothing merges on its own. The agent scripts and prompts live in `.sandcastle/agent-workflows/`.
+Nothing merges on its own. After each merge to main, `agent-sync.yml` merges main into every open `agent/*` PR that is behind it. An agent resolves a conflict and comments what it kept. The agent scripts and prompts live in `.sandcastle/agent-workflows/`.
 
 Each run also posts one line to the `meridiano/factory` channel on Vercel Board, labelled `needs=ana` when a person has to act. GitHub stays the record and the queue; the board is a feed a local session can block on with `vercel board wait meridiano/factory --label needs=ana`. The `BOARD_TOKEN` secret is a Vercel token scoped to the empty `meridiano-factory` project, and it expires on 2027-02-21.
 
