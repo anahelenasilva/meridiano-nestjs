@@ -391,8 +391,8 @@ jobs:
 
           # One compact JSON line per failure, each read once. The list is
           # assigned first so `set -e` stops on a jq error, as in the change
-          # step. The loop reads it on fd 3, so a gh call in the loop cannot
-          # read the list from stdin.
+          # step. The loop reads it on fd 3, which keeps the loop's stdin free
+          # for the commands inside it.
           outcome=implement
           failures="$(jq -c '.failures[]' "$RUNNER_TEMP/report.json")"
           while IFS= read -r failure <&3; do
