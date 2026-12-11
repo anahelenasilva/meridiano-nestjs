@@ -19,7 +19,7 @@ const verdict = [
   '## Spec: PASS',
   'Met.',
   '',
-  '## Rules this review wanted and could not find',
+  '## Rules this review added',
   '- None.',
   '',
 ].join('\n');

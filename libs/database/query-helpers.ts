@@ -1,9 +1,5 @@
 import { DatabaseConnection, SqlParams } from './database.interface';
 
-// Promise wrappers over the callback-style DatabaseConnection. They take the
-// connection instead of living on DatabaseService so service specs can keep
-// faking getDbConnection() with plain all/get/run mocks.
-
 export function queryAll<T = unknown>(
   db: DatabaseConnection,
   sql: string,
@@ -36,8 +32,6 @@ export function queryOne<T = unknown>(
   });
 }
 
-// Resolves to the affected-row count. A write that needs data back should use
-// queryOne with an explicit RETURNING clause instead.
 export function execute(
   db: DatabaseConnection,
   sql: string,
