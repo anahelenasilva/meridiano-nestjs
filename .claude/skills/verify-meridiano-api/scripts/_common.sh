@@ -16,6 +16,16 @@ load_run() {
   . "$VERIFY_RUN/env"
 }
 
+# Creates the state and evidence dirs of a new run whose id ends in $1, and
+# sets $run and $evidence to them.
+new_run() {
+  local run_id
+  run_id="$(date +%Y%m%d-%H%M%S)-$1"
+  run="$STATE_ROOT/$run_id"
+  evidence="$EVIDENCE_ROOT/$run_id"
+  mkdir -p "$run" "$evidence"
+}
+
 # Prints the next numbered evidence path for label $1, e.g. 007-notes-save.txt.
 next_evidence_file() {
   local n

@@ -18,10 +18,7 @@ base_url="${base_url%/}"
 sha="$(curl -fsS --max-time 15 "$base_url/api/health" | jq -r '.commit // "unknown"')" ||
   { echo "attach: GET $base_url/api/health did not answer" >&2; exit 1; }
 
-run_id="$(date +%Y%m%d-%H%M%S)-attach-${sha:0:7}"
-run="$STATE_ROOT/$run_id"
-evidence="$EVIDENCE_ROOT/$run_id"
-mkdir -p "$run" "$evidence"
+new_run "attach-${sha:0:7}"
 
 cat >"$run/env" <<EOF
 CHECKOUT=$(git rev-parse --show-toplevel)
