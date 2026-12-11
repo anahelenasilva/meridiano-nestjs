@@ -44,13 +44,26 @@ export function articleColumns(alias?: string): string {
   return ARTICLE_COLUMN_NAMES.map((column) => `${prefix}${column}`).join(', ');
 }
 
+function parseCategories(
+  categories: string,
+  row: ArticleRow,
+): ArticleCategory[] {
+  try {
+    return JSON.parse(categories) as ArticleCategory[];
+  } catch (error) {
+    throw new Error(
+      `Error parsing categories of article ${row.title} (${row.id}): ${(error as Error).message}`,
+    );
+  }
+}
+
 export function mapArticleRow(row: ArticleRow): DBArticle {
   return {
     ...row,
     published_date: new Date(row.published_date),
     created_at: new Date(row.created_at),
     categories: row.categories
-      ? (JSON.parse(row.categories) as ArticleCategory[])
+      ? parseCategories(row.categories, row)
       : undefined,
     archived_at: row.archived_at ? new Date(row.archived_at) : null,
   };

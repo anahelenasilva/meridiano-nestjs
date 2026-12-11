@@ -69,4 +69,10 @@ describe('mapArticleRow', () => {
     expect(article.categories).toBeUndefined();
     expect(article.archived_at).toBeNull();
   });
+
+  it('names the article when its categories JSON does not parse', () => {
+    expect(() => mapArticleRow(makeRow({ categories: 'not json' }))).toThrow(
+      /^Error parsing categories of article Title \(article-1\): /,
+    );
+  });
 });
