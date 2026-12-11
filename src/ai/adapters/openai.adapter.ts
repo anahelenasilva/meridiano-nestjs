@@ -28,9 +28,7 @@ const OPENAI_VALID_VOICES = [
 // Matches the OpenAI SDK's default request timeout.
 const OPENAI_TTS_TIMEOUT_MS = 10 * 60 * 1000;
 
-// AiPolicyService splits text into chunks of at most this many chars, one
-// Realtime response each. With 4096-char chunks gpt-realtime-2.1-mini skipped
-// up to 97% of a chunk's text; with 1000 it read a 15k-char article in full.
+// gpt-realtime-2.1-mini skipped up to 97% of a 4096-char chunk; 1000 reads in full.
 export const OPENAI_TTS_MAX_CHARS = 1000;
 
 // text-embedding-3-* rejects inputs over 8191 tokens; AiPolicyService chunks below it.
@@ -48,7 +46,6 @@ export class OpenAIAdapter implements AiAdapter {
 
   chat(prompt: string, systemPrompt?: string, model?: string): Promise<string> {
     // Reasoning models reject `max_tokens` and any non-default temperature.
-    // Reasoning is off for the reason given in DeepseekAdapter.chat.
     return openaiCompatibleChat(
       this.chatClient,
       prompt,

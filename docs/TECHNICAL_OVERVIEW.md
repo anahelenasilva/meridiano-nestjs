@@ -69,7 +69,7 @@ Reusable cross-cutting concerns:
 
 **Queue Architecture**: Each heavy operation (article processing, transcription summary, audio generation) has its own queue with dedicated processors. Jobs are added via `QueueService` and processed by processor classes.
 
-**AI Service Abstraction**: Single `AiService`. Application code should call `callChat` for chat completions so the configured provider (`ENABLED_CHAT_MODEL`: DeepSeek or OpenAI) is respected. `callChatModelOrThrow` calls one named provider through its own retry policy, for callers that let the owner pick the model (the Ask panel); `getEmbedding` and `generateAudio` cover other capabilities.
+**AI Service Abstraction**: Single `AiService`. Application code should call `callChatOrThrow` for chat completions so the configured provider (`ENABLED_CHAT_MODEL`: DeepSeek or OpenAI) is respected. It rejects with the provider's error after retries; a caller that wants a fallback catches it, as article source extraction and the Curated Briefing title do. `callChatModelOrThrow` calls one named provider through its own retry policy, for callers that let the owner pick the model (the Ask panel); `getEmbedding` and `generateAudio` cover other capabilities.
 
 **Briefing Generation Pipeline**:
 1. Fetch recent articles with embeddings

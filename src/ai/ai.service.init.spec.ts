@@ -11,10 +11,8 @@ import {
 } from './adapters/openai.adapter';
 import { AiService } from './ai.service';
 
-// A real init, then a look at what it built: the OpenAI constructor only stores
-// its options and makes no network call (node_modules/openai/index.js, and
-// node_modules/openai/core.js APIClient constructor), so the SDK clients and
-// policies are inspected in place instead of mocked.
+// The OpenAI constructor makes no network call (node_modules/openai/core.js
+// APIClient constructor), so a real init is safe to inspect.
 describe('AiService initializeClients', () => {
   const modelConfig = {
     embeddingModel: 'text-embedding-3-small',

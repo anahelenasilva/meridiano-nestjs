@@ -66,9 +66,13 @@ export class BriefingGenerationService {
       cluster_summaries_text: clusterSummariesText,
     });
 
-    const clusterAnalysis = await this.aiService.callChat(analysisPrompt);
-
-    if (!clusterAnalysis) {
+    let clusterAnalysis: string;
+    try {
+      clusterAnalysis = await this.aiService.callChatOrThrow(analysisPrompt);
+    } catch (error) {
+      this.logger.warn(
+        `Cluster ${clusterIndex} analysis failed, skipping it: ${error instanceof Error ? error.message : String(error)}`,
+      );
       return null;
     }
 
@@ -185,13 +189,7 @@ export class BriefingGenerationService {
     });
 
     const finalBriefMarkdown =
-      await this.aiService.callChat(briefSynthesisPrompt);
-
-    if (!finalBriefMarkdown) {
-      const error = 'Could not synthesize final brief.';
-      this.logger.warn(`Brief Generation Failed [${feedProfile}]: ${error}`);
-      return { success: false, error };
-    }
+      await this.aiService.callChatOrThrow(briefSynthesisPrompt);
 
     try {
       const briefingId = await this.briefingsService.saveBrief(
@@ -260,19 +258,15 @@ export class BriefingGenerationService {
       promptToUse,
     );
 
-    const briefContent = await this.aiService.callChat(briefPrompt);
-
-    if (!briefContent) {
-      return { success: false, error: 'Failed to generate brief content' };
-    }
+    const briefContent = await this.aiService.callChatOrThrow(briefPrompt);
 
     let customTitle: string | undefined;
     try {
       const titlePrompt = `Give this briefing a short title (max 8 words): \n\n${briefContent.slice(0, 500)}`;
-      customTitle = (await this.aiService.callChat(titlePrompt)) || undefined;
+      customTitle = await this.aiService.callChatOrThrow(titlePrompt);
     } catch (error) {
       this.logger.warn(
-        `Custom brief title generation failed for [${feedProfile}]: ${error instanceof Error ? error.message : String(error)}`,
+        `Custom brief title generation failed for feed profile ${feedProfile}: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
 
@@ -281,7 +275,7 @@ export class BriefingGenerationService {
         briefContent,
         articleIds,
         feedProfile,
-        { isCustom: true, customTitle: customTitle || undefined },
+        { isCustom: true, customTitle },
       );
 
       return {

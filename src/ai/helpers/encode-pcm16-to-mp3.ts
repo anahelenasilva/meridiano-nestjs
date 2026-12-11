@@ -1,10 +1,7 @@
 import { createMp3Encoder } from 'wasm-media-encoders';
 
-// 64 kbit/s mono is plenty for speech and keeps chunks the same bitrate, so
-// AiPolicyService can join them with Buffer.concat.
 const MP3_BITRATE_KBPS = 64;
 
-/** Encodes mono PCM16 (little-endian) to mp3. */
 export async function encodePcm16ToMp3(
   pcm: Buffer,
   sampleRate: number,

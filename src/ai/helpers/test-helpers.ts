@@ -9,17 +9,11 @@ export type RealtimeRequest = {
 };
 
 export type FakeRealtimeServer = {
-  // An SDK client whose baseURL points at the fake server.
   client: OpenAI;
   requests: RealtimeRequest[];
   close: () => Promise<void>;
 };
 
-/**
- * Starts a local WebSocket server that stands in for the OpenAI Realtime API.
- * Each client event is recorded in `requests`, then `reply` answers it.
- * `handshakeStatus` rejects the upgrade with that HTTP status instead.
- */
 export async function startFakeRealtimeServer(
   reply: (socket: WebSocket) => void,
   handshakeStatus?: number,
@@ -63,7 +57,6 @@ export async function startFakeRealtimeServer(
   };
 }
 
-/** One second of a 440 Hz tone as 24 kHz mono PCM16. */
 export const TONE_PCM = (() => {
   const pcm = Buffer.alloc(24000 * 2);
   for (let i = 0; i < 24000; i++) {
@@ -78,7 +71,6 @@ export const TONE_PCM = (() => {
 export const sendEvent = (socket: WebSocket, event: object) =>
   socket.send(JSON.stringify(event));
 
-/** Replies the way a successful Realtime response does: audio, then done. */
 export const speakTone = (socket: WebSocket) => {
   sendEvent(socket, {
     type: 'response.output_audio.delta',

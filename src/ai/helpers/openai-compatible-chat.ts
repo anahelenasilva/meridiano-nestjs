@@ -7,8 +7,7 @@ export async function openaiCompatibleChat(
   systemPrompt: string | undefined,
   model: string,
   adapterName: string,
-  // Providers disagree on the token cap and sampling fields, so each adapter
-  // supplies them.
+  // Providers disagree on the token cap and sampling fields.
   providerParams: Record<string, unknown>,
 ): Promise<string> {
   const messages: Array<{ role: 'system' | 'user'; content: string }> = [];
@@ -30,9 +29,8 @@ export async function openaiCompatibleChat(
   const choice = response.choices[0];
   const content = choice?.message?.content?.trim();
   if (!content) {
-    // finish_reason distinguishes budget exhaustion (`length` -> reasoning
-    // models spend max_tokens on CoT, leaving no content) from a genuine
-    // empty completion. Without it this fault is undiagnosable from logs.
+    // finish_reason `length` means a reasoning model spent max_tokens on its
+    // chain of thought, leaving no content.
     throw new Error(
       `${adapterName} returned empty response (finish_reason=${choice?.finish_reason})`,
     );

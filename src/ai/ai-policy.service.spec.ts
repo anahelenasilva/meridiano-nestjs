@@ -18,8 +18,6 @@ const socketDrop = () =>
     { code: 'ECONNRESET' },
   );
 
-// Call with fake timers on. The longest backoff is 600ms + 1200ms, so 2s of
-// fake time settles any retry chain.
 async function settle<T>(
   promise: Promise<T>,
 ): Promise<PromiseSettledResult<T>> {
@@ -42,8 +40,7 @@ function makeFakeAdapter(
 
 describe('AiPolicyService', () => {
   afterEach(() => {
-    // Restore spies before timers: a setTimeout spy left on the fake clock
-    // removes global.setTimeout when useRealTimers runs.
+    // Restore before useRealTimers (docs/TESTING_STANDARDS.md, Mock resets).
     jest.restoreAllMocks();
     jest.useRealTimers();
   });
@@ -276,7 +273,6 @@ describe('AiPolicyService', () => {
       (adapter.embed as jest.Mock)
         .mockRejectedValueOnce(new Error('400 bad chunk'))
         .mockResolvedValue([1, 3]);
-      // 10-token limit forces the text into several chunks.
       const svc = new AiPolicyService(adapter, 10);
 
       const result = await svc.embed(
@@ -373,7 +369,6 @@ describe('AiPolicyService', () => {
 
       const chunkCount = (adapter.generateAudio as jest.Mock).mock.calls.length;
       const pacingCalls = timeoutSpy.mock.calls.filter(([, ms]) => ms === 100);
-      // One pause between each pair of chunks, none after the last.
       expect(pacingCalls).toHaveLength(chunkCount - 1);
       timeoutSpy.mockRestore();
     });
