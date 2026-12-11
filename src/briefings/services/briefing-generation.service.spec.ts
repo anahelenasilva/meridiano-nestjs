@@ -35,6 +35,7 @@ function createCandidate(
 
 describe('BriefingGenerationService', () => {
   let service: BriefingGenerationService;
+  let clusterer: ArticleClusterer;
   const mockArticlesService = mock<ArticlesService>();
   const mockBriefingsService = mock<BriefingsService>();
   const mockAiService = mock<AiService>();
@@ -55,6 +56,7 @@ describe('BriefingGenerationService', () => {
     }).compile();
 
     service = module.get<BriefingGenerationService>(BriefingGenerationService);
+    clusterer = module.get<ArticleClusterer>(ArticleClusterer);
   });
 
   // Briefing and processing config with a minimum of 2 articles, so tests
@@ -213,12 +215,34 @@ describe('BriefingGenerationService', () => {
       mockConfigService.formatPrompt.mockReturnValue('prompt');
     });
 
-    it('generateBrief rejects with the provider error from cluster analysis', async () => {
+    it('generateBrief skips a cluster whose analysis fails and briefs from the rest', async () => {
+      jest.spyOn(clusterer, 'cluster').mockReturnValue([
+        { label: 0, articleIds: ['a1'] },
+        { label: 1, articleIds: ['a2', 'a3'] },
+      ]);
+      mockAiService.callChatOrThrow
+        .mockRejectedValueOnce(providerError)
+        .mockResolvedValueOnce('analysis')
+        .mockResolvedValueOnce('brief');
+      mockBriefingsService.saveBrief.mockResolvedValue('brief-uuid');
+
+      const result = await service.generateBrief(FeedProfile.DEFAULT);
+
+      expect(result).toMatchObject({
+        success: true,
+        stats: { clustersGenerated: 2, clustersUsed: 1 },
+      });
+    });
+
+    it('generateBrief fails without saving when every cluster analysis fails', async () => {
       mockAiService.callChatOrThrow.mockRejectedValue(providerError);
 
-      await expect(service.generateBrief(FeedProfile.DEFAULT)).rejects.toBe(
-        providerError,
-      );
+      const result = await service.generateBrief(FeedProfile.DEFAULT);
+
+      expect(result).toEqual({
+        success: false,
+        error: 'No meaningful clusters found or analyzed.',
+      });
       expect(mockBriefingsService.saveBrief).not.toHaveBeenCalled();
     });
 

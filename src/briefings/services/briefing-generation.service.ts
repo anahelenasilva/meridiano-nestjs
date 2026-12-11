@@ -66,8 +66,15 @@ export class BriefingGenerationService {
       cluster_summaries_text: clusterSummariesText,
     });
 
-    const clusterAnalysis =
-      await this.aiService.callChatOrThrow(analysisPrompt);
+    let clusterAnalysis: string;
+    try {
+      clusterAnalysis = await this.aiService.callChatOrThrow(analysisPrompt);
+    } catch (error) {
+      this.logger.warn(
+        `Cluster ${clusterIndex} analysis failed, skipping it: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return null;
+    }
 
     if (
       clusterAnalysis.toLowerCase().includes('unrelated') &&
