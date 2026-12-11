@@ -29,6 +29,10 @@ import { FeedbackController } from '../src/feedback/feedback.controller';
 import { FeedbackRateLimitGuard } from '../src/feedback/feedback-rate-limit.guard';
 import { FeedbackService } from '../src/feedback/feedback.service';
 import { GithubIssuesClient } from '../src/feedback/github-issues.client';
+import {
+  UnauthorizedResponseDto,
+  ValidationErrorResponseDto,
+} from '../src/shared/swagger/api-error-response.dto';
 import { User } from '../src/users/user.entity';
 import { UsersService } from '../src/users/users.service';
 
@@ -40,6 +44,18 @@ const users: Record<string, User> = {
   'user-1': { id: 'user-1', email: 'anahelenasilva@hotmail.com' } as User,
   'user-2': { id: 'user-2', email: 'someone@example.com' } as User,
 };
+
+// @nestjs/swagger stores each @ApiProperty name as ':<name>' under this key:
+// node_modules/@nestjs/swagger/dist/constants.js (API_MODEL_PROPERTIES_ARRAY).
+const documentedFields = (dto: abstract new () => unknown): string[] =>
+  (
+    Reflect.getMetadata(
+      'swagger/apiModelPropertiesArray',
+      dto.prototype as object,
+    ) as string[]
+  )
+    .map((name) => name.slice(1))
+    .sort();
 
 describe('Feedback (e2e)', () => {
   let app: INestApplication<App>;
@@ -197,6 +213,31 @@ describe('Feedback (e2e)', () => {
     await sendFeedback({ message: 'Hi' }, null).expect(401);
 
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('answers 401 with the body UnauthorizedResponseDto documents', async () => {
+    const res = await sendFeedback({ message: 'Hi' }, null).expect(401);
+
+    expect(Object.keys(res.body as object).sort()).toStrictEqual(
+      documentedFields(UnauthorizedResponseDto),
+    );
+    expect(res.body).toStrictEqual({
+      statusCode: 401,
+      message: 'Unauthorized',
+    });
+  });
+
+  it('answers 400 with the body ValidationErrorResponseDto documents', async () => {
+    const res = await sendFeedback({ message: 'Hi', extra: 1 }).expect(400);
+
+    expect(Object.keys(res.body as object).sort()).toStrictEqual(
+      documentedFields(ValidationErrorResponseDto),
+    );
+    expect(res.body).toStrictEqual({
+      statusCode: 400,
+      message: ['property extra should not exist'],
+      error: 'Bad Request',
+    });
   });
 
   it.each([

@@ -69,10 +69,7 @@ function guardedLookup(isBlocked: IsBlocked): LookupFunction {
 
 function guardAgent<T extends HttpAgent>(agent: T, isBlocked: IsBlocked): T {
   const lookup = guardedLookup(isBlocked);
-  // strictBindCallApply is off in this repo, so bind() returns any.
-  const createConnection = agent.createConnection.bind(
-    agent,
-  ) as HttpAgent['createConnection'];
+  const createConnection = agent.createConnection.bind(agent);
   agent.createConnection = (options, callback) => {
     // Node never calls `lookup` for an IP literal host, so check it here.
     if (options.host && isBlocked(options.host)) {
