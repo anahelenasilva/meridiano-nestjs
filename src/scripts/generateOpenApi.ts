@@ -119,6 +119,10 @@ async function createOpenApiApp(): Promise<INestApplication> {
     'AudioController',
   );
 
+  const BuildInfoService = loadDistExport<Type<unknown>>(
+    '../build-info.service.js',
+    'BuildInfoService',
+  );
   const AskService = loadDistExport<Type<unknown>>(
     '../ask/ask.service.js',
     'AskService',
@@ -309,6 +313,7 @@ async function createOpenApiApp(): Promise<INestApplication> {
     ],
     providers: [
       { provide: NOTES_SERVICE, useValue: notesServiceStub },
+      { provide: BuildInfoService, useValue: {} },
       { provide: AskService, useValue: {} },
       { provide: ArticlesService, useValue: {} },
       { provide: ListArticlesQuery, useValue: {} },
