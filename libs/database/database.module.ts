@@ -22,7 +22,6 @@ export class DatabaseModule implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   async onModuleInit() {
-    // Run migrations automatically on startup for PostgreSQL
     try {
       console.log('Running pending migrations...');
       await this.dataSource.runMigrations({
