@@ -25,10 +25,15 @@ name: Agent - Review A Pull Request
 #   If you find yourself wanting to pass context from the build run into this
 #   one - that is the instinct to resist.
 #
-#   The PR description is the one exception, and it comes last. The agent
+#   The PR description is one exception, and it comes last. The agent
 #   reads /tmp/pr-body.md only after its verdict is written, as a list of
 #   claims to reproduce, because tickets ask for evidence (scores, wall times)
 #   that only the body carries and nobody else checks it.
+#
+#   People's comment threads on the diff are the other. A reply to a finding
+#   an earlier review left, or a comment of Ana's own, is a decision, so the
+#   agent builds it after both axes are done. That is how a decision gets
+#   made on GitHub: reply on the thread, then add `agent:review`.
 #
 #   The agent itself is a Sandcastle script:
 #   .sandcastle/agent-workflows/review/review.ts, with its prompt next to it
@@ -204,6 +209,46 @@ jobs:
           fi
           cat /tmp/review-spec.md
 
+          # The open comment threads a person wrote or answered. A thread
+          # that only holds an earlier review's finding is still waiting on
+          # Ana, so it stays out. review.ts posts those findings in a review
+          # whose body starts with the text below. A thread a bot started
+          # stays out. The repo is public, so a thread with any comment from
+          # someone outside it stays out too: the agent can push.
+          # The query's $variables are GraphQL's, not the shell's.
+          # shellcheck disable=SC2016
+          gh api graphql -F owner="${GH_REPO%/*}" -F name="${GH_REPO#*/}" -F number="$PR_NUMBER" -f query='
+            query($owner: String!, $name: String!, $number: Int!) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $number) {
+                  reviewThreads(first: 100) {
+                    nodes {
+                      isResolved
+                      path
+                      line
+                      comments(first: 50) {
+                        nodes { author { login __typename } authorAssociation body url pullRequestReview { body } }
+                      }
+                    }
+                  }
+                }
+              }
+            }' --jq '
+            .data.repository.pullRequest.reviewThreads.nodes[]
+            | select(.isResolved | not)
+            | .comments.nodes as $comments
+            | select($comments[0].author.__typename != "Bot")
+            | select(all($comments[]; .authorAssociation
+                | IN("OWNER", "MEMBER", "COLLABORATOR")))
+            | select(($comments | length) > 1
+                or (($comments[0].pullRequestReview.body // "")
+                    | startswith("The findings this review left for you") | not))
+            | "### `\(.path):\(.line // "outdated")` \($comments[0].url)\n\n"
+              + ([$comments[] | "**\(.author.login // "ghost"):**\n\n\(.body)\n"] | join("\n"))
+          ' > /tmp/review-threads.md
+          [ -s /tmp/review-threads.md ] || echo "No open comment threads." > /tmp/review-threads.md
+          cat /tmp/review-threads.md
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -333,16 +378,22 @@ jobs:
           echo "number=${url##*/}" >> "$GITHUB_OUTPUT"
 
       - name: Post the verdict on the pull request
+        # The agent writes its verdict before the push, and it says "fixed"
+        # about commits only the push delivers. So a run whose push did not
+        # succeed posts the failure note instead: on PR 482 a hung agent was
+        # killed before the push, and its verdict claimed fixes nobody got.
         if: always()
         env:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          PUSHED: ${{ steps.push.outcome }}
           FALLBACK: ${{ steps.push.outputs.fallback }}
           FALLBACK_URL: ${{ steps.fallback.outputs.url }}
         run: |
           set -euo pipefail
-          [ -s /tmp/review-verdict.md ] || \
-            echo "The review run produced no verdict. See the logs. Re-add \`agent:review\` to retry." \
+          if [ "$PUSHED" != "success" ] || [ ! -s /tmp/review-verdict.md ]; then
+            echo "The review run failed before it pushed its fixes, so nothing on this PR changed. See the logs. Re-add \`agent:review\` to retry." \
               > /tmp/review-verdict.md
+          fi
           if [ "$FALLBACK" = "true" ]; then
             {
               echo ""
