@@ -112,7 +112,6 @@ describe('DatabaseModule', () => {
       ['Running pending migrations...'],
       ['Migrations completed successfully'],
     ]);
-    consoleLog.mockRestore();
   });
 
   it('should reject onModuleInit and skip initDb when migrations fail', async () => {
@@ -131,7 +130,6 @@ describe('DatabaseModule', () => {
       migrationError,
     );
     expect(mockDatabaseService.initDb).not.toHaveBeenCalled();
-    consoleError.mockRestore();
   });
 
   it('should close the injected DatabaseService on module destroy', async () => {
