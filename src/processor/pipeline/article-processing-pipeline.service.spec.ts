@@ -19,8 +19,6 @@ describe('ArticleProcessingPipelineService', () => {
   let profilesService: ReturnType<typeof mock<ProfilesService>>;
   let service: ArticleProcessingPipelineService;
 
-  // Fake timers carry Effect.sleep's waits between steps, so a run passes in
-  // no real time.
   async function run<A, E>(
     effect: Effect.Effect<A, E>,
   ): Promise<Either.Either<A, E>> {
@@ -62,7 +60,6 @@ describe('ArticleProcessingPipelineService', () => {
     configService.isValidImpactRating.mockImplementation(
       (r: number): r is 1 => Number.isInteger(r) && r >= 1 && r <= 10,
     );
-    // Empty profile prompts -> service falls back to ConfigService defaults.
     profilesService.getPromptsForProfile.mockReturnValue({});
 
     service = new ArticleProcessingPipelineService(

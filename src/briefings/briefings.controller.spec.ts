@@ -16,9 +16,8 @@ import { ListBriefingsQuery } from './queries/list-briefings.query';
 import { GenerateBriefUseCase } from './usecases/generate-brief.usecase';
 import { GenerateCustomBriefUseCase } from './usecases/generate-custom-brief.usecase';
 
-// Same options as the global pipe in main.ts. The body type comes from the
-// route's own parameter metadata, so an inline or type-only body (which the
-// pipe skips) fails the tests that use this.
+// The body type comes from the route's own parameter metadata, so an inline
+// or type-only body (which the pipe skips) fails the tests that use this.
 const validationPipe = new ValidationPipe({
   whitelist: true,
   forbidNonWhitelisted: true,
@@ -230,8 +229,6 @@ describe('BriefingsController', () => {
       const validateCustomBody = (body: unknown) =>
         validateBody('generateCustomBriefing', 0, body);
       const articleId = '5f1c9a4e-2b7d-4c3a-9e8f-1a2b3c4d5e6f';
-      // Each rejection test changes one field of this body, so it fails only
-      // for the reason it names.
       const validBody = {
         articleIds: [articleId, '8d3e7b21-6a4f-4e9c-b1d2-7f8e9a0b1c2d'],
         feedProfile: FeedProfile.DEFAULT,

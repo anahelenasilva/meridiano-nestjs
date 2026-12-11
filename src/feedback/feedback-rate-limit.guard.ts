@@ -7,12 +7,6 @@ export const FEEDBACK_RATE_LIMIT = {
   maxAttempts: 5,
 };
 
-/**
- * Buckets by user, not IP, so users behind one NAT don't share an allowance,
- * and under a `feedback:` prefix so it never shares a bucket with login. The
- * global JWT guard runs before this one, so `user` is set on any request that
- * gets here; the IP fallback only covers a route wired without it.
- */
 @Injectable()
 export class FeedbackRateLimitGuard extends RateLimitGuard {
   protected override resolveKey(

@@ -6,8 +6,6 @@ import { mock, mockReset } from 'jest-mock-extended';
 import { GenerateAudioJobData } from '../interfaces/audio-job.interface';
 import { AudioJobService } from './audio-job.service';
 
-// Builds a minimal fake job: data and getState, plus whichever of the fields
-// AudioJobService reads (id, failedReason, progress, returnvalue) a test needs.
 function fakeJob(
   data: GenerateAudioJobData,
   state: JobState,

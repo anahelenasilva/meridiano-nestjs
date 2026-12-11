@@ -54,7 +54,6 @@ export class AskRequestDto {
   })
   question: string;
 
-  /** Earlier turns of the same Ask, oldest first. The server keeps no state. */
   @IsOptional()
   @IsArray({ message: 'history must be an array' })
   // A literal, not a constant: the swagger plugin only copies a literal into maxItems.
@@ -65,7 +64,6 @@ export class AskRequestDto {
   @Type(() => AskTurnDto)
   history?: AskTurnDto[];
 
-  /** One of the ids from `GET /api/ask/models`. Defaults to the configured chat model. */
   @IsOptional()
   @IsIn(CHAT_MODEL_IDS, {
     message: `model must be one of: ${CHAT_MODEL_IDS.join(', ')}`,
@@ -74,18 +72,14 @@ export class AskRequestDto {
 }
 
 export class AskResponseDto {
-  /** Markdown. */
   answer: string;
   model: ValidChatModel;
-  /** True when the source text was cut to fit the model's input. */
   truncated: boolean;
 }
 
 export class AskModelDto {
   id: ValidChatModel;
   label: string;
-  /** The provider's model string, such as `deepseek-flash`. */
   model_name: string;
-  /** True for the configured chat model, which answers when `model` is omitted. */
   is_default: boolean;
 }

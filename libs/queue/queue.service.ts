@@ -45,15 +45,6 @@ export class QueueService {
     private readonly transcriptBackupQueue: Queue,
   ) {}
 
-  /**
-   * Add a transcription summary job to the queue
-   * @param transcriptionId - The ID of the transcription
-   * @param transcriptText - The transcript text to summarize
-   * @param videoTitle - The video title (for logging)
-   * @param generateAudio - Whether to generate audio after summary
-   * @param channelId - The YouTube channel ID for processing mode selection
-   * @returns Job information including job ID
-   */
   async addTranscriptionSummaryJob(
     transcriptionId: string,
     transcriptText: string,
@@ -82,10 +73,6 @@ export class QueueService {
     };
   }
 
-  /**
-   * Enqueue a best-effort backup of an on-disk transcript JSON file to S3.
-   * Retry/backoff/retention come from the queue's default job options.
-   */
   async addTranscriptBackupJob(
     data: BackupTranscriptJobData,
   ): Promise<{ jobId: string }> {
@@ -98,16 +85,12 @@ export class QueueService {
   }
 
   /**
-   * Queue one video URL for ingest. The job id is derived from the channel and
-   * video, so BullMQ drops a re-submit while the job is live (waiting, active
-   * or delayed). A finished job's Redis key also survives, failed ones for the
-   * failure strip and completed ones until `removeOnComplete` trims them, and
-   * would swallow the enqueue. Removing it first lets a failed URL be retried
-   * and a deleted transcription be ingested again.
+   * BullMQ drops a re-submit of a custom job id while the job is live
+   * (waiting, active or delayed). A finished job's Redis key also survives
+   * until removed, and would swallow the enqueue.
    *
-   * The two parts are joined with `__` because BullMQ rejects a custom job id
-   * containing `:` (it is the separator in its own Redis keys). Nothing parses
-   * the id back apart, so the separator only has to be collision-free.
+   * BullMQ rejects a custom job id containing `:` (it is the separator in its
+   * own Redis keys).
    */
   async addTranscriptIngestJob(
     data: IngestTranscriptJobData,
@@ -132,12 +115,6 @@ export class QueueService {
     return job.id as string;
   }
 
-  /**
-   * Get the status of a job by its ID
-   * @param jobId - The ID of the job
-   * @returns Job status information
-   * @throws NotFoundException if job is not found
-   */
   async getJobStatus(jobId: string): Promise<JobStatus> {
     const job = await this.articleQueue.getJob(jobId);
 

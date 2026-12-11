@@ -13,11 +13,6 @@ export type DateUnit =
   | keyof typeof DAYS_PER_UNIT
   | keyof typeof MONTHS_PER_UNIT;
 
-/**
- * Returns a new Date `amount` units before `date`. Seconds to hours are
- * absolute time, days and weeks move the local calendar, and months and years
- * clamp to the target month's last day (May 31 minus 3 months is Feb 29).
- */
 export function subtractFromDate(
   date: Date,
   amount: number,

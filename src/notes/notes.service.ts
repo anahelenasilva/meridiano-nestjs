@@ -54,8 +54,6 @@ export class NotesService {
     );
   }
 
-  // The database does the concatenation so two appends racing on one Note
-  // both land, where a read-modify-write would drop one.
   async appendToNote(userId: string, input: AppendNoteDto): Promise<Note> {
     await this.assertSourceExists(input.source_type, input.source_id);
 
@@ -74,9 +72,6 @@ export class NotesService {
     });
   }
 
-  // Writes to the active Note, or creates it. `writeExisting` returns null when
-  // the Note was deleted under it, and a unique violation on insert means
-  // another request created it first; both re-read the active Note once.
   private async writeActiveNote(
     userId: string,
     input: SaveNoteDto,
@@ -192,7 +187,6 @@ export class NotesService {
     ]);
   }
 
-  // Resolves null when the Note is no longer active, so the caller can retry.
   private async updateActiveNote(
     contentAssignment: 'content = ?' | 'content = content || ?',
     params: [string, string],

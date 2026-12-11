@@ -15,11 +15,6 @@ export interface ArticleCluster {
 export class ArticleClusterer {
   private readonly logger = new Logger(ArticleClusterer.name);
 
-  /**
-   * Groups articles into at most `k` clusters, clamped to half the article
-   * count. Every embedding must share one dimension; the briefing candidate
-   * pool guarantees that.
-   */
   cluster(articles: EmbeddedArticle[], k: number): ArticleCluster[] {
     if (articles.length === 0) {
       return [];

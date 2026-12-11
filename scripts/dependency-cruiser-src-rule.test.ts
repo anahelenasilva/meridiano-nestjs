@@ -29,7 +29,6 @@ describe(`.dependency-cruiser.cjs ${RULE}`, () => {
     writeFileSync(join(repo, path), content);
   };
 
-  // Cruises `importer`, which imports `target`, with the repo's real config.
   const violationsFor = (importer: string, target: string): Violation[] => {
     const specifier = join(
       ...Array<string>(importer.split('/').length - 1).fill('..'),

@@ -8,9 +8,6 @@ const repoRoot = resolve(__dirname, '..');
 const skillPath = '.claude/skills/mutation-testing/SKILL.md';
 const skill = readFileSync(join(repoRoot, skillPath), 'utf8');
 
-// Trimmed from a real `pnpm test:mutation libs/database/type-parsers.ts`
-// report (testFiles, config, framework and per-mutant test data dropped).
-// Stryker's clear-text table for that run: 6 killed, 6 survived, 2 no cov.
 const survived = 6;
 const noCoverage = 2;
 const fixture = join(__dirname, 'fixtures/type-parsers.mutation.json');

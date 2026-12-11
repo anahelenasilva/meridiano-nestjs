@@ -56,7 +56,6 @@ export class RateLimitGuard implements CanActivate {
     return true;
   }
 
-  /** The bucket a request counts against. Subclasses override it to bucket by something other than the caller's IP. */
   protected resolveKey(request: RateLimitRequest): string {
     return request.ip || request.connection?.remoteAddress || 'unknown';
   }

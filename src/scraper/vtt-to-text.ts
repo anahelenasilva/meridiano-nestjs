@@ -9,9 +9,8 @@ const CHARACTER_REFERENCES = new Map([
 ]);
 
 /**
- * Flattens a WebVTT transcript into one line of spoken text. Only lines after a
- * cue's timing line are speech; the header, NOTE, STYLE and REGION blocks have
- * no timing line, so they drop out.
+ * Only lines after a cue's timing line are speech; the header, NOTE, STYLE and
+ * REGION blocks have no timing line, so they drop out.
  */
 export function vttToText(vtt: string): string {
   return vtt

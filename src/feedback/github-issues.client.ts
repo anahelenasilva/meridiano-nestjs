@@ -6,7 +6,6 @@ const ERROR_DETAIL_MAX_LENGTH = 300;
 
 export interface GithubRepoAccess {
   token: string;
-  /** `owner/name` */
   repo: string;
 }
 
@@ -21,7 +20,6 @@ export interface CreatedGithubIssue {
   url: string;
 }
 
-/** Its message names the repo and GitHub's answer, never the token. */
 export class GithubIssueError extends Error {
   constructor(
     message: string,

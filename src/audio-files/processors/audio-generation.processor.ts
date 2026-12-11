@@ -8,8 +8,6 @@ import type { GenerateAudioError } from '../usecases/generate-audio.usecase';
 import type { GenerateAudioJobData } from '@libs/audio';
 import { AudioGenerationFailureNotifier } from './audio-generation-failure.notifier';
 
-// Whether BullMQ should spend another attempt on each failure. `satisfies` fails
-// the build when the use case gains a failure this table does not sort.
 const RETRYABLE = {
   RateLimited: true,
   ProviderUnreachable: true,
@@ -142,8 +140,7 @@ export class AudioGenerationProcessor implements OnModuleInit {
     return { success: true, audioFileId: result.right };
   }
 
-  // UnrecoverableError skips the remaining attempts and counts as terminal,
-  // so the failure email goes out on the first fatal error.
+  // UnrecoverableError skips the remaining attempts and counts as terminal.
   private failed(
     job: Job<GenerateAudioJobData>,
     startTime: number,

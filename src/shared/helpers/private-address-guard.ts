@@ -10,7 +10,7 @@ blockedAddresses.addSubnet('127.0.0.0', 8, 'ipv4');
 blockedAddresses.addSubnet('169.254.0.0', 16, 'ipv4');
 blockedAddresses.addSubnet('172.16.0.0', 12, 'ipv4');
 blockedAddresses.addSubnet('192.168.0.0', 16, 'ipv4');
-// Tailscale hands out tailnet addresses from the CGNAT range, and the API runs on a tailnet host.
+// Tailscale hands out tailnet addresses from the CGNAT range.
 blockedAddresses.addSubnet('100.64.0.0', 10, 'ipv4');
 // Alibaba Cloud metadata endpoint.
 blockedAddresses.addAddress('100.100.100.200', 'ipv4');
@@ -21,8 +21,8 @@ blockedAddresses.addSubnet('fe80::', 10, 'ipv6');
 
 /**
  * Accepts a bare IP or a bracketed IPv6 hostname as `URL.hostname` returns it.
- * Domain names return false: resolve them first. IPv4-mapped IPv6 addresses
- * are checked against the IPv4 ranges by `BlockList` itself.
+ * IPv4-mapped IPv6 addresses are checked against the IPv4 ranges by
+ * `BlockList` itself.
  */
 export function isBlockedIpAddress(address: string): boolean {
   const bare = address.replace(/^\[(.*)\]$/, '$1');
@@ -83,12 +83,6 @@ function guardAgent<T extends HttpAgent>(agent: T, isBlocked: IsBlocked): T {
   return agent;
 }
 
-/**
- * Agents for axios that refuse to connect to a blocked address, on every
- * redirect hop and at the address the socket actually uses, so a DNS answer
- * that changes between a check and the fetch cannot slip through.
- * Spread the result into the axios request config.
- */
 export function createGuardedAgents(isBlocked: IsBlocked = isBlockedIpAddress) {
   return {
     httpAgent: guardAgent(new HttpAgent(), isBlocked),
@@ -96,5 +90,4 @@ export function createGuardedAgents(isBlocked: IsBlocked = isBlockedIpAddress) {
   };
 }
 
-/** For every fetch of a URL the owner did not write: user submissions and links inside feeds. */
 export const guardedAgents = createGuardedAgents();

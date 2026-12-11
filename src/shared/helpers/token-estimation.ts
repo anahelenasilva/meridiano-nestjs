@@ -22,12 +22,6 @@ export const estimateChatTokens = (text: string): number =>
 export const estimateEmbeddingTokens = (text: string): number =>
   estimateTokenCount(text, 2.5);
 
-/**
- * Cuts `text` to roughly `maxTokens` estimated chat tokens, ending on the last
- * sentence boundary when one sits in the final 20% of the cut, else on the last
- * word boundary there (unpunctuated YouTube captions). Returns `text`
- * unchanged when it already fits, so callers detect a cut by comparing lengths.
- */
 export function truncateToChatTokens(text: string, maxTokens: number): string {
   const tokens = estimateChatTokens(text);
   if (tokens <= maxTokens) {

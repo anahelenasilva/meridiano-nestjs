@@ -21,8 +21,6 @@ describe('ProcessorService', () => {
   let audioJobService: ReturnType<typeof mock<AudioJobService>>;
   let service: ProcessorService;
 
-  // Fake timers carry the pause after each article, so a stage passes in no
-  // real time. 10 delays covers every stage these tests run.
   async function settle<T>(stage: Promise<T>): Promise<T> {
     await jest.advanceTimersByTimeAsync(10 * DELAY_MS);
     return stage;
@@ -105,7 +103,6 @@ describe('ProcessorService', () => {
           step: 'summarise',
         }),
       );
-      // The summary is still saved when only the embedding fails.
       expect(articlesService.updateArticleProcessing).toHaveBeenCalledTimes(3);
     });
 

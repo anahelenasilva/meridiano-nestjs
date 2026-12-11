@@ -11,8 +11,6 @@ import { FeedbackResponseDto } from './dto/feedback.dto';
 import { GithubIssueError, GithubIssuesClient } from './github-issues.client';
 import { maskEmail } from './mask-email';
 
-// Neutral on purpose: an `agent:*` label would hand unreviewed user text to the
-// factory. The owner adds `agent:explore` by hand after checking it (#406).
 export const FEEDBACK_LABEL = 'feedback';
 const TITLE_PREVIEW_LENGTH = 72;
 
@@ -26,7 +24,6 @@ export class FeedbackService {
     private readonly githubIssuesClient: GithubIssuesClient,
   ) {}
 
-  // Nothing is stored in the database: the GitHub issue is the only record.
   async submit(
     userId: string,
     message: string,
@@ -73,7 +70,6 @@ function buildTitle(message: string): string {
 // The message sits in a code fence longer than any backtick run inside it, so
 // it renders as data: its markdown, links and @mentions stay inert, and it
 // cannot close the fence early.
-// The page context gets the same treatment as an inline code span.
 function buildBody(
   message: string,
   maskedEmail: string,

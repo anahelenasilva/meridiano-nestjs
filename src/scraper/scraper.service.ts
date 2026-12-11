@@ -176,10 +176,6 @@ export class ScraperService {
     return enclosureImageUrl || mediaImageUrl || mediaThumbnail?.$?.url || null;
   }
 
-  /**
-   * Returns null when the entry has no usable VTT transcript, so the episode
-   * is still ingested with its show notes alone.
-   */
   private async fetchTranscriptText(
     entry: RSSEntry,
     title: string,
@@ -219,8 +215,6 @@ export class ScraperService {
     feedProfile: FeedProfile,
     customPrompt?: string,
   ): Promise<string | null> {
-    // console.log(`\n--- Scraping single article: ${url} ---`);
-
     if (await this.ingestionService.articleExists(url)) {
       console.log('Article already exists in database');
       return null;
@@ -254,7 +248,6 @@ export class ScraperService {
     return article.id;
   }
 
-  /** Reports `no_sources` without scraping when the profile has no enabled RSS feed or sitemap source. */
   async scrapeFeedProfile(
     feedProfile: FeedProfile,
   ): Promise<FeedProfileScrape> {
@@ -290,20 +283,12 @@ export class ScraperService {
     }
 
     for (const { url: feedUrl, name: feedName } of feeds) {
-      // console.log(`Fetching feed: ${feedUrl}`);
-
       try {
         const feed = await rssParser.parseURL(feedUrl);
 
         const appConfig = this.configService.getAppConfig();
         const maxArticlesForScrapping = appConfig.maxArticlesForScrapping || 15;
         const items = feed.items.slice(0, maxArticlesForScrapping);
-
-        // console.log('Processing items', {
-        //   totalItemsInFeed: feed.items.length,
-        //   itemsToProcess: items.length,
-        //   maxArticlesForScrapping,
-        // });
 
         for (const entry of items) {
           const url = entry.link;
@@ -329,7 +314,6 @@ export class ScraperService {
             );
           }
 
-          // console.log(`  Fetching article content and OG image...`);
           const { content: rawContent, ogImage: ogImageUrl } =
             await this.fetchArticleContentAndOgImage(url);
 
@@ -341,7 +325,6 @@ export class ScraperService {
             continue;
           }
 
-          // Show notes go first: the summary step reads only the start of raw_content.
           const transcript = await this.fetchTranscriptText(entry, title);
           const content = transcript
             ? `${rawContent}\n\nTranscript:\n${transcript}`

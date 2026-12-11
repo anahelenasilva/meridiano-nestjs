@@ -13,10 +13,6 @@ describe('JwtAuthGuard', () => {
   const mockExecutionContext = mock<ExecutionContext>();
   const mockConfigService = mock<ConfigService>();
 
-  /**
-   * Wire the reflector so IS_PUBLIC_KEY / API_KEY_ALLOWED_KEY lookups resolve
-   * independently of call order (the guard reads them in sequence).
-   */
   const setMetadata = (metadata: {
     isPublic?: boolean;
     apiKeyAllowed?: boolean;

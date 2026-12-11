@@ -15,12 +15,6 @@ import { ProcessArticleJobData } from '../../articles/article-jobs';
 import { enqueueArticleAudio } from '../enqueue-article-audio';
 import { ArticleProcessingPipelineService } from '../pipeline/article-processing-pipeline.service';
 
-/**
- * Thin Bull adapter around the article processing pipeline. Its only job is:
- * deserialise the job -> run the pipeline -> ack or fail. Audio generation is
- * enqueued here (the caller's responsibility) and is deliberately not part of
- * the pipeline module.
- */
 @Injectable()
 export class ArticleProcessor implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ArticleProcessor.name);

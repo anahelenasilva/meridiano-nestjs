@@ -3,7 +3,6 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '../../config/config.service';
 import { AudioFilesService } from '../audio-files.service';
 
-// Caps page size so one request cannot force an unbounded scan + per-row presign.
 const MAX_PER_PAGE = 100;
 
 export type ListAudioLibraryRequest = {

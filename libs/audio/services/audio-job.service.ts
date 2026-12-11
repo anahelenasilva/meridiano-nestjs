@@ -111,11 +111,6 @@ export class AudioJobService {
     }
   }
 
-  /**
-   * Get the status of a job by ID
-   * @param jobId - The job ID
-   * @returns The job status
-   */
   async getJobStatus(jobId: string): Promise<AudioJobStatus | null> {
     try {
       const job = await this.audioQueue.getJob(jobId);
@@ -136,12 +131,6 @@ export class AudioJobService {
     }
   }
 
-  /**
-   * Get jobs by source type and source ID
-   * @param sourceType - The source type ('article' | 'transcription')
-   * @param sourceId - The source ID
-   * @returns Array of matching job statuses
-   */
   async getJobsBySource(
     sourceType: 'article' | 'transcription',
     sourceId: string,
@@ -174,11 +163,6 @@ export class AudioJobService {
     }
   }
 
-  /**
-   * Cancel a pending job
-   * @param jobId - The job ID to cancel
-   * @returns true if cancelled, false otherwise
-   */
   async cancelJob(jobId: string): Promise<boolean> {
     try {
       const job = await this.audioQueue.getJob(jobId);
@@ -224,14 +208,6 @@ export class AudioJobService {
     }
   }
 
-  /**
-   * List in-flight and recently-failed audio generation jobs, keyed by source,
-   * from a single queue scan. Backs GET /api/audio/jobs. Completed jobs are
-   * deliberately excluded: has_audio (the DB row) is the durable source of
-   * truth for "audio exists", so echoing completed from Redis too would be a
-   * second, driftable source of the same fact.
-   * @returns Source-keyed job descriptors for waiting/active/delayed/paused/failed jobs
-   */
   async listActiveAndFailedJobs(): Promise<AudioJobDescriptor[]> {
     try {
       const jobs = await this.audioQueue.getJobs([
@@ -259,13 +235,6 @@ export class AudioJobService {
     }
   }
 
-  /**
-   * Map a BullMQ job to an AudioJobDescriptor, or null if the job turns out to
-   * be completed (defensive; the scan in listActiveAndFailedJobs already
-   * excludes 'completed', but state can change between getJobs and getState).
-   * @param job - The BullMQ job
-   * @returns The audio job descriptor, or null to omit the job
-   */
   private async mapJobToDescriptor(
     job: Job,
   ): Promise<AudioJobDescriptor | null> {
@@ -283,9 +252,7 @@ export class AudioJobService {
       state = 'failed';
     } else {
       // BullMQ's JobState type has no 'paused' member: a job in a paused queue
-      // still reports 'waiting' via getState(). This branch also covers
-      // 'delayed', 'prioritized' and 'waiting-children', which are all
-      // "not started yet" from the caller's perspective.
+      // still reports 'waiting' via getState().
       state = 'queued';
     }
 
@@ -297,11 +264,6 @@ export class AudioJobService {
     };
   }
 
-  /**
-   * Map a BullMQ job to AudioJobStatus
-   * @param job - The BullMQ job
-   * @returns The audio job status
-   */
   private async mapJobToStatus(job: Job): Promise<AudioJobStatus> {
     const data = job.data as GenerateAudioJobData;
     const returnValue = job.returnvalue;

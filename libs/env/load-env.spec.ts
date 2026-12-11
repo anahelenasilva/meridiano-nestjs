@@ -9,11 +9,6 @@ describe('loadEnv', () => {
   const originalCwd = process.cwd();
   let envFile: string;
 
-  /**
-   * Every caller runs `loadEnv()` with no arguments, so dotenv resolves `.env`
-   * from the cwd. Moving into a tmp dir is how the spec hands it a file without
-   * touching the real one.
-   */
   function chdirToEnvFile(contents: string): void {
     envFile = join(mkdtempSync(join(tmpdir(), 'load-env-spec-')), '.env');
     writeFileSync(envFile, contents);

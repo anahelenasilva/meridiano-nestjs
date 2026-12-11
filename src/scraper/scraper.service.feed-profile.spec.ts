@@ -40,7 +40,6 @@ describe('ScraperService.scrapeFeedProfile', () => {
     enabled: true,
   };
 
-  // What the publisher emits: a feed <title> that differs from the config name.
   const publisherFeed = {
     title: 'Irrational Exuberance',
     items: [
@@ -57,8 +56,6 @@ describe('ScraperService.scrapeFeedProfile', () => {
     profiles.getEnabledSitemapSourcesForProfile.mockReturnValue(sitemaps);
   }
 
-  // ScraperService waits 500 ms after each ingested article; advancing fake
-  // timers while the call is pending makes that wait pass instantly.
   async function scrape() {
     const pending = service.scrapeFeedProfile(FeedProfile.TECHNOLOGY);
     await jest.runAllTimersAsync();

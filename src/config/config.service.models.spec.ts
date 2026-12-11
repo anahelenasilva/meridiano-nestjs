@@ -2,7 +2,6 @@ import { BadRequestException } from '@nestjs/common';
 import { Config } from './config.entity';
 import { ConfigService } from './config.service';
 
-// Each test builds its own service, so editing its CONFIGS leaks nowhere.
 const configsOf = (service: ConfigService): Config =>
   (service as unknown as { CONFIGS: Config }).CONFIGS;
 

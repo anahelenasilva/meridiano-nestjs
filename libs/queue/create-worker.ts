@@ -11,12 +11,6 @@ export interface CreateWorkerOptions<Data, Result> {
 // blips; BullMQ reconnects on its own, so these are not worth an error log.
 const CONNECTION_NOISE = ['ECONNRESET', 'closed'];
 
-/**
- * Starts a BullMQ worker on `queue` using the queue's own Redis connection.
- * Logs completions, retries and terminal failures under `logger`, and calls
- * `onTerminalFailure` once per job, after its last attempt fails or it throws
- * an `UnrecoverableError`. The caller owns `worker.close()`.
- */
 export function createWorker<Data, Result>(
   queue: Queue,
   handler: Processor<Data, Result>,

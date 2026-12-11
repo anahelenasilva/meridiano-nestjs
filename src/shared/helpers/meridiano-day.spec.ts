@@ -5,8 +5,6 @@ import {
   subtractFromMeridianoDate,
 } from './meridiano-day';
 
-// 22:00 on 2026-10-25 in Sao Paulo, already 2026-10-26 in UTC: the instant
-// from issue #333 where a UTC host and a BRT host disagreed on "yesterday".
 const lateEvening = new Date('2026-10-26T01:00:00Z');
 
 describe('meridianoDate', () => {
@@ -84,9 +82,6 @@ describe('startOfNextMeridianoDay', () => {
   });
 });
 
-// The rest of the suite runs under the zone jest-global-setup pins, which is
-// the one zone where host-local date math happened to agree with the digest.
-// These repeat the answers that matter with the host moved off it.
 describe('with the host in another zone', () => {
   const hostTimeZone = process.env.TZ;
 

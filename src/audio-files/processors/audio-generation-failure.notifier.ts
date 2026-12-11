@@ -4,11 +4,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { ConfigService } from '../../config/config.service';
 
-/**
- * Emails the audio support address once an Audio Generation Job has failed for
- * good. The audio worker passes `notify` to `createWorker` as
- * `onTerminalFailure`, so it never rejects.
- */
 @Injectable()
 export class AudioGenerationFailureNotifier {
   private readonly logger = new Logger(AudioGenerationFailureNotifier.name);

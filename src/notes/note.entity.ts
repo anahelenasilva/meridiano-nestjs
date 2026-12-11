@@ -61,7 +61,6 @@ export class SaveNoteDto {
   content: string;
 }
 
-// Unlike a save, blank content has no meaning for an append, so it is rejected.
 // class-validator drops a parent's decorators on a property the subclass
 // decorates again, so `content` restates every rule from SaveNoteDto.
 export class AppendNoteDto extends SaveNoteDto {

@@ -7,10 +7,6 @@ import {
 } from './dto/run-briefing.dto';
 import { GenerateBriefUseCase } from './generate-brief.usecase';
 
-/**
- * One Standard Briefing run for a Feed Profile: scrape its sources, then
- * summarise, rate and categorise the waiting articles, then generate the brief.
- */
 @Injectable()
 export class RunBriefingUseCase {
   private readonly logger = new Logger(RunBriefingUseCase.name);

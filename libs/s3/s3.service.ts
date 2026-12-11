@@ -168,10 +168,6 @@ export class S3Service {
     }
   }
 
-  /**
-   * Overwrite semantics: plain PutObject, no existence check. Use
-   * uploadAudioFile for audio; this is the content-type-agnostic path.
-   */
   async uploadFile(
     bucketName: string,
     key: string,
@@ -200,9 +196,8 @@ export class S3Service {
   }
 
   /**
-   * Removes a single object. Scoped to the exact key passed in, so callers
-   * control the blast radius (never a prefix delete). S3 DeleteObject is
-   * idempotent: deleting a missing key still resolves successfully.
+   * S3 DeleteObject is idempotent: deleting a missing key still resolves
+   * successfully.
    */
   async deleteObject(bucketName: string, key: string): Promise<void> {
     try {

@@ -96,8 +96,6 @@ const QUEUE_TOKENS = [
             attempts: 3,
             backoff: { type: 'exponential', delay: 5000 },
             removeOnComplete: { count: 100 },
-            // Failed jobs are the dismissible strip on the transcriptions page,
-            // so they stay until the user removes them.
             removeOnFail: false,
           },
         });

@@ -21,19 +21,11 @@ export const writeJson = (filename: string, value: unknown): void => {
   );
 };
 
-// Opus writes and judges code: implement, review, decompose. Sonnet runs the
-// read-only explore and the implement-spec chain's builds, which opus reviews.
 export type ClaudeModel = 'claude-opus-5-5' | 'claude-sonnet-5-5';
 
-// The one agent every factory workflow runs, called with the model its step
-// needs. It authenticates with a Claude subscription. To bill the API
-// instead, pass ANTHROPIC_API_KEY here and in the workflow's env in place of
-// CLAUDE_CODE_OAUTH_TOKEN.
-//
 // With no `permissionMode`, Sandcastle runs the agent with its permission
 // checks skipped, so it can use any tool. Explore passes `dontAsk` instead:
-// Claude Code then denies every tool its settings.json does not allow, and
-// agent-explore.yml writes that allow list on its own runner (#409).
+// Claude Code then denies every tool its settings.json does not allow.
 export type ClaudePermissionMode = 'dontAsk';
 
 export const claudeAgent = (

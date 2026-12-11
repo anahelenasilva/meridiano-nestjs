@@ -135,7 +135,6 @@ export class BriefingGenerationService {
 
     this.logger.log('Analyzing clusters...');
     const clusterAnalyses: ClusterAnalysis[] = [];
-    // AI API rate-limit guard between cluster calls; skipped after the last cluster
     const { clusterAnalysisDelayMs } = this.configService.getProcessingConfig();
 
     for (let index = 0; index < clusterGroups.length; index++) {
