@@ -29,11 +29,9 @@ type PlayerResponse = {
   };
 };
 
-/**
- * youtube-transcript-plus takes the first caption track, and YouTube sorts
- * tracks by language name, so an auto-dubbed video can start with a dub. The
- * default audio track's first caption index points at the original language.
- */
+// youtube-transcript-plus takes the first caption track, and YouTube sorts
+// tracks by language name, so an auto-dubbed video can start with a dub. The
+// default audio track's first caption index points at the original language.
 export const fetchPlayerWithOriginalTrackFirst = async ({
   url,
   method,

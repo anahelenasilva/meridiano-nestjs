@@ -7,11 +7,6 @@ import {
 // midnight, so the fallback appends a time to read them as local midnight.
 const DATE_ONLY = /^\d{4}(-\d{2}){0,2}$/;
 
-/**
- * Parse relative time string (e.g., "11 hours ago", "2 days ago") into a Date
- * @param relativeTime - Relative time string from YouTube
- * @returns ISO date string or 'Unknown' if parsing fails
- */
 export function parseRelativeTime(relativeTime: string): string {
   if (!relativeTime || relativeTime === 'Unknown') {
     return 'Unknown';
@@ -21,7 +16,6 @@ export function parseRelativeTime(relativeTime: string): string {
     const now = new Date();
     const lowerTime = relativeTime.toLowerCase().trim();
 
-    // Match patterns like "11 hours ago", "2 days ago", "3 weeks ago", etc.
     const patterns = [
       { regex: /(\d+)\s*(second|seconds)\s*ago/i, unit: 'seconds' as const },
       { regex: /(\d+)\s*(minute|minutes)\s*ago/i, unit: 'minutes' as const },
@@ -40,7 +34,6 @@ export function parseRelativeTime(relativeTime: string): string {
       }
     }
 
-    // If no pattern matches, try to parse as a regular date
     const isDateOnly = DATE_ONLY.test(relativeTime);
     const parsed = new Date(
       isDateOnly ? `${relativeTime}T00:00` : relativeTime,

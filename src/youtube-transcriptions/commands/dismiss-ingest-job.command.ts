@@ -2,9 +2,6 @@ import { YOUTUBE_TRANSCRIPT_INGEST_QUEUE } from '@libs/queue';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { Queue } from 'bullmq';
 
-/**
- * Removes one failed ingest job so it stops showing in the failure strip.
- */
 @Injectable()
 export class DismissIngestJobCommand {
   constructor(

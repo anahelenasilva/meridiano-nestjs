@@ -18,7 +18,6 @@ describe('YoutubeTranscriptionsExtractionService', () => {
   let service: YoutubeTranscriptionsExtractionService;
   let app: INestApplication;
 
-  // Mock implementations
   const mockYouTubeService = mock<YouTubeService>();
   const mockTranscriptFetcher = mock<TranscriptFetcherService>();
   const mockStorageService = mock<StorageService>();
@@ -86,7 +85,6 @@ describe('YoutubeTranscriptionsExtractionService', () => {
 
   describe('extractChannelTranscripts', () => {
     it('should extract transcripts from a channel successfully', async () => {
-      // Arrange
       const mockChannel: YoutubeChannel = {
         id: '123',
         channelId: 'UC123',
@@ -148,10 +146,8 @@ describe('YoutubeTranscriptionsExtractionService', () => {
       mockStorageService.saveTranscript.mockResolvedValue(undefined);
       mockYoutubeChannelsService.getChannelById.mockResolvedValue(mockChannel);
 
-      // Act
       await service.extractChannelTranscripts(mockChannelConfig);
 
-      // Assert
       expect(mockYouTubeService.getChannelVideos).toHaveBeenNthCalledWith(
         1,
         mockChannelConfig,
@@ -161,7 +157,6 @@ describe('YoutubeTranscriptionsExtractionService', () => {
     });
 
     it('should throw error when no transcripts are successfully extracted', async () => {
-      // Arrange
       const mockChannelConfig: ChannelConfig = {
         channelId: 'UC123',
         databaseId: '123',
@@ -190,7 +185,6 @@ describe('YoutubeTranscriptionsExtractionService', () => {
         new Error('Transcript not available'),
       );
 
-      // Act & Assert
       await expect(
         service.extractChannelTranscripts(mockChannelConfig),
       ).rejects.toThrow(
@@ -201,7 +195,6 @@ describe('YoutubeTranscriptionsExtractionService', () => {
     });
 
     it('should continue processing when some videos fail', async () => {
-      // Arrange
       const mockChannelConfig: ChannelConfig = {
         channelId: 'UC123',
         channelName: 'Test Channel',
@@ -249,10 +242,8 @@ describe('YoutubeTranscriptionsExtractionService', () => {
         });
       mockStorageService.saveTranscript.mockResolvedValue(undefined);
 
-      // Act
       await service.extractChannelTranscripts(mockChannelConfig);
 
-      // Assert
       expect(mockTranscriptFetcher.fetch).toHaveBeenCalledTimes(2);
       expect(mockStorageService.saveTranscript).toHaveBeenCalledTimes(1);
     });
@@ -260,7 +251,6 @@ describe('YoutubeTranscriptionsExtractionService', () => {
 
   describe('extractAll', () => {
     it('should extract transcripts from all channels', async () => {
-      // Arrange
       const mockChannels = [
         {
           channelId: 'UC123',
@@ -303,16 +293,13 @@ describe('YoutubeTranscriptionsExtractionService', () => {
       });
       mockStorageService.saveTranscript.mockResolvedValue(undefined);
 
-      // Act
       const result = await service.extractAll(mockChannels);
 
-      // Assert
       expect(result).toEqual({ succeeded: 2, failed: 0 });
       expect(mockYouTubeService.getChannelVideos).toHaveBeenCalledTimes(2);
     });
 
     it('should continue when some channels fail', async () => {
-      // Arrange
       const mockChannels: ChannelConfig[] = [
         {
           channelId: 'UC123',
@@ -354,10 +341,8 @@ describe('YoutubeTranscriptionsExtractionService', () => {
       });
       mockStorageService.saveTranscript.mockResolvedValue(undefined);
 
-      // Act
       const result = await service.extractAll(mockChannels);
 
-      // Assert
       expect(result).toEqual({ succeeded: 1, failed: 1 });
       expect(mockYouTubeService.getChannelVideos).toHaveBeenCalledTimes(2);
       expect(mockStorageService.saveTranscript).toHaveBeenCalledTimes(1);
@@ -467,8 +452,6 @@ describe('YoutubeTranscriptionsExtractionService', () => {
       Object.assign(new Error(message), { code });
 
     beforeEach(() => {
-      // processSingleVideoUrl's tests stub addTranscription on the shared
-      // service instance.
       jest.restoreAllMocks();
     });
 

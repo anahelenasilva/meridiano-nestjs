@@ -55,7 +55,6 @@ import { ProcessTranscriptionFilesUseCase } from './usecases/process-transcripti
     YoutubeTranscriptionsInnertubeService,
     {
       provide: TranscriptFetcherService,
-      // Array order is the fallback order.
       useFactory: (
         alternative: YoutubeTranscriptionsAlternativeService,
         library: TranscriptService,

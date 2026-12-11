@@ -1,15 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { Innertube } from 'youtubei.js/web';
-import type { Helpers, YTNodes } from 'youtubei.js/web';
+import { Innertube, YTNodes } from 'youtubei.js/web';
 import { ChannelConfig } from '../../shared/types/channel';
 import { VideoMetadata } from '../../shared/types/video';
 import { parseRelativeTime } from '../helpers/parse-relative-time';
-
-// Compares the node's type string instead of calling is(YTNodes.Video),
-// because the jest youtubei.js mock has no YTNodes. The string is the one is()
-// uses.
-const isVideo = (node: Helpers.YTNode): node is YTNodes.Video =>
-  node.type === 'Video';
 
 @Injectable()
 export class YouTubeService {
@@ -88,7 +81,7 @@ export class YouTubeService {
       const videos = await channelData.getVideos();
 
       const videoMetadataList: VideoMetadata[] = videos.videos
-        .filter(isVideo)
+        .filter((node) => node.is(YTNodes.Video))
         .slice(0, maxVideos)
         .map((video) => ({
           channel: {

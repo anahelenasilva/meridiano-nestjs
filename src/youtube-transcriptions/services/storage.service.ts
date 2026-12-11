@@ -17,9 +17,6 @@ export class StorageService {
     this.outputDir = './transcripts';
   }
 
-  /**
-   * Ensure the output directory exists
-   */
   private async ensureOutputDirectory() {
     try {
       await fs.access(this.outputDir);
@@ -29,10 +26,6 @@ export class StorageService {
     }
   }
 
-  /**
-   * Generate a timestamp string for the filename
-   * @returns Formatted timestamp string (YYYYMMDD_HHMMSS)
-   */
   private generateTimestamp(): string {
     const now = new Date();
     const year = now.getFullYear();
@@ -45,11 +38,6 @@ export class StorageService {
     return `${year}${month}${day}_${hours}${minutes}${seconds}`;
   }
 
-  /**
-   * Save a video transcript to a JSON file
-   * @param channelId - The YouTube channel ID
-   * @param videoData - The video with transcript data
-   */
   async saveTranscript(channelId: string, videoData: VideoWithTranscript) {
     try {
       await this.ensureOutputDirectory();
@@ -73,11 +61,6 @@ export class StorageService {
     }
   }
 
-  /**
-   * Best-effort S3 backup of a just-written transcript file. Skips (with a
-   * warning) when the backup bucket is unconfigured, and never throws into the
-   * processing flow: a backup failure must not roll back a saved transcript.
-   */
   private async enqueueBackup(
     filePath: string,
     channelId: string,
@@ -101,11 +84,6 @@ export class StorageService {
     }
   }
 
-  /**
-   * Save multiple video transcripts at once
-   * @param channelId - The YouTube channel ID
-   * @param videosData - Array of videos with transcript data
-   */
   async saveTranscripts(channelId: string, videosData: VideoWithTranscript[]) {
     await this.ensureOutputDirectory();
 

@@ -2,9 +2,6 @@ import { estimateChatTokens } from '../../shared/helpers/token-estimation';
 import { TranscriptChunkingService } from './transcript-chunking.service';
 import { makeChunkingService } from './test-helpers';
 
-// Exact chunk output for small inputs. Token counts come from
-// estimateChatTokens: "One two." and "Three four." are 3 each, "One two. Three
-// four." is 5 and the three-sentence text is 8.
 describe('TranscriptChunkingService.splitIntoChunks', () => {
   let service: TranscriptChunkingService;
   let configService: ReturnType<typeof makeChunkingService>['configService'];

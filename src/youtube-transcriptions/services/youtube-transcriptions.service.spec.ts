@@ -12,7 +12,6 @@ describe('YoutubeTranscriptionsService', () => {
   let service: YoutubeTranscriptionsService;
   let app: INestApplication;
 
-  // Mock implementations
   const mockDatabaseService = mock<DatabaseService>();
   const mockNotesCleanupService = mock<NotesCleanupService>();
   const mockAudioFilesCleanupService = mock<AudioFilesCleanupService>();

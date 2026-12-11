@@ -53,7 +53,6 @@ export class YoutubeTranscriptionProcessor implements OnModuleInit {
           transcriptionId,
         );
 
-      // Check if chunking is needed
       if (this.transcriptChunkingService.needsChunking(transcriptText)) {
         console.log(
           `Transcript exceeds token limit, using chunked processing for ${transcriptionId}...`,
@@ -79,7 +78,6 @@ export class YoutubeTranscriptionProcessor implements OnModuleInit {
           `✓ Transcription ${transcriptionId} summary generated and saved successfully (Job ${job.id})`,
         );
 
-        // Generate audio if flag is enabled
         if (job.data.generateAudio) {
           await this.enqueueAudioGeneration(transcriptionId, summary);
         }
@@ -90,7 +88,6 @@ export class YoutubeTranscriptionProcessor implements OnModuleInit {
         };
       }
 
-      // Single-pass processing for short transcripts
       const basePrompt =
         this.configService.getTranscriptionSummaryPrompt(transcriptText);
       const summaryPrompt = buildFinalPrompt(
@@ -99,10 +96,6 @@ export class YoutubeTranscriptionProcessor implements OnModuleInit {
       );
 
       console.log(`Generating summary for transcription ${transcriptionId}...`);
-      // callChatOrThrow, not callChat: the null callChat returns on a provider
-      // error is indistinguishable from "no summary wanted", and reading it as
-      // the latter completed the job, spending none of BullMQ's attempts and
-      // leaving transcription_summary NULL with no failed job to show (#332).
       const summary = await this.aiService.callChatOrThrow(summaryPrompt);
 
       console.log(`Updating transcription ${transcriptionId} with summary...`);
@@ -115,7 +108,6 @@ export class YoutubeTranscriptionProcessor implements OnModuleInit {
         `✓ Transcription ${transcriptionId} summary generated and saved successfully (Job ${job.id})`,
       );
 
-      // Generate audio if flag is enabled
       if (job.data.generateAudio) {
         await this.enqueueAudioGeneration(transcriptionId, summary);
       }

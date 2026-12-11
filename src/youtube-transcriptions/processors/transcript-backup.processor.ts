@@ -45,8 +45,6 @@ export class TranscriptBackupProcessor
     const bucketName = this.configService.getTranscriptsBackupBucketName();
 
     if (!bucketName) {
-      // Guard against a job enqueued while configured, then run after the env
-      // var was removed. Nothing to back up to; fail terminally without retry.
       throw new Error(
         `TRANSCRIPTS_BACKUP_BUCKET_NAME is not set; cannot back up ${filePath} (key ${key})`,
       );
@@ -70,10 +68,9 @@ export class TranscriptBackupProcessor
       const errorMessage =
         error instanceof Error ? error.message : String(error);
 
-      // Re-throw on every attempt (including the last): BullMQ needs the throw to
-      // schedule retries and, once attempts are exhausted, to move the job into the
-      // retained failed set (removeOnFail: false) for later inspection. The throw is
-      // contained by the worker and never reaches the transcript processing flow.
+      // BullMQ retries a job, and moves it to the failed set after the last
+      // attempt, only when the processor throws:
+      // https://docs.bullmq.io/guide/retrying-failing-jobs
       throw new Error(
         `Failed to back up transcript ${filePath} to key ${key}: ${errorMessage}`,
       );

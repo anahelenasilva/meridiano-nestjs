@@ -13,13 +13,6 @@ import {
 import { Job, Queue, Worker } from 'bullmq';
 import { YoutubeTranscriptionsExtractionService } from '../services/youtube-transcriptions-extraction.service';
 
-/**
- * Drains the hand-picked video URLs queued by POST /api/youtube/transcriptions.
- * The whole ingest pipeline already lives in processSingleVideoUrl, so this
- * worker only moves the work off the request. Concurrency is 1 because YouTube
- * rate limits transcript fetching, which is why that method needs three
- * fallbacks in the first place.
- */
 @Injectable()
 export class YoutubeTranscriptIngestProcessor
   implements OnModuleInit, OnModuleDestroy

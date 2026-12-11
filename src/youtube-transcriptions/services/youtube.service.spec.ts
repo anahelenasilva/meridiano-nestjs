@@ -1,4 +1,4 @@
-import { Innertube } from 'youtubei.js/web';
+import { Innertube, YTNodes } from 'youtubei.js/web';
 import { ChannelConfig } from '../../shared/types/channel';
 import { YouTubeService } from './youtube.service';
 
@@ -20,15 +20,15 @@ const channel = {
   description: 'About the channel',
 };
 
-const video = (videoId: string, overrides: object = {}) => ({
-  type: 'Video',
-  video_id: videoId,
-  title: { text: `Title ${videoId}` },
-  published: { text: '1 hour ago' },
-  description: `About ${videoId}`,
-  thumbnails: [{ url: `https://img/${videoId}.jpg` }],
-  ...overrides,
-});
+const video = (videoId: string, overrides: object = {}) =>
+  Object.assign(new YTNodes.Video({}), {
+    video_id: videoId,
+    title: { text: `Title ${videoId}` },
+    published: { text: '1 hour ago' },
+    description: `About ${videoId}`,
+    thumbnails: [{ url: `https://img/${videoId}.jpg` }],
+    ...overrides,
+  });
 
 describe('YouTubeService', () => {
   beforeEach(() => {
@@ -69,9 +69,9 @@ describe('YouTubeService', () => {
 
     it('skips non-Video nodes without counting them toward maxVideos', async () => {
       channelReturns([
-        { type: 'ReelItem' },
+        new YTNodes.ReelItem({}),
         video('abc'),
-        { type: 'ShortsLockupView' },
+        new YTNodes.ShortsLockupView({}),
         video('def'),
       ]);
 
@@ -81,6 +81,27 @@ describe('YouTubeService', () => {
       });
 
       expect(videos.map((v) => v.videoId)).toEqual(['abc', 'def']);
+    });
+
+    it('returns an empty list when the channel has only non-Video nodes', async () => {
+      channelReturns([
+        new YTNodes.ReelItem({}),
+        new YTNodes.ShortsLockupView({}),
+      ]);
+
+      await expect(
+        new YouTubeService().getChannelVideos(channelConfig),
+      ).resolves.toEqual([]);
+    });
+
+    it('asks Innertube for English results from the US', async () => {
+      const create = channelReturns([]);
+
+      await new YouTubeService().getChannelVideos(channelConfig);
+
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ lang: 'en', location: 'US' }),
+      );
     });
 
     it('stops at maxVideos', async () => {

@@ -16,13 +16,6 @@ import type {
   TranscriptSource,
 } from './transcript-fetcher.service';
 
-/**
- * Fetch transcript XML from timedtext API
- *
- * @param captionUrl - The timedtext URL from caption tracks
- * @param proxyUrl - The proxy URL to use for the request (optional)
- * @param videoId - The video ID for error context
- */
 const fetchTimedTextXml = async (
   captionUrl: string,
   proxyUrl: string | undefined,
@@ -82,9 +75,7 @@ const fetchTimedTextXml = async (
   }
 };
 
-/**
- * Parse <p t="ms" d="ms">text</p> format (Android client)
- */
+// The Android client's timedtext: <p t="ms" d="ms">text</p>
 const parsePTagFormat = (xml: string): TranscriptItem[] => {
   const items: TranscriptItem[] = [];
   const pTagRegex = /<p\s+t="(\d+)"\s+d="(\d+)"[^>]*>([\s\S]*?)<\/p>/g;
@@ -107,9 +98,7 @@ const parsePTagFormat = (xml: string): TranscriptItem[] => {
   return items;
 };
 
-/**
- * Parse <text start="sec" dur="sec">text</text> format (alternative format)
- */
+// The other timedtext format: <text start="sec" dur="sec">text</text>
 const parseTextTagFormat = (xml: string): TranscriptItem[] => {
   const items: TranscriptItem[] = [];
   const textTagRegex =
@@ -133,10 +122,6 @@ const parseTextTagFormat = (xml: string): TranscriptItem[] => {
   return items;
 };
 
-/**
- * Parse timedtext XML into transcript items. Supports both the <p> format
- * (Android client) and the <text> format.
- */
 export const parseTimedTextXml = (xml: string): TranscriptItem[] => {
   const pItems = parsePTagFormat(xml);
   if (pItems.length > 0) {
@@ -145,9 +130,6 @@ export const parseTimedTextXml = (xml: string): TranscriptItem[] => {
   return parseTextTagFormat(xml);
 };
 
-/**
- * Decode common HTML entities in transcript text
- */
 const decodeHtmlEntities = (text: string): string =>
   text
     .replace(/&#39;/g, "'")
@@ -160,12 +142,8 @@ const decodeHtmlEntities = (text: string): string =>
       globalThis.String.fromCharCode(Number.parseInt(num, 10)),
     );
 
-/**
- * Picks the English caption track, preferring a manual one over ASR, then any
- * English variant, then whatever track comes first. youtubei.js types these
- * fields as required but copies them from the raw player response unchecked,
- * so the fields stay optional here.
- */
+// youtubei.js types these fields as required but copies them unchecked from
+// the player response: node_modules/youtubei.js/dist/src/parser/classes/PlayerCaptionsTracklist.js
 export const pickCaptionTrack = <
   T extends { language_code?: string; kind?: string },
 >(
@@ -177,11 +155,6 @@ export const pickCaptionTrack = <
   tracks.find((track) => track.language_code?.startsWith('en')) ??
   tracks[0];
 
-/**
- * Transcript source that asks Innertube's WEB client for caption track URLs,
- * then fetches the timedtext XML directly. Needs no YouTube API key, and is
- * the only source that honors a proxy.
- */
 @Injectable()
 export class YoutubeTranscriptionsInnertubeService implements TranscriptSource {
   readonly method = 'innertube';

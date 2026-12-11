@@ -31,11 +31,6 @@ export class TranscriptFetchError extends Error {
   }
 }
 
-/**
- * Fetches a transcript by trying each source in order until one returns a
- * non-empty transcript. The module wires the order; see
- * youtube-transcriptions.module.ts.
- */
 export class TranscriptFetcherService {
   private readonly logger = new Logger(TranscriptFetcherService.name);
 

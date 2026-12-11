@@ -1,9 +1,6 @@
 import { ChannelIdentity, resolveChannelIds } from './resolve-channel-ids';
 
 describe('resolveChannelIds', () => {
-  // Mirrors the real split-channel data: Augusto Galego and PewDiePie each have
-  // transcriptions stored under both their internal UUID and their external
-  // YouTube id.
   const augustoInternal = '11111111-1111-1111-1111-111111111111';
   const pewdiepieInternal = '22222222-2222-2222-2222-222222222222';
   const theoInternal = '33333333-3333-3333-3333-333333333333';

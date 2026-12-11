@@ -135,7 +135,6 @@ describe('GetYoutubeTranscriptionByIdQuery', () => {
       created_at: new Date('2026-05-17T12:00:00.000Z'),
       updated_at: new Date('2026-05-17T12:05:00.000Z'),
     });
-    // The embedded shape must not leak ownership internals.
     expect(result?.transcription.note).not.toHaveProperty('user_id');
     expect(result?.transcription.note).not.toHaveProperty('source_id');
     expect(result?.transcription.note).not.toHaveProperty('source_type');
