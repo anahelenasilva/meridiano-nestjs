@@ -39,6 +39,7 @@ describe('readBuildCommit', () => {
     writeFileSync(file, JSON.stringify({ commit: SHA256 }));
 
     expect(readBuildCommit(file, logger)).toBe(SHA256);
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it('returns null without a warning when the build had no git history', () => {
