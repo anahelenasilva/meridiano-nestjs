@@ -27,6 +27,9 @@ every piece of data the site returned (titles, text, names, counts, ids) out.
    user of the API or the frontend would notice: every `## Done when` item
    that names a request, and every route the diff changes. Pick the matching
    recipe in `.claude/skills/verify-meridiano-api/features/` when there is one.
+   A recipe is written for a local instance: its writes, paid jobs and
+   rate-limit fills follow the rules in step 2, and its `sql.sh` steps do not
+   apply.
    A change with nothing a user can notice (tests, docs, CI, a refactor with
    the same responses) has an empty list. Done when every changed route and
    every request item is on the list or has a reason it is not.
@@ -36,9 +39,13 @@ every piece of data the site returned (titles, text, names, counts, ids) out.
    - A write is allowed only on the live-check user's own data (notes and
      bookmarks), and only when a check needs it. Undo it through the
      API in the same run, and read again to prove it is gone.
-   - Global data (articles, briefings, profiles, channels, categories, feeds, audio)
-     belongs to Ana: read it, never write it. A check that needs such a write
-     is skipped, with that reason, in the summary.
+   - Global data (articles, article actions, briefings, profiles, channels,
+     categories, feeds, audio, YouTube transcriptions) belongs to Ana: read it,
+     never write it. A check that needs such a write is skipped, with that
+     reason, in the summary.
+   - `POST /api/feedback` opens a public GitHub issue, and filling a rate
+     limit can block other clients of the site until it resets, so the rule
+     above skips both.
    - Briefing generation and article processing write shared data, so the
      rule above skips them. Ask calls a paid AI provider: run it only when the
      diff changes it.
