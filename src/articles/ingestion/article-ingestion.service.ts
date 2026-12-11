@@ -92,7 +92,7 @@ export class ArticleIngestionService {
       const result = await this.aiService.callChatOrThrow(
         articleSourceExtractionPrompt + rawArticle.content.substring(0, 2000),
       );
-      return result.trim() || 'Unknown';
+      return result.trim();
     } catch (error) {
       this.logger.warn(
         `Source extraction failed for article ${rawArticle.title} (${rawArticle.url}): ${error instanceof Error ? error.message : String(error)}`,

@@ -69,10 +69,6 @@ export class BriefingGenerationService {
     const clusterAnalysis =
       await this.aiService.callChatOrThrow(analysisPrompt);
 
-    if (!clusterAnalysis) {
-      return null;
-    }
-
     if (
       clusterAnalysis.toLowerCase().includes('unrelated') &&
       clusterArticles.length <= 2
@@ -188,12 +184,6 @@ export class BriefingGenerationService {
     const finalBriefMarkdown =
       await this.aiService.callChatOrThrow(briefSynthesisPrompt);
 
-    if (!finalBriefMarkdown) {
-      const error = 'Could not synthesize final brief.';
-      this.logger.warn(`Brief Generation Failed [${feedProfile}]: ${error}`);
-      return { success: false, error };
-    }
-
     try {
       const briefingId = await this.briefingsService.saveBrief(
         finalBriefMarkdown,
@@ -263,15 +253,10 @@ export class BriefingGenerationService {
 
     const briefContent = await this.aiService.callChatOrThrow(briefPrompt);
 
-    if (!briefContent) {
-      return { success: false, error: 'Failed to generate brief content' };
-    }
-
     let customTitle: string | undefined;
     try {
       const titlePrompt = `Give this briefing a short title (max 8 words): \n\n${briefContent.slice(0, 500)}`;
-      customTitle =
-        (await this.aiService.callChatOrThrow(titlePrompt)) || undefined;
+      customTitle = await this.aiService.callChatOrThrow(titlePrompt);
     } catch (error) {
       this.logger.warn(
         `Custom brief title generation failed for [${feedProfile}]: ${error instanceof Error ? error.message : String(error)}`,
@@ -283,7 +268,7 @@ export class BriefingGenerationService {
         briefContent,
         articleIds,
         feedProfile,
-        { isCustom: true, customTitle: customTitle || undefined },
+        { isCustom: true, customTitle },
       );
 
       return {

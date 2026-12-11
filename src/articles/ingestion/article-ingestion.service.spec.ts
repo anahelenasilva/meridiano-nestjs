@@ -170,24 +170,6 @@ describe('ArticleIngestionService', () => {
       );
     });
 
-    it('falls back to "Unknown" for markdown when AI returns empty string', async () => {
-      aiService.callChatOrThrow.mockResolvedValue('   ');
-
-      await service.ingest(makeInput({ source: { type: 'markdown' } }));
-
-      expect(articlesService.addArticle).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        expect.any(Date),
-        'Unknown',
-        expect.any(String),
-        expect.any(String),
-        undefined,
-        undefined,
-        undefined,
-      );
-    });
-
     it('uses feed name for sitemap source', async () => {
       await service.ingest(
         makeInput({ source: { type: 'sitemap', feedName: 'Claude Blog' } }),

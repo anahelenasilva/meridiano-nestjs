@@ -65,14 +65,6 @@ describe('DigestArticleSelectorService', () => {
       expect(prompt).toContain('Focus on AI and cloud infrastructure');
     });
 
-    it('returns empty array when AI returns an empty reply', async () => {
-      mockAiService.callChatOrThrow.mockResolvedValue('');
-
-      await expect(service.selectTopArticles([makeArticle()])).resolves.toEqual(
-        [],
-      );
-    });
-
     it('rejects with the provider error when the chat call fails', async () => {
       const providerError = new Error('503 Service Unavailable');
       mockAiService.callChatOrThrow.mockRejectedValue(providerError);
