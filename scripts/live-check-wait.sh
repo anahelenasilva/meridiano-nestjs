@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Waits until the live site runs a commit, or a newer commit that contains it.
+#
+#   scripts/live-check-wait.sh <sha> <base-url>
+#
+# The live-check workflow runs it right after a merge to main. The Pi deploys
+# only the newest commit on main, so when two merges land close together the
+# older one is never live on its own: a live commit that has <sha> as an
+# ancestor counts. Polls GET /api/health every LIVE_CHECK_POLL_SECONDS (30) for
+# at most LIVE_CHECK_WAIT_SECONDS (1200). Prints the live commit and exits 0. It
+# exits 1 at the limit when the site answered with an older commit (the deploy
+# failed and the Pi rolled back, deploy/deploy.sh), or exits 2 when the site
+# never answered at all (the tailnet or the site is down, not the deploy).
+set -euo pipefail
+
+sha="${1:?usage: live-check-wait.sh <sha> <base-url>}"
+base_url="${2:?usage: live-check-wait.sh <sha> <base-url>}"
+poll="${LIVE_CHECK_POLL_SECONDS:-30}"
+deadline=$(($(date +%s) + ${LIVE_CHECK_WAIT_SECONDS:-1200}))
+
+contains_sha() {
+  local live="$1"
+  [ "$live" = "$sha" ] && return 0
+  git cat-file -e "$live^{commit}" 2>/dev/null || git fetch --quiet origin main || return 1
+  git merge-base --is-ancestor "$sha" "$live" 2>/dev/null
+}
+
+last=''
+while [ "$(date +%s)" -lt "$deadline" ]; do
+  live="$(curl -fsS --max-time 10 "$base_url/api/health" 2>/dev/null | jq -r '.commit // empty' 2>/dev/null || true)"
+  if [ -n "$live" ]; then
+    last="$live"
+    if contains_sha "$live"; then
+      echo "$live"
+      exit 0
+    fi
+  fi
+  echo "live-check-wait: live commit is '${live:-no answer}', waiting for $sha" >&2
+  sleep "$poll"
+done
+
+if [ -z "$last" ]; then
+  echo "live-check-wait: $base_url/api/health never answered in ${LIVE_CHECK_WAIT_SECONDS:-1200}s" >&2
+  exit 2
+fi
+echo "live-check-wait: $sha was not live after ${LIVE_CHECK_WAIT_SECONDS:-1200}s; the site last ran '$last'" >&2
+exit 1

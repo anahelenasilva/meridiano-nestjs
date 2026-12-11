@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Logs the live-check user in on the live site and calls a fixed set of read
+# routes. No AI, so the live-check workflow runs it on every merge.
+#
+#   VERIFY_EMAIL=... VERIFY_PASSWORD=... scripts/live-check-smoke.sh <base-url> <report.json>
+#
+# Writes <report.json> in the shape of
+# .sandcastle/agent-workflows/live-check/report-schema.ts, so the workflow
+# files its failures the same way it files the agent's. Exits 1 when a call
+# fails. Prints VERIFY_RUN=... for the agent step to reuse the login.
+set -euo pipefail
+
+base_url="${1:?usage: live-check-smoke.sh <base-url> <report.json>}"
+report="${2:?usage: live-check-smoke.sh <base-url> <report.json>}"
+S="$(git rev-parse --show-toplevel)/.claude/skills/verify-meridiano-api/scripts"
+
+attach_out="$("$S/attach.sh" "$base_url")"
+echo "$attach_out" >&2
+export VERIFY_RUN="${attach_out##*VERIFY_RUN=}"
+
+failures='[]'
+fail() {
+  failures="$(jq -c --arg t "$1" --arg r "$2" --arg e "$3" --arg a "$4" \
+    '. + [{title: $t, request: $r, expected: $e, actual: $a}]' <<<"$failures")"
+}
+
+# The frontend page, with no login.
+code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base_url/")"
+[ "$code" = 200 ] || fail "The live site's home page loads again" "GET /" "200" "$code"
+
+if "$S/login.sh" >&2; then
+  # Read routes the frontend opens first. Each is GET with the test user's JWT.
+  # A failure reports the status only: the repo is public, and a body holds
+  # Ana's data.
+  for path in \
+    '/api/articles?perPage=1&archive_scope=all' \
+    '/api/articles/lean' \
+    '/api/briefings' \
+    '/api/bookmarks/count' \
+    '/api/profiles' \
+    '/api/ask/models' \
+    '/api/youtube/channels' \
+    '/api/youtube/categories' \
+    '/api/youtube/transcriptions/lean'; do
+    if ! EXPECT=200 "$S/api.sh" smoke GET "$path" >/dev/null 2>"$VERIFY_RUN/last-err"; then
+      fail "GET ${path%%\?*} returns 200 on the live site again" "GET $path" "200" \
+        "$(grep -oE 'HTTP [0-9]+' "$VERIFY_RUN/last-err" | head -n1 || echo 'no answer')"
+    fi
+  done
+else
+  fail "The live-check user can log in on the live site again" "POST /api/auth/login" "201" \
+    "login.sh failed, see the workflow log"
+fi
+
+jq -n --argjson f "$failures" \
+  '{verdict: (if ($f | length) == 0 then "pass" else "fail" end),
+    frontend_checked: false,
+    summary: "Smoke check: the home page and 9 read routes as the live-check user.",
+    failures: $f}' >"$report"
+
+echo "VERIFY_RUN=$VERIFY_RUN"
+[ "$failures" = '[]' ]

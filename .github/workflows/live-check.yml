@@ -1,0 +1,363 @@
+name: Live Check After A Merge
+
+# The software factory's check on the live site.
+#
+# WHAT TRIGGERS IT
+#   Every push to main, so every merge. The Pi deploys main on its own
+#   (deploy/README.md); this workflow waits for that deploy, then checks the
+#   live site as a real user would.
+#
+# WHAT IT DOES
+#   1. Joins the tailnet as an ephemeral `tag:ci` node. The tailnet policy lets
+#      `tag:ci` reach only `svc:meridiano` on port 443.
+#   2. Waits until GET /api/health reports the merged commit, or a newer one
+#      that contains it (scripts/live-check-wait.sh), for at most 20 minutes.
+#   3. Smoke check, no AI: logs in as the live-check user and calls a fixed set
+#      of read routes (scripts/live-check-smoke.sh).
+#   4. When the smoke check passes, an agent checks what this merge changed:
+#      the API through the verify-meridiano-api helpers, and the frontend in a
+#      browser when the change touches a route the frontend calls
+#      (.sandcastle/agent-workflows/live-check/).
+#   5. The file job turns each failure into an issue labelled `live-check` and
+#      `agent:implement`, so the implementer starts on the fix right away.
+#
+# TWO JOBS, ONE TOKEN
+#   `check` runs the agent and holds no token that can write to GitHub.
+#   `file` runs no agent and holds FACTORY_PAT. A label applied with the
+#   built-in token starts no workflow, so `agent:implement` needs the PAT.
+#
+# WHEN IT DOES NOT FILE FOR THE IMPLEMENTER
+#   - The merge never went live. The Pi rolled it back, and the reason is in
+#     `journalctl -u meridiano-deploy` on the Pi, which no agent can read. The
+#     issue gets `live-check` only, for Ana.
+#   - The check itself broke (the site never answered, an agent error, a
+#     timeout). Same: `live-check` only.
+#   - The merge closed an issue that a live check filed. A failure then gets
+#     `agent:blocked` instead of `agent:implement`, so a fix that does not fix
+#     anything cannot loop.
+#   - A failure is outside the shape report-schema.ts allows. The agent read
+#     the merged PR's text, so an odd report goes to a person: `agent:blocked`.
+#   - An open `live-check` issue already covers the same request (a hidden
+#     marker in its body). The run comments there instead of filing again.
+#
+# WHAT STAYS PRIVATE
+#   The repo is public, so its logs, artifacts and issues are too. The agent
+#   logs to a file on the runner, nothing is uploaded, the file job prints
+#   only the verdict, and a failure names the request and status with no
+#   response data.
+#
+# WHAT IT NEEDS
+#   secrets.TS_OAUTH_CLIENT_ID, secrets.TS_OAUTH_SECRET - a Tailscale OAuth
+#     client with the writable auth_keys scope and the tag `tag:ci`.
+#   secrets.LIVE_CHECK_EMAIL, secrets.LIVE_CHECK_PASSWORD - the live-check
+#     user on the live database.
+#   secrets.CLAUDE_CODE_OAUTH_TOKEN, secrets.FACTORY_PAT - as the other
+#     factory workflows.
+
+on:
+  push:
+    branches: [main]
+
+# One check at a time, in merge order, and none dropped: `queue: max` keeps
+# every waiting run instead of only the newest.
+concurrency:
+  group: live-check
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    permissions:
+      contents: read # the checkout and the diff
+      pull-requests: read # the merged PR
+      issues: read # the issue it closes
+
+    outputs:
+      pr: ${{ steps.change.outputs.pr }}
+      loop: ${{ steps.change.outputs.loop }}
+      live: ${{ steps.wait.outputs.live }}
+      wait: ${{ steps.wait.outputs.code }}
+      report: ${{ steps.report.outputs.json }}
+
+    env:
+      GH_REPO: ${{ github.repository }}
+      LIVE_URL: https://meridiano.tail53ca3a.ts.net
+      SHA: ${{ github.sha }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Read the change
+        id: change
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/live-check
+          git diff "$SHA^" "$SHA" > /tmp/live-check/diff.patch
+
+          # The PR this push merged, not any PR that happens to hold the commit.
+          pr="$(gh api "repos/$GH_REPO/commits/$SHA/pulls" \
+            --jq "[.[] | select(.merge_commit_sha == \"$SHA\")][0].number // empty")"
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          if [ -z "$pr" ]; then
+            printf '# Direct push to main, no pull request\n\n%s\n' "$(git log -1 --format=%B "$SHA")" \
+              > /tmp/live-check/change.md
+            echo "loop=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          gh pr view "$pr" --json title,body --jq '"# \(.title)\n\n\(.body)"' > /tmp/live-check/change.md
+
+          # Each closed issue's `## Done when`, unless the app's feedback box
+          # filed it: that text comes from app users, and this agent holds a
+          # login. Any closed `live-check` issue makes this merge a fix from
+          # the live check, which arms the loop guard in the file job.
+          loop=false
+          for issue in $(gh pr view "$pr" --json closingIssuesReferences --jq '.closingIssuesReferences[].number'); do
+            labels="$(gh issue view "$issue" --json labels --jq '[.labels[].name]')"
+            if jq -e 'index("live-check")' <<<"$labels" >/dev/null; then loop=true; fi
+            if ! jq -e 'index("feedback")' <<<"$labels" >/dev/null; then
+              { printf '\n\n# Issue #%s\n\n' "$issue"
+                gh issue view "$issue" --json body --jq .body \
+                  | awk '/^## Done when/{on=1} on && /^## / && !/^## Done when/{on=0} on'
+              } >> /tmp/live-check/change.md
+            fi
+          done
+          echo "loop=$loop" >> "$GITHUB_OUTPUT"
+
+      - name: Join the tailnet
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Wait for the deploy
+        id: wait
+        # code 1: the site kept an older commit, so the deploy failed.
+        # code 2: the site never answered, so the tailnet or the site is down.
+        run: |
+          set -uo pipefail
+          live="$(scripts/live-check-wait.sh "$SHA" "$LIVE_URL")"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          echo "live=$live" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke check
+        id: smoke
+        if: steps.wait.outputs.live != ''
+        env:
+          VERIFY_EMAIL: ${{ secrets.LIVE_CHECK_EMAIL }}
+          VERIFY_PASSWORD: ${{ secrets.LIVE_CHECK_PASSWORD }}
+          VERIFY_EVIDENCE_ROOT: ${{ runner.temp }}/evidence
+        run: |
+          set -uo pipefail
+          out="$(scripts/live-check-smoke.sh "$LIVE_URL" "$RUNNER_TEMP/smoke.json")"
+          code=$?
+          echo "$out"
+          echo "VERIFY_RUN=${out##*VERIFY_RUN=}" >> "$GITHUB_ENV"
+          echo "passed=$([ "$code" = 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js
+        if: steps.smoke.outputs.passed == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Install pnpm
+        if: steps.smoke.outputs.passed == 'true'
+        uses: pnpm/action-setup@v2
+        with:
+          version: 11
+          run_install: false
+
+      - name: Install dependencies
+        if: steps.smoke.outputs.passed == 'true'
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          npm install -g @anthropic-ai/claude-code
+          # The frontend, for the agent to read and, when the change touches
+          # it, to open in a browser. Public, so no token. Installed here,
+          # where no secret is in the environment for its install scripts.
+          git clone --depth 1 https://github.com/anahelenasilva/meridiano-frontend "$RUNNER_TEMP/frontend"
+          pnpm --dir "$RUNNER_TEMP/frontend" install --frozen-lockfile
+
+      - name: Check the change
+        if: steps.smoke.outputs.passed == 'true'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          OUTPUT_DIR: ${{ runner.temp }}
+          FRONTEND_DIR: ${{ runner.temp }}/frontend
+          VERIFY_EVIDENCE_ROOT: ${{ runner.temp }}/evidence
+          VERIFY_EMAIL: ${{ secrets.LIVE_CHECK_EMAIL }}
+          VERIFY_PASSWORD: ${{ secrets.LIVE_CHECK_PASSWORD }}
+          E2E_USERNAME: ${{ secrets.LIVE_CHECK_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.LIVE_CHECK_PASSWORD }}
+        run: pnpm exec tsx .sandcastle/agent-workflows/live-check/live-check.ts
+
+      - name: Hand the report to the file job
+        id: report
+        if: steps.wait.outputs.live != ''
+        env:
+          SMOKE_PASSED: ${{ steps.smoke.outputs.passed }}
+        run: |
+          set -euo pipefail
+          # A failed smoke check is the report. Otherwise the agent's is.
+          if [ "$SMOKE_PASSED" = true ]; then
+            report="$RUNNER_TEMP/report.json"
+          else
+            report="$RUNNER_TEMP/smoke.json"
+          fi
+          echo "json=$(jq -c . "$report")" >> "$GITHUB_OUTPUT"
+
+      # No artifact and no agent log in the job output: the evidence and the
+      # log hold Ana's live data, and a public repo's artifacts and logs are
+      # public. Both stay on the runner, which GitHub discards.
+
+  file:
+    needs: check
+    if: always() && needs.check.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # No checkout and no agent. This job writes with FACTORY_PAT, and it is
+    # the only job that can.
+    permissions: {}
+
+    env:
+      GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      SHA: ${{ github.sha }}
+
+    steps:
+      - name: File the failures
+        id: file
+        env:
+          # Through env, never pasted into the script: the report was written
+          # by an agent.
+          CHECK_RESULT: ${{ needs.check.result }}
+          PR: ${{ needs.check.outputs.pr }}
+          LOOP: ${{ needs.check.outputs.loop }}
+          LIVE: ${{ needs.check.outputs.live }}
+          REPORT: ${{ needs.check.outputs.report }}
+          WAIT: ${{ needs.check.outputs.wait }}
+        run: |
+          set -euo pipefail
+          gh label create "live-check" --color 0E8A16 \
+            --description "The live check after a merge found this on the live site" || true
+
+          change="${PR:+#$PR}"
+          change="${change:-commit ${SHA:0:12}}"
+
+          # Opens a `live-check` issue, or comments on the open one that
+          # carries the same key. The key is a hidden marker in the body, so a
+          # failure the agent words differently next time still lands on one
+          # issue. $1 key, $2 title, $3 body file, $4 extra label or empty.
+          file_issue() {
+            local marker="<!-- live-check: $1 -->" existing
+            printf '\n%s\n' "$marker" >> "$3"
+            existing="$(gh issue list --state open --label live-check --limit 100 --json number,body \
+              | jq -r --arg m "$marker" '.[] | select(.body | contains($m)) | .number' | head -n1)"
+            if [ -n "$existing" ]; then
+              gh issue comment "$existing" --body-file "$3"
+              echo "Commented on #$existing"
+            else
+              gh issue create --title "$2" --body-file "$3" --label live-check ${4:+--label "$4"}
+            fi
+          }
+
+          if [ "$CHECK_RESULT" = success ] && [ -z "$LIVE" ] && [ "$WAIT" = 1 ]; then
+            printf '%s\n' \
+              "The live check after $change never saw ${SHA:0:12} on the live site: \`GET /api/health\` kept reporting an older commit for 20 minutes." \
+              "" \
+              "The Pi most likely failed the deploy and rolled back. The reason is in \`journalctl -u meridiano-deploy\` on the Pi." \
+              "" \
+              "Run: $RUN_URL" > /tmp/body.md
+            file_issue "deploy" "${SHA:0:12} goes live on the Pi" /tmp/body.md ""
+            echo "outcome=ana" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Every other way the check job can end without a report: the site
+          # never answered (WAIT=2: the tailnet or the site is down), the
+          # agent or a step broke, or GitHub dropped an output that held a
+          # secret.
+          if [ "$CHECK_RESULT" != success ] || [ -z "$REPORT" ]; then
+            reason="the check job ended as $CHECK_RESULT"
+            [ "$WAIT" = 2 ] && reason="the site never answered \`GET /api/health\`, so the tailnet or the site is down"
+            printf '%s\n' \
+              "The live check after $change did not finish: $reason. Nothing on the live site was checked." \
+              "" \
+              "Run: $RUN_URL" > /tmp/body.md
+            file_issue "broken" "The live check runs to the end again" /tmp/body.md ""
+            echo "outcome=ana" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+          printf '%s' "$REPORT" > /tmp/report.json
+          count="$(jq '.failures | length' /tmp/report.json)"
+          # Only the count: the summary is the agent's text, and this log is
+          # public.
+          echo "Verdict: $(jq -r .verdict /tmp/report.json), $count failures"
+          if [ "$count" -eq 0 ]; then
+            echo "outcome=pass" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # The agent read text from the merged PR, so its failures go to the
+          # implementer only when they have the shape report-schema.ts allows.
+          label=agent:implement
+          [ "$LOOP" = true ] && label=agent:blocked
+          if ! jq -e '.failures | all(
+                (.request | test("^((GET|POST|PUT|PATCH|DELETE|HEAD) |page )/\\S*$"))
+                and (.title | length) <= 120
+                and (.expected | length) <= 500
+                and (.actual | length) <= 500)' /tmp/report.json >/dev/null; then
+            echo "The report has a failure outside the allowed shape, so no agent picks these up."
+            label=agent:blocked
+          fi
+
+          for i in $(seq 0 $((count - 1))); do
+            jq -r --argjson i "$i" --arg change "$change" --arg sha "${SHA:0:12}" --arg run "$RUN_URL" '
+              .failures[$i] as $f
+              | "The live check after \($change) (commit \($sha)) found this on the live site.\n\n"
+              + "- **Request:** \($f.request)\n"
+              + "- **Expected:** \($f.expected)\n"
+              + "- **Actual:** \($f.actual)\n\n"
+              + "Run: \($run)\n\n"
+              + "## Done when\n"
+              + "- [ ] A spec under `test/` makes `\($f.request)` and expects \($f.expected)\n"
+              + "- [ ] The live check after the fix merges passes on `\($f.request)`\n"
+            ' /tmp/report.json > /tmp/body.md
+            file_issue "$(jq -r --argjson i "$i" '.failures[$i].request' /tmp/report.json)" \
+              "$(jq -r --argjson i "$i" '.failures[$i].title' /tmp/report.json)" /tmp/body.md "$label"
+          done
+          echo "outcome=$([ "$label" = agent:implement ] && echo implement || echo ana)" >> "$GITHUB_OUTPUT"
+
+      - name: Post to the factory board
+        # One line on Vercel Board's meridiano/factory channel when the check
+        # did not pass. needs=ana when no agent picks it up on its own. See
+        # README, Software factory. Board is experimental, so it never turns a
+        # run red.
+        if: always() && steps.file.outputs.outcome != 'pass'
+        continue-on-error: true
+        working-directory: ${{ runner.temp }}
+        env:
+          BOARD_TOKEN: ${{ secrets.BOARD_TOKEN }}
+          OUTCOME: ${{ steps.file.outputs.outcome }}
+        run: |
+          needs=()
+          [ "$OUTCOME" = implement ] || needs=(--label needs=ana)
+          npx --yes vercel@66.6.0 board post meridiano/factory \
+            "live check ${SHA:0:12}: ${OUTCOME:-failed}. ${RUN_URL}" \
+            --as factory-live-check --label "status=${OUTCOME:-failed}" "${needs[@]}" \
+            --idempotency-key "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-live-check"
