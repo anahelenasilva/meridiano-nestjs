@@ -411,7 +411,8 @@ describe('YouTube Transcriptions list (e2e)', () => {
     });
 
     // Express matches routes in declaration order, so `jobs/:jobId` must be
-    // declared before `:id`, whose ParseUUIDPipe would 400 this id.
+    // declared before `:id`, whose ParseUUIDPipe would 400 this id
+    // (https://expressjs.com/en/guide/routing.html).
     it('routes a composite job id to the dismiss handler', async () => {
       const jobId = `${augustoInternalId}__abc123`;
       dismissIngestJobCommand.execute.mockResolvedValue({ dismissed: true });

@@ -44,8 +44,8 @@ describe('GET /api/audio (e2e)', () => {
   };
 
   beforeAll(async () => {
-    // Without keys the AWS SDK falls back to its credential chain, whose
-    // dynamic import() Jest's VM rejects. Presigned URLs sign locally.
+    // Presigning signs locally but still needs credentials, so dummy keys
+    // work (@aws-sdk/credential-provider-node/dist-cjs/index.js).
     originalEnv = process.env;
     process.env = {
       ...originalEnv,
