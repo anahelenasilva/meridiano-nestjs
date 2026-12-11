@@ -256,7 +256,10 @@ jobs:
           else
             report="$RUNNER_TEMP/smoke.json"
           fi
-          echo "json=$(jq -c . "$report")" >> "$GITHUB_OUTPUT"
+          # Assigned first, so `set -e` stops on a missing or broken report
+          # instead of handing on an empty one, as in the change step.
+          json="$(jq -c . "$report")"
+          echo "json=$json" >> "$GITHUB_OUTPUT"
 
       # No artifact and no agent log in the job output: the evidence and the
       # log hold Ana's live data, and a public repo's artifacts and logs are
@@ -347,7 +350,8 @@ jobs:
           count="$(jq '.failures | length' "$RUNNER_TEMP/report.json")"
           # Only the count: the summary is the agent's text, and this log is
           # public.
-          echo "Verdict: $(jq -r .verdict "$RUNNER_TEMP/report.json"), $count failures"
+          verdict="$(jq -r .verdict "$RUNNER_TEMP/report.json")"
+          echo "Verdict: $verdict, $count failures"
           if [ "$count" -eq 0 ]; then
             echo "outcome=pass" >> "$GITHUB_OUTPUT"
             exit 0

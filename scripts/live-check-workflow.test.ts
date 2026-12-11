@@ -543,6 +543,15 @@ jq -r "$filter" '${data}'/"$file"
     assert.doesNotMatch(result.output, /^loop=/m);
   });
 
+  it('the report step fails when the agent wrote no report, so the broken-check issue names a failed check job', () => {
+    const result = runStep(dir, 'Hand the report to the file job', {
+      SMOKE_PASSED: 'true',
+    });
+
+    assert.notEqual(result.status, 0);
+    assert.doesNotMatch(result.output, /^json=/m);
+  });
+
   it('the smoke step records passed=false when the smoke check fails', () => {
     stubScript(dir, 'live-check-smoke.sh', 'VERIFY_RUN=/tmp/run', 1);
 
