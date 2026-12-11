@@ -22,7 +22,6 @@ export class DatabaseModule implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   async onModuleInit() {
-    // Run migrations automatically on startup for PostgreSQL
     try {
       console.log('Running pending migrations...');
       await this.dataSource.runMigrations({
@@ -31,8 +30,9 @@ export class DatabaseModule implements OnModuleInit, OnModuleDestroy {
       console.log('Migrations completed successfully');
     } catch (error) {
       console.error('Error running migrations:', error);
-      // Don't throw - allow app to start even if migrations fail
-      // This is useful for development when tables might already exist
+      // Starting on a schema that does not match the entities fails later, on
+      // the first query that touches it; failing boot shows the cause in the deploy.
+      throw error;
     }
 
     await this.databaseService.initDb();
