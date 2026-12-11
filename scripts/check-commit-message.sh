@@ -6,10 +6,19 @@
 #
 # .githooks/commit-msg runs it on every commit, and PR Title runs it on the PR
 # title, which becomes the squash commit on main. Git's own merge, revert,
-# fixup! and squash! messages pass.
+# fixup!, squash! and amend! messages pass.
+#
+# Git runs commit-msg before it strips the message, so blank lines and `#`
+# comments above the subject (from a commit.template) are skipped here, as git
+# skips them when it records the commit.
 set -uo pipefail
 
-first_line="$(head -n 1 "$1")"
+if [ ! -r "${1:-}" ]; then
+  echo "Usage: bash scripts/check-commit-message.sh <file holding the message>" >&2
+  exit 2
+fi
+
+first_line="$(grep -v -m 1 -E '^[[:space:]]*(#|$)' "$1")"
 types='feat|fix|refactor|perf|test|docs|chore|build|ci|style|revert'
 
 if printf '%s' "$first_line" | grep -qE "^(${types})(\([a-z0-9._/-]+\))?!?: [^ ]"; then
