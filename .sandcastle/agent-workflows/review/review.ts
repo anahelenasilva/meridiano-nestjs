@@ -57,6 +57,8 @@ const verdict = fs.existsSync(VERDICT)
 fs.writeFileSync(VERDICT, addLeftFindings(verdict, posted, dropped));
 
 // The request body for POST /repos/{owner}/{repo}/pulls/{n}/reviews.
+// agent-review.yml tells these findings from a person's comments by the
+// start of `body`, so change both together.
 writeJson('review-comments.json', {
   commit_id: git('rev-parse', 'HEAD').trim(),
   event: 'COMMENT',

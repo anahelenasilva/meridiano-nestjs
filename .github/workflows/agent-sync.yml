@@ -1,0 +1,325 @@
+name: Agent - Merge Main Into Open Pull Requests
+
+# Keeps the factory's open pull requests current with main, so Ana only
+# reads and merges them on GitHub.
+#
+# WHAT TRIGGERS IT
+#   Every push to main, which is every merge. It picks the open PRs whose
+#   branch starts with `agent/` and is behind main. It skips a PR labelled
+#   `agent:in-progress` or `agent:review`, since a run is on it or about to
+#   be, and one labelled `agent:blocked`, which waits on a person.
+#
+# WHAT IT DOES, ONE JOB PER PR, ALL AT ONCE
+#   It merges main into the branch. A clean merge is pushed as it is.
+#   A conflict goes to an agent, .sandcastle/agent-workflows/resolve/, which
+#   resolves it, makes the checks pass and commits the merge. The workflow
+#   pushes that and posts the agent's note on the PR: each conflicted file,
+#   the side it kept and why.
+#
+#   Why not hand the conflict to agent-review.yml: GitHub never starts a
+#   `pull_request` workflow on a PR that has a merge conflict, so a label
+#   would start nothing. This workflow runs on `push`, which it does.
+#
+#   Each job merges the same main, so the jobs do not depend on each other.
+#   When one of the PRs merges, that push starts this workflow again for the
+#   rest.
+#
+# WHAT IT NEEDS
+#   secrets.FACTORY_PAT - pushes the merges, so PR Checks runs on them
+#     (a push with GITHUB_TOKEN starts no workflow), and posts the comments.
+#     The merge only pushes main's own copy of a .github/ file, and GitHub
+#     lets a token without the `workflow` scope push a workflow file that
+#     already exists, same path and content, on another branch (see the
+#     `workflow` scope in GitHub's "Scopes for OAuth apps").
+#   secrets.CLAUDE_CODE_OAUTH_TOKEN - the agent's auth token.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read # the checkout
+
+# One run at a time. A run that waits behind another merges the newer main.
+concurrency:
+  group: agent-sync
+  cancel-in-progress: false
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      prs: ${{ steps.list.outputs.prs }}
+    steps:
+      - name: List the agent pull requests behind main
+        id: list
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          open=$(gh pr list --base main --state open --limit 100 \
+            --json number,headRefName,headRefOid,isCrossRepository,labels \
+            --jq '[.[]
+              | select((.isCrossRepository | not) and (.headRefName | startswith("agent/")))
+              | select([.labels[].name]
+                  | any(. == "agent:in-progress" or . == "agent:review" or . == "agent:blocked")
+                  | not)
+              | {number, branch: .headRefName, sha: .headRefOid}]')
+          behind='[]'
+          while read -r pr; do
+            sha=$(jq -r .sha <<<"$pr")
+            if [ "$(gh api "repos/$GH_REPO/compare/$GITHUB_SHA...$sha" --jq .behind_by)" -gt 0 ]; then
+              behind=$(jq -c --argjson pr "$pr" '. + [$pr]' <<<"$behind")
+            fi
+          done < <(jq -c '.[]' <<<"$open")
+          echo "prs=$behind" >> "$GITHUB_OUTPUT"
+          jq . <<<"$behind"
+
+  sync:
+    needs: list
+    if: needs.list.outputs.prs != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        pr: ${{ fromJSON(needs.list.outputs.prs) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # agent-review.yml's group for this PR, so a review and a sync of the
+    # same branch never run at once and reject each other's push.
+    concurrency:
+      group: agent-review-${{ matrix.pr.number }}
+      cancel-in-progress: false
+
+    # The same disposable Postgres and Redis as agent-review.yml, so the
+    # agent can run every check the PR will face.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: meridian_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d meridian_e2e"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      # Dummy keys on purpose, copied from agent-review.yml.
+      DATABASE_HOST: localhost
+      DATABASE_PORT: '5432'
+      DATABASE_USER: postgres
+      DATABASE_PASSWORD: postgres
+      DATABASE_NAME: meridian_e2e
+      DATABASE_SSL: 'false'
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: '6379'
+      JWT_SECRET: ci-e2e-secret
+      MAILGUN_API_KEY: ci-e2e-dummy
+      MAILGUN_DOMAIN: ci-e2e.invalid
+      DEEPSEEK_API_KEY: ci-e2e-dummy
+      OPENAI_API_KEY: ci-e2e-dummy
+      GH_REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ matrix.pr.number }}
+      BRANCH: ${{ matrix.pr.branch }}
+      MAIN_SHA: ${{ github.sha }}
+      RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+    steps:
+      - name: Mark the pull request in progress
+        # So agent-review.yml and the next run of this workflow leave it alone.
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: gh pr edit "$PR_NUMBER" --add-label "agent:in-progress"
+
+      - name: Checkout the pull request
+        uses: actions/checkout@v4
+        with:
+          # The branch as it is now, not as the list saw it: a review that
+          # ran in between may have pushed.
+          ref: ${{ matrix.pr.branch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Merge main
+        id: merge
+        run: |
+          set -euo pipefail
+          git config user.name "agent-factory[bot]"
+          git config user.email "agent-factory[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          echo "HEAD_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          if git merge-base --is-ancestor "$MAIN_SHA" HEAD; then
+            echo "Already has main. Nothing to merge."
+            echo "conflict=none" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git merge --no-ff -m "chore: merge main (${MAIN_SHA::7}) into $BRANCH" "$MAIN_SHA"; then
+            echo "conflict=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "$(git diff --name-only --diff-filter=U)" ]; then
+            echo "::error::The merge failed without a conflict."
+            exit 1
+          fi
+          git diff --name-only --diff-filter=U
+          # Back to the PR's own tree, which installs and builds. The agent's
+          # step merges again.
+          git merge --abort
+          echo "conflict=true" >> "$GITHUB_OUTPUT"
+
+      - name: Collect the ticket and the PR body
+        if: steps.merge.outputs.conflict == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: |
+          set -euo pipefail
+          gh pr view "$PR_NUMBER" --json body --jq .body > /tmp/pr-body.md
+          issue=$(grep -oiE '(closes|fixes|resolves) #[0-9]+' /tmp/pr-body.md \
+            | head -n1 | grep -oE '[0-9]+' || true)
+          if [ -n "$issue" ]; then
+            gh issue view "$issue" --json number,title,body \
+              --jq '"# Ticket #" + (.number|tostring) + ": " + .title + "\n\n" + .body' \
+              > /tmp/ticket.md
+          else
+            echo "No ticket: this PR does not say which ticket it closes." > /tmp/ticket.md
+          fi
+
+      - name: Setup Node.js
+        if: steps.merge.outputs.conflict == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Install pnpm
+        if: steps.merge.outputs.conflict == 'true'
+        uses: pnpm/action-setup@v2
+        with:
+          version: 11
+          run_install: false
+
+      - name: Get pnpm store directory
+        if: steps.merge.outputs.conflict == 'true'
+        run: echo "STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+
+      - name: Setup pnpm cache
+        if: steps.merge.outputs.conflict == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Install dependencies
+        if: steps.merge.outputs.conflict == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Claude Code
+        if: steps.merge.outputs.conflict == 'true'
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Build and migrate the database
+        # Build first: libs/database/typeorm.config.ts globs migrations from
+        # dist/, so without it migration:run applies nothing and exits 0.
+        if: steps.merge.outputs.conflict == 'true'
+        run: |
+          pnpm build
+          pnpm migration:run
+
+      - name: Resolve the conflicts
+        if: steps.merge.outputs.conflict == 'true'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          # `pnpm install` ran the prepare script, which points git at
+          # .githooks. Without it the merge commit would skip the hooks.
+          if [ "$(git config core.hooksPath)" != ".githooks" ]; then
+            echo "::error::The hooks are not installed (core.hooksPath is '$(git config core.hooksPath)')."
+            exit 1
+          fi
+          git merge --no-ff -m "chore: merge main (${MAIN_SHA::7}) into $BRANCH" "$MAIN_SHA" || true
+          if [ ! -f .git/MERGE_HEAD ]; then
+            echo "::error::The merge of main did not stop on its conflicts, so there is nothing to resolve."
+            git status --short
+            exit 1
+          fi
+          # The agent comes from main: the merge just brought it in.
+          pnpm exec tsx .sandcastle/agent-workflows/resolve/resolve.ts
+          if [ -f .git/MERGE_HEAD ] || [ -n "$(git status --porcelain)" ]; then
+            echo "::error::The agent left the merge unfinished."
+            git status --short
+            exit 1
+          fi
+
+      - name: Push the merge
+        if: steps.merge.outputs.conflict != 'none'
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: |
+          set -euo pipefail
+          # What goes out is the PR's commits plus main, nothing less.
+          if ! git merge-base --is-ancestor "$HEAD_SHA" HEAD \
+            || ! git merge-base --is-ancestor "$MAIN_SHA" HEAD; then
+            echo "::error::HEAD is not a merge of main into the PR. Nothing is pushed."
+            exit 1
+          fi
+          # A file under .github/ ships with the factory's secrets, so the
+          # merge may only bring main's copy of it, never a new one.
+          while IFS= read -r -d '' file; do
+            if ! git diff --quiet "$MAIN_SHA" HEAD -- "$file"; then
+              echo "::error::$file differs from main's copy. The factory never pushes that."
+              exit 1
+            fi
+          done < <(git diff -z --name-only "$HEAD_SHA..HEAD" -- .github)
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          # Not a force push: if someone pushed to the branch meanwhile, this
+          # is rejected and the PR is labelled blocked.
+          git -c core.hooksPath=/dev/null \
+            -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push "https://github.com/${GH_REPO}.git" "HEAD:refs/heads/$BRANCH"
+
+      - name: Post the agent's note
+        if: steps.merge.outputs.conflict == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: |
+          set -euo pipefail
+          {
+            echo "Main (\`${MAIN_SHA::7}\`) conflicted with this branch. The merge agent resolved it:"
+            echo ""
+            if [ -s /tmp/resolve-note.md ]; then cat /tmp/resolve-note.md; else echo "The agent wrote no note."; fi
+            echo ""
+            echo "---"
+            echo ""
+            echo "Merged by the sync workflow - [logs](${RUN_URL})."
+          } > /tmp/resolve-comment.md
+          gh pr comment "$PR_NUMBER" --body-file /tmp/resolve-comment.md
+
+      - name: Mark blocked on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: |
+          gh pr edit "$PR_NUMBER" --add-label "agent:blocked" || true
+          gh pr comment "$PR_NUMBER" --body "Merging main (\`${MAIN_SHA::7}\`) into this branch failed, so it is still behind main. See the [logs](${RUN_URL}). Remove \`agent:blocked\` and the next merge to main tries again." || true
+
+      - name: Always remove in-progress
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: gh pr edit "$PR_NUMBER" --remove-label "agent:in-progress" || true

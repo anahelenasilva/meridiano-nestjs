@@ -97,8 +97,6 @@ export class ChannelCategoriesService {
     channelId: string,
     categoryIds: string[],
   ): Promise<void> {
-    // Own RETURNING clause: channel_categories has no `id` column, so the
-    // pg connection wrapper's auto-appended `RETURNING id` would 500 here.
     const placeholders = categoryIds.map(() => '(?, ?)').join(', ');
     const params = categoryIds.flatMap((categoryId) => [channelId, categoryId]);
 
@@ -107,7 +105,6 @@ export class ChannelCategoriesService {
         INSERT INTO channel_categories (channel_id, category_id)
         VALUES ${placeholders}
         ON CONFLICT DO NOTHING
-        RETURNING channel_id
         `,
       params,
     );
