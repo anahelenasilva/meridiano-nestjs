@@ -16,7 +16,8 @@ set -euo pipefail
 sha="${1:?usage: live-check-wait.sh <sha> <base-url>}"
 base_url="${2:?usage: live-check-wait.sh <sha> <base-url>}"
 poll="${LIVE_CHECK_POLL_SECONDS:-30}"
-deadline=$(($(date +%s) + ${LIVE_CHECK_WAIT_SECONDS:-1200}))
+limit="${LIVE_CHECK_WAIT_SECONDS:-1200}"
+deadline=$(($(date +%s) + limit))
 
 contains_sha() {
   local live="$1"
@@ -40,8 +41,8 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
 done
 
 if [ -z "$last" ]; then
-  echo "live-check-wait: $base_url/api/health never answered in ${LIVE_CHECK_WAIT_SECONDS:-1200}s" >&2
+  echo "live-check-wait: $base_url/api/health never answered in ${limit}s" >&2
   exit 2
 fi
-echo "live-check-wait: $sha was not live after ${LIVE_CHECK_WAIT_SECONDS:-1200}s; the site last ran '$last'" >&2
+echo "live-check-wait: $sha was not live after ${limit}s; the site last ran '$last'" >&2
 exit 1
