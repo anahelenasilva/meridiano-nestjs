@@ -23,7 +23,7 @@ Each lib's behavior, gotchas and env vars: what one file read of its entry point
 
 - `DatabaseModule` is marked as global (`@Global()`).
 - It configures `TypeOrmModule.forRoot(...)`.
-- On startup, it attempts to run pending migrations with TypeORM.
+- On startup, it runs pending migrations with TypeORM. A failed migration rejects `onModuleInit`, so the app does not boot.
 - Both `pg` pools, `DatabaseService`'s and TypeORM's, read TIMESTAMP columns as UTC and INT8 values such as `COUNT(*)` as numbers through `typeParsers` in `type-parsers.ts`. A row type declares a count as `number`, not `string`. No column is `bigint`; one that can pass `Number.MAX_SAFE_INTEGER` needs its own parser there, since `Number` would round it.
 - On shutdown, it closes DB resources.
 - `DatabaseService.getDbConnection()` numbers each `?` into the `$n` form `pg` accepts and sends the SQL otherwise unchanged. A `?` inside a string literal, quoted identifier, dollar-quoted string or comment stays as written, as do the jsonb `?|` and `?&` operators. A lone `?` is always a placeholder, so test a jsonb key with `jsonb_exists`. The wrapper appends no `RETURNING`: a write that needs data back writes its own `RETURNING` and reads it with `queryOne`.

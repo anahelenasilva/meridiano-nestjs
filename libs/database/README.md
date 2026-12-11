@@ -219,7 +219,7 @@ The database module consists of:
 
 The `DatabaseModule` implements `OnModuleInit` and `OnModuleDestroy`:
 
-1. **OnModuleInit**: Runs pending migrations, then initializes the database connection
+1. **OnModuleInit**: Runs pending migrations, then initializes the database connection. A failed migration rejects, so the app does not boot
 2. **OnModuleDestroy**: Closes the database connection pool
 
 ## Error Handling
