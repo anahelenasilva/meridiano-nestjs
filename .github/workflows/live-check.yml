@@ -39,7 +39,9 @@ name: Live Check After A Merge
 #     gets `live-check` only.
 #   - The merge closed an issue that a live check filed. A failure then gets
 #     `agent:blocked` instead of `agent:implement`, so a fix that does not fix
-#     anything cannot loop.
+#     anything cannot loop. Closed issues are not searched: when the fix's own
+#     check passed and a later merge breaks the same request, that is a new
+#     regression, and it goes to the implementer.
 #   - A failure is outside the shape report-schema.ts allows. The agent read
 #     the merged PR's text, so an odd report goes to a person: `agent:blocked`.
 #   - An open `live-check` issue already covers the same request (a hidden
