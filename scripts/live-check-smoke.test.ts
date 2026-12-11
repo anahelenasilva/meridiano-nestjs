@@ -169,6 +169,35 @@ describe('scripts/live-check-smoke.sh', () => {
     ]);
   });
 
+  it('files the health route and still writes the report when GET /api/health gives no answer', async () => {
+    site = await liveSite((request) =>
+      request === 'GET /api/health' ? { status: 0 } : undefined,
+    );
+
+    const result = await smoke(site.url);
+
+    assert.equal(result.status, 1);
+    assert.match(
+      result.stderr,
+      new RegExp(`^attach: GET ${site.url}/api/health did not answer$`, 'm'),
+    );
+    assert.deepEqual(result.report, {
+      verdict: 'fail',
+      frontend_checked: false,
+      summary:
+        'Smoke check: GET /api/health gave no answer, so nothing else was checked.',
+      failures: [
+        {
+          title: "The live site's API answers GET /api/health again",
+          request: 'GET /api/health',
+          expected: '200',
+          actual: 'no answer',
+        },
+      ],
+    });
+    assert.deepEqual(site.requests, ['GET /api/health']);
+  });
+
   it('files a login failure with its status, keeps the response body out of the output, and calls no read route', async () => {
     site = await liveSite((request) =>
       request === 'POST /api/auth/login'

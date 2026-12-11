@@ -14,10 +14,6 @@ base_url="${1:?usage: live-check-smoke.sh <base-url> <report.json>}"
 report="${2:?usage: live-check-smoke.sh <base-url> <report.json>}"
 helpers="$(git rev-parse --show-toplevel)/.claude/skills/verify-meridiano-api/scripts"
 
-attach_out="$("$helpers/attach.sh" "$base_url")"
-echo "$attach_out" >&2
-export VERIFY_RUN="${attach_out##*VERIFY_RUN=}"
-
 failures='[]'
 # $5 is `infra` for a failure no change to this repo can fix, which the file
 # job hands to a person instead of the implementer.
@@ -25,6 +21,26 @@ fail() {
   failures="$(jq -c --arg t "$1" --arg r "$2" --arg e "$3" --arg a "$4" --arg k "${5:-}" \
     '. + [{title: $t, request: $r, expected: $e, actual: $a} + (if $k == "" then {} else {kind: $k} end)]' <<<"$failures")"
 }
+
+# $1 is the report's summary.
+write_report() {
+  jq -n --argjson f "$failures" --arg s "$1" \
+    '{verdict: (if ($f | length) == 0 then "pass" else "fail" end),
+      frontend_checked: false,
+      summary: $s,
+      failures: $f}' >"$report"
+}
+
+# attach.sh exits 1 when GET /api/health gives no answer. Under `set -e` that
+# would end this script with no report, and the file job would file a broken
+# check instead of the failure.
+if ! attach_out="$("$helpers/attach.sh" "$base_url")"; then
+  fail "The live site's API answers GET /api/health again" "GET /api/health" "200" "no answer"
+  write_report "Smoke check: GET /api/health gave no answer, so nothing else was checked."
+  exit 1
+fi
+echo "$attach_out" >&2
+export VERIFY_RUN="${attach_out##*VERIFY_RUN=}"
 
 # The frontend page, with no login. The frontend is its own service, so a
 # failure here is infra.
@@ -66,11 +82,7 @@ else
     "$status" "$([ "$status" = 'HTTP 429' ] && echo infra || true)"
 fi
 
-jq -n --argjson f "$failures" --arg n "${#routes[@]}" \
-  '{verdict: (if ($f | length) == 0 then "pass" else "fail" end),
-    frontend_checked: false,
-    summary: "Smoke check: the home page and \($n) read routes as the live-check user.",
-    failures: $f}' >"$report"
+write_report "Smoke check: the home page and ${#routes[@]} read routes as the live-check user."
 
 echo "VERIFY_RUN=$VERIFY_RUN"
 [ "$failures" = '[]' ]
