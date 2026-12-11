@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { liveCheckReportSchema } from '../.sandcastle/agent-workflows/live-check/report-schema';
+import { envWithoutGit } from './env-without-git';
 
 const workflow = readFileSync(
   resolve(__dirname, '../.github/workflows/live-check.yml'),
@@ -341,8 +342,9 @@ esac
   // A side branch off the base holds a commit main does not, as the old main
   // does after a force push. Returns the base, main's tip and that commit.
   const pushRepo = () => {
-    const git = (...args: string[]) =>
-      spawnSync(
+    // Without GIT_*, so a run from a git hook cannot commit to this checkout.
+    const git = (...args: string[]) => {
+      const result = spawnSync(
         'git',
         [
           '-c',
@@ -353,8 +355,11 @@ esac
           'core.hooksPath=/dev/null',
           ...args,
         ],
-        { cwd: dir, encoding: 'utf8' },
-      ).stdout.trim();
+        { cwd: dir, env: envWithoutGit, encoding: 'utf8' },
+      );
+      assert.equal(result.status, 0, `git ${args.join(' ')}: ${result.stderr}`);
+      return result.stdout.trim();
+    };
     const commit = (file: string, message: string) => {
       writeFileSync(join(dir, file), message);
       git('add', file);
