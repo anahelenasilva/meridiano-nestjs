@@ -10,7 +10,7 @@
     "pnpm": "11"
   },
   "scripts": {
-    "build": "nest build",
+    "build": "nest build && node scripts/write-build-info.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p .sandcastle/agent-workflows",
     "format": "node scripts/format.mjs",
     "start": "nest start",

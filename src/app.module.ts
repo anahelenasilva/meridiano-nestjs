@@ -7,6 +7,7 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { AuthModule } from './auth/auth.module';
 import { AiModule } from './ai/ai.module';
 import { AppController } from './app.controller';
+import { BuildInfoService } from './build-info.service';
 import { ArticleActionsModule } from './article-actions/article-actions.module';
 import { ArticlesModule } from './articles/articles.module';
 import { AskModule } from './ask/ask.module';
@@ -54,6 +55,7 @@ import { YoutubeTranscriptionsModule } from './youtube-transcriptions/youtube-tr
   ],
   controllers: [AppController],
   providers: [
+    BuildInfoService,
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
