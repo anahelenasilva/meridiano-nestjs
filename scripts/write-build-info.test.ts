@@ -41,7 +41,8 @@ describe('scripts/write-build-info.mjs', () => {
   it('records commit null and exits 0 outside a git checkout', () => {
     const out = join(dir, 'build-info.json');
 
-    // GIT_CEILING_DIRECTORIES stops git from finding a repo above the tmp dir.
+    // GIT_CEILING_DIRECTORIES stops git from finding a repo above the tmp dir:
+    // https://git-scm.com/docs/git#Documentation/git.txt-GITCEILINGDIRECTORIES
     const result = run(dir, out, {
       ...envWithoutGit,
       GIT_CEILING_DIRECTORIES: tmpdir(),
