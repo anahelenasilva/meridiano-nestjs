@@ -26,12 +26,20 @@ Read docs/CODING_STANDARDS.md and docs/agents/domain.md.
   file, before and after, in the Evidence section.
 - When the API's shape changes, run `pnpm generate:openapi` and commit
   openapi.json.
-- Commit with `git commit` on the current branch. When the pre-commit hook
-  rejects a commit, fix the work and commit again. The hook stays as it is:
-  no `--no-verify`, no edits to `.githooks/` or `core.hooksPath`.
+- Commit with `git commit` on the current branch. Each message starts as a
+  conventional commit with the area in parentheses, such as
+  `fix(feeds): skip a feed item that has no link`; the commit-msg hook
+  rejects any other. When a hook rejects a commit, fix the work or the
+  message it names and commit again. The hooks stay as they are: no
+  `--no-verify`, no edits to `.githooks/` or `core.hooksPath`.
 - Finish with at least one commit and a clean working tree. The workflow
   pushes and opens the pull request.
 - Leave `.github/` untouched.
+
+Write the PR title to /tmp/pr-title.txt, one line. It becomes the squash
+commit on main, so write it as a conventional commit that follows "PR title"
+in docs/agents/issue-tracker.md, such as
+`refactor(rate-limit): move the rate limiter from src/auth to libs/rate-limit`.
 
 Write /tmp/pr-body.md in the voice of the pr skill (.claude/skills/pr/SKILL.md): what the ticket asked
 for, what you built, what you deliberately left out. In its Evidence section,
