@@ -99,10 +99,6 @@ export class YoutubeTranscriptionProcessor implements OnModuleInit {
       );
 
       console.log(`Generating summary for transcription ${transcriptionId}...`);
-      // callChatOrThrow, not callChat: the null callChat returns on a provider
-      // error is indistinguishable from "no summary wanted", and reading it as
-      // the latter completed the job, spending none of BullMQ's attempts and
-      // leaving transcription_summary NULL with no failed job to show (#332).
       const summary = await this.aiService.callChatOrThrow(summaryPrompt);
 
       console.log(`Updating transcription ${transcriptionId} with summary...`);

@@ -1,5 +1,7 @@
+import { Logger } from '@nestjs/common';
 import { mock } from 'jest-mock-extended';
 import { AiService } from '../../ai/ai.service';
+import { articleSourceExtractionPrompt } from '../../config/prompts';
 import { FeedProfile } from '../../shared/types/feed';
 import { DBArticle } from '../article.entity';
 import { ArticlesService } from '../articles.service';
@@ -113,7 +115,7 @@ describe('ArticleIngestionService', () => {
     });
 
     it('uses AI-extracted source for markdown when extraction succeeds', async () => {
-      aiService.callChat.mockResolvedValue('  TechCrunch  ');
+      aiService.callChatOrThrow.mockResolvedValue('  TechCrunch  ');
 
       await service.ingest(makeInput({ source: { type: 'markdown' } }));
 
@@ -130,10 +132,30 @@ describe('ArticleIngestionService', () => {
       );
     });
 
-    it('falls back to "Unknown" for markdown when AI returns null', async () => {
-      aiService.callChat.mockResolvedValue(null);
+    it('sends the extraction prompt with the first 2000 chars of markdown content', async () => {
+      aiService.callChatOrThrow.mockResolvedValue('TechCrunch');
+      const content = 'a'.repeat(2000) + 'b'.repeat(500);
+
+      await service.ingest(
+        makeInput({ content, source: { type: 'markdown' } }),
+      );
+
+      expect(aiService.callChatOrThrow).toHaveBeenCalledWith(
+        articleSourceExtractionPrompt + 'a'.repeat(2000),
+      );
+    });
+
+    it('falls back to "Unknown" and logs a warning for markdown when the chat call fails', async () => {
+      const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+      aiService.callChatOrThrow.mockRejectedValue(
+        new Error('503 Service Unavailable'),
+      );
 
       await service.ingest(makeInput({ source: { type: 'markdown' } }));
+
+      expect(warnSpy).toHaveBeenCalledWith(
+        'Source extraction failed for article Test Article (https://example.com/article): 503 Service Unavailable',
+      );
 
       expect(articlesService.addArticle).toHaveBeenCalledWith(
         expect.any(String),
@@ -149,7 +171,7 @@ describe('ArticleIngestionService', () => {
     });
 
     it('falls back to "Unknown" for markdown when AI returns empty string', async () => {
-      aiService.callChat.mockResolvedValue('   ');
+      aiService.callChatOrThrow.mockResolvedValue('   ');
 
       await service.ingest(makeInput({ source: { type: 'markdown' } }));
 

@@ -1,10 +1,6 @@
 import { Cause, Effect, Exit } from 'effect';
 
-/**
- * Runs an Effect at a Promise boundary and rejects with the failure itself.
- * `Effect.runPromise` would reject with a `FiberFailure` wrapper, and callers
- * match on the original error's class and message.
- */
+// `Effect.runPromise` rejects with a `FiberFailure` wrapper, not the failure itself.
 export async function runPromiseOrThrow<A, E>(
   program: Effect.Effect<A, E>,
 ): Promise<A> {

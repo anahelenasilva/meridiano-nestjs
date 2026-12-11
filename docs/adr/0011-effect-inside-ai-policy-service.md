@@ -43,8 +43,8 @@ client and every other Nest module stay Promise-based.
   `src/youtube-transcriptions/errors/transcript-chunking.errors.ts`
   (`StructureExtractionFailed`, `ChunkSummaryFailed`, `SynthesisFailed`,
   `FullContextSummaryFailed`), with the provider error in `cause`. Chat goes
-  through `AiService.callChatOrThrow` in `Effect.tryPromise`, since `callChat`
-  returns `null` and loses the reason. The chunk loop is a sequential
+  through `AiService.callChatOrThrow` in `Effect.tryPromise`, so the provider
+  error reaches `cause`. The chunk loop is a sequential
   `Effect.forEach`. Only `StructureExtractionFailed` sends chunked mode to
   simple chunking (`Effect.catchTag`). Before, any error
   that was not a `TranscriptChunkingError`, such as a Redis write failing after

@@ -13,9 +13,8 @@ import { runPromiseOrThrow } from './run-effect';
 
 const MAX_RETRIES = 2;
 
-// The SDK clients already retry 408, 409, 429, 5xx, timeouts and connection
-// errors twice, honouring retry-after. A socket that drops while the body is
-// read fails after the SDK has returned, so it is the only error left to retry.
+// The SDKs already retry 408, 409, 429, 5xx, timeouts and connection errors, but
+// not a socket that drops while the body is read, after they have returned.
 const isRetryable = (error: ProviderError) =>
   error._tag === 'ProviderUnreachable' && isSocketError(error.cause);
 
@@ -32,8 +31,6 @@ export class AiPolicyService {
     private readonly adapter: AiAdapter,
     private readonly embeddingChunkTokenLimit: number = 256,
     private readonly ttsMaxChars: number = 4096,
-    // Proactive pause between TTS chunk calls; guards providers that rate-limit
-    // rapid successive requests (e.g. Groq/Orpheus). 0 = fire back-to-back.
     private readonly ttsInterChunkDelayMs: number = 0,
   ) {}
 
@@ -77,7 +74,6 @@ export class AiPolicyService {
     }
 
     if (vectors.length === 0) {
-      // Returning null here hid the provider's 400 from the failure email.
       const message =
         lastError instanceof Error ? lastError.message : String(lastError);
       throw new Error(
@@ -88,10 +84,6 @@ export class AiPolicyService {
     return averageEmbeddings(vectors);
   }
 
-  /**
-   * Fails with the typed {@link ProviderError} instead of rejecting, so a
-   * caller such as the audio worker can decide what to retry by tag.
-   */
   generateAudio(
     text: string,
     voice: string,
@@ -109,7 +101,6 @@ export class AiPolicyService {
     ).pipe(Effect.map((buffers) => Buffer.concat(buffers)));
   }
 
-  // Rejects with the adapter's own error: callers match on the provider's message.
   private withRetry<T>(fn: () => Promise<T>): Promise<T> {
     return runPromiseOrThrow(
       this.retrying(fn).pipe(Effect.mapError((error) => error.cause)),

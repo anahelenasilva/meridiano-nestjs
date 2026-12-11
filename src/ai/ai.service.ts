@@ -85,7 +85,6 @@ export class AiService implements OnModuleInit {
     );
     this.embedPolicyService = new AiPolicyService(
       this.openaiAdapter,
-      // estimateTokenCount is a heuristic, so chunk well under the hard limit.
       Math.floor(OPENAI_EMBEDDING_MAX_TOKENS * 0.75),
     );
     this.openaiTtsPolicyService = new AiPolicyService(
@@ -132,39 +131,6 @@ export class AiService implements OnModuleInit {
     );
   }
 
-  async callChat(
-    prompt: string,
-    model?: string,
-    systemPrompt?: string,
-  ): Promise<string | null> {
-    if (!this.chatPolicyService) {
-      throw new BadRequestException('Chat service not initialized.');
-    }
-    try {
-      return await this.chatPolicyService.chat(prompt, systemPrompt, model);
-    } catch (error) {
-      this.logger.error(
-        'Error calling Chat API',
-        error instanceof Error ? error.stack : String(error),
-      );
-      return null;
-    }
-  }
-
-  /**
-   * Throwing sibling of {@link callChat}. Calls the same chat policy service but
-   * does not catch: any error (already retry-exhausted by `AiPolicyService`)
-   * propagates verbatim, preserving the provider message and `finish_reason`.
-   *
-   * Use where a hard failure with a diagnosable cause is wanted — notably the
-   * article-processing pipeline, where the error must reach the step's failure
-   * result instead of being collapsed to a generic message. Every other caller keeps
-   * using the null-returning `callChat` and its graceful-degradation contract.
-   *
-   * The full 16-caller refactor (making `callChat` itself throw) is
-   * deliberately deferred, not done here; see issue #194 (Out of Scope) for
-   * the rationale.
-   */
   async callChatOrThrow(
     prompt: string,
     model?: string,
@@ -176,12 +142,6 @@ export class AiService implements OnModuleInit {
     return await this.chatPolicyService.chat(prompt, systemPrompt, model);
   }
 
-  /**
-   * Throwing chat call to one named provider, for callers that let the owner
-   * pick the model (the Ask panel, issue #392). It runs through that
-   * provider's own `AiPolicyService`, so it gets the same retries as the
-   * default provider, and DeepSeek keeps thinking disabled (ADR-0008).
-   */
   async callChatModelOrThrow(
     provider: ValidChatModel,
     prompt: string,

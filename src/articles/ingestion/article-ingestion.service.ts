@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { AiService } from '../../ai/ai.service';
 import { articleSourceExtractionPrompt } from '../../config/prompts';
 import { FeedProfile } from '../../shared/types/feed';
@@ -24,6 +24,8 @@ export interface RawArticleInput {
 
 @Injectable()
 export class ArticleIngestionService {
+  private readonly logger = new Logger(ArticleIngestionService.name);
+
   constructor(
     private readonly articlesService: ArticlesService,
     private readonly aiService: AiService,
@@ -80,12 +82,22 @@ export class ArticleIngestionService {
         return rawArticle.source.feedName;
       case 'manual':
         return 'Manual';
-      case 'markdown': {
-        const result = await this.aiService.callChat(
-          articleSourceExtractionPrompt + rawArticle.content.substring(0, 2000),
-        );
-        return result?.trim() || 'Unknown';
-      }
+      case 'markdown':
+        return this.extractSource(rawArticle);
+    }
+  }
+
+  private async extractSource(rawArticle: RawArticleInput): Promise<string> {
+    try {
+      const result = await this.aiService.callChatOrThrow(
+        articleSourceExtractionPrompt + rawArticle.content.substring(0, 2000),
+      );
+      return result.trim() || 'Unknown';
+    } catch (error) {
+      this.logger.warn(
+        `Source extraction failed for article ${rawArticle.title} (${rawArticle.url}): ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return 'Unknown';
     }
   }
 }

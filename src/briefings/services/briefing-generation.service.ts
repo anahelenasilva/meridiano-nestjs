@@ -66,7 +66,8 @@ export class BriefingGenerationService {
       cluster_summaries_text: clusterSummariesText,
     });
 
-    const clusterAnalysis = await this.aiService.callChat(analysisPrompt);
+    const clusterAnalysis =
+      await this.aiService.callChatOrThrow(analysisPrompt);
 
     if (!clusterAnalysis) {
       return null;
@@ -185,7 +186,7 @@ export class BriefingGenerationService {
     });
 
     const finalBriefMarkdown =
-      await this.aiService.callChat(briefSynthesisPrompt);
+      await this.aiService.callChatOrThrow(briefSynthesisPrompt);
 
     if (!finalBriefMarkdown) {
       const error = 'Could not synthesize final brief.';
@@ -260,7 +261,7 @@ export class BriefingGenerationService {
       promptToUse,
     );
 
-    const briefContent = await this.aiService.callChat(briefPrompt);
+    const briefContent = await this.aiService.callChatOrThrow(briefPrompt);
 
     if (!briefContent) {
       return { success: false, error: 'Failed to generate brief content' };
@@ -269,7 +270,8 @@ export class BriefingGenerationService {
     let customTitle: string | undefined;
     try {
       const titlePrompt = `Give this briefing a short title (max 8 words): \n\n${briefContent.slice(0, 500)}`;
-      customTitle = (await this.aiService.callChat(titlePrompt)) || undefined;
+      customTitle =
+        (await this.aiService.callChatOrThrow(titlePrompt)) || undefined;
     } catch (error) {
       this.logger.warn(
         `Custom brief title generation failed for [${feedProfile}]: ${error instanceof Error ? error.message : String(error)}`,

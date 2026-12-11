@@ -11,11 +11,7 @@ export class DeepseekAdapter implements AiAdapter {
   ) {}
 
   chat(prompt: string, systemPrompt?: string, model?: string): Promise<string> {
-    // Thinking is off by default: every current caller is a summarise/extract/
-    // classify task that needs no chain-of-thought, and on reasoning models CoT
-    // is billed against max_tokens (starving the response) and can leak into
-    // JSON outputs. Re-enable per call by omitting `thinking` when a future
-    // caller actually benefits from reasoning.
+    // Reasoning tokens count against max_tokens and can leak into JSON (ADR-0008).
     return openaiCompatibleChat(
       this.client,
       prompt,

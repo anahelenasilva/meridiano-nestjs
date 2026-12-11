@@ -38,7 +38,7 @@ describe('DigestArticleSelectorService', () => {
   describe('selectTopArticles', () => {
     it('returns empty array for empty input without calling AI', async () => {
       await expect(service.selectTopArticles([])).resolves.toEqual([]);
-      expect(mockAiService.callChat).not.toHaveBeenCalled();
+      expect(mockAiService.callChatOrThrow).not.toHaveBeenCalled();
     });
 
     it('returns articles in AI-specified order for a valid response', async () => {
@@ -47,7 +47,7 @@ describe('DigestArticleSelectorService', () => {
         makeArticle({ id: 'id-2', title: 'Article 2' }),
         makeArticle({ id: 'id-3', title: 'Article 3' }),
       ];
-      mockAiService.callChat.mockResolvedValue('["id-3", "id-1"]');
+      mockAiService.callChatOrThrow.mockResolvedValue('["id-3", "id-1"]');
 
       const result = await service.selectTopArticles(articles);
 
@@ -57,24 +57,35 @@ describe('DigestArticleSelectorService', () => {
     });
 
     it('includes the NEWS_DIGEST_PROMPT criteria in the AI prompt', async () => {
-      mockAiService.callChat.mockResolvedValue('[]');
+      mockAiService.callChatOrThrow.mockResolvedValue('[]');
 
       await service.selectTopArticles([makeArticle({ id: 'a-1' })]);
 
-      const prompt = mockAiService.callChat.mock.calls[0][0];
+      const prompt = mockAiService.callChatOrThrow.mock.calls[0][0];
       expect(prompt).toContain('Focus on AI and cloud infrastructure');
     });
 
-    it('returns empty array when AI returns null', async () => {
-      mockAiService.callChat.mockResolvedValue(null);
+    it('returns empty array when AI returns an empty reply', async () => {
+      mockAiService.callChatOrThrow.mockResolvedValue('');
 
       await expect(service.selectTopArticles([makeArticle()])).resolves.toEqual(
         [],
       );
     });
 
+    it('rejects with the provider error when the chat call fails', async () => {
+      const providerError = new Error('503 Service Unavailable');
+      mockAiService.callChatOrThrow.mockRejectedValue(providerError);
+
+      await expect(service.selectTopArticles([makeArticle()])).rejects.toBe(
+        providerError,
+      );
+    });
+
     it('returns empty array for a malformed (non-JSON) AI response', async () => {
-      mockAiService.callChat.mockResolvedValue('Sorry, I cannot process this.');
+      mockAiService.callChatOrThrow.mockResolvedValue(
+        'Sorry, I cannot process this.',
+      );
 
       await expect(service.selectTopArticles([makeArticle()])).resolves.toEqual(
         [],
@@ -82,7 +93,7 @@ describe('DigestArticleSelectorService', () => {
     });
 
     it('returns empty array for a JSON response that is not an array', async () => {
-      mockAiService.callChat.mockResolvedValue('{"ids": ["id-1"]}');
+      mockAiService.callChatOrThrow.mockResolvedValue('{"ids": ["id-1"]}');
 
       await expect(
         service.selectTopArticles([makeArticle({ id: 'id-1' })]),
@@ -91,7 +102,7 @@ describe('DigestArticleSelectorService', () => {
 
     it('handles fewer than 10 input articles', async () => {
       const articles = [makeArticle({ id: 'a-1' }), makeArticle({ id: 'a-2' })];
-      mockAiService.callChat.mockResolvedValue('["a-2", "a-1"]');
+      mockAiService.callChatOrThrow.mockResolvedValue('["a-2", "a-1"]');
 
       const result = await service.selectTopArticles(articles);
 
@@ -104,7 +115,7 @@ describe('DigestArticleSelectorService', () => {
         makeArticle({ id: `id-${i + 1}` }),
       );
       const ids = articles.map((a) => `"${a.id}"`).join(',');
-      mockAiService.callChat.mockResolvedValue(`[${ids}]`);
+      mockAiService.callChatOrThrow.mockResolvedValue(`[${ids}]`);
 
       const result = await service.selectTopArticles(articles);
 
@@ -113,7 +124,9 @@ describe('DigestArticleSelectorService', () => {
 
     it('filters out IDs from the AI response that are not in the input', async () => {
       const articles = [makeArticle({ id: 'real-id' })];
-      mockAiService.callChat.mockResolvedValue('["ghost-id", "real-id"]');
+      mockAiService.callChatOrThrow.mockResolvedValue(
+        '["ghost-id", "real-id"]',
+      );
 
       const result = await service.selectTopArticles(articles);
 

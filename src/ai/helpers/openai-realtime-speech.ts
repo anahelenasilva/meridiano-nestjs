@@ -12,8 +12,7 @@ export const REALTIME_PCM_SAMPLE_RATE = 24000;
 // that only covers the text at twice that pace has skipped about half of it.
 const MIN_SPOKEN_CHARS_PER_SECOND = 30;
 
-// gpt-realtime-2.1-mini is a conversational model, not a TTS model, so it is
-// told to read the text and nothing else.
+// gpt-realtime-2.1-mini is a conversational model, not a TTS model.
 const READ_ALOUD_INSTRUCTIONS =
   'You are a text-to-speech engine. Read the user message aloud exactly as written, ' +
   'word for word, in the language it is written in. Do not add, remove, translate, ' +
@@ -44,17 +43,6 @@ type RealtimeSpeechRequest = {
   timeoutMs: number;
 };
 
-/**
- * Speaks `text` through one out-of-band Realtime response and resolves with
- * mono PCM16 (little-endian) at REALTIME_PCM_SAMPLE_RATE. Uses the client's
- * apiKey and baseURL, so a test can point it at a local WebSocket server.
- *
- * Failures reuse the SDK's error classes, so toProviderError tags them the way
- * it tags SDK calls: a handshake 429 is RateLimited, a handshake 5xx is
- * ProviderUnavailable, the timeout is ProviderTimeout, a socket that fails or
- * closes early is ProviderUnreachable, and an `error` event or a response that
- * does not complete is ProviderRejected.
- */
 export function speakWithRealtime({
   client,
   model,
@@ -148,9 +136,8 @@ export function speakWithRealtime({
           return;
         case 'response.done':
           if (event.response.status === 'completed') {
-            // The usage prices the call. The transcript can hold the whole
-            // text while the audio stops early, so the clip length is what
-            // shows skipped text.
+            // The transcript can hold the whole text while the audio stops
+            // early, so only the clip length shows skipped text.
             const seconds =
               Buffer.concat(audio).length / 2 / REALTIME_PCM_SAMPLE_RATE;
             const transcript = (event.response.output ?? [])

@@ -497,11 +497,7 @@ export class TranscriptChunkingService {
     );
   }
 
-  /**
-   * `callChatOrThrow`, not `callChat`: `callChat` logs and returns null on a
-   * provider error, which lost the reason a job failed. `onFailure` gets the
-   * provider error, or no cause when the reply is empty.
-   */
+  /** `onFailure` gets the provider error, or no cause when the reply is empty. */
   private chat<E>(
     prompt: string,
     onFailure: (cause?: unknown) => E,
