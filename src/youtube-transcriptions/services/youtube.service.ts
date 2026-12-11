@@ -1,7 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import * as fs from 'fs/promises';
-import path from 'path';
-import { ClientType, Innertube, Platform, Types } from 'youtubei.js/web';
+import { Innertube } from 'youtubei.js/web';
 import type { Helpers, YTNodes } from 'youtubei.js/web';
 import { ChannelConfig } from '../../shared/types/channel';
 import { VideoMetadata } from '../../shared/types/video';
@@ -136,67 +134,6 @@ export class YouTubeService {
         `Error fetching videos from channel ${channelConfig.channelId}: ${channelConfig.channelName}:`,
         error,
       );
-      throw error;
-    }
-  }
-
-  async downloadAudioFromVideo(videoId: string) {
-    try {
-      await this.initialize();
-
-      console.log(`Initialize YouTube client successfully`);
-
-      if (!this.youtube) {
-        throw new Error('Failed to initialize YouTube client');
-      }
-
-      Platform.shim.eval = (
-        data: Types.BuildScriptResult,
-        env: Record<string, Types.VMPrimative>,
-      ) => {
-        const properties: string[] = [];
-
-        if (env.n) {
-          properties.push(`n: exportedVars.nFunction("${env.n as string}")`);
-        }
-
-        if (env.sig) {
-          properties.push(
-            `sig: exportedVars.sigFunction("${env.sig as string}")`,
-          );
-        }
-
-        const code = `${data.output}\nreturn { ${properties.join(', ')} }`;
-
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-implied-eval
-        return new Function(code)();
-      };
-
-      const innertube = await Innertube.create({
-        generate_session_locally: true,
-        lang: 'en',
-        location: 'US',
-        retrieve_innertube_config: true,
-        client_type: ClientType.WEB,
-      });
-
-      console.log(`Downloading audio from video: ${videoId}`);
-
-      const audio = await innertube.download(videoId, {
-        type: 'audio',
-      });
-
-      console.log(`Downloaded audio from video: ${videoId}`);
-
-      //save downloaded audio to a file
-      const filePath = path.join('./downloads', '', `${videoId}.mp3`);
-      await fs.writeFile(filePath, audio);
-
-      console.log(`Downloaded audio from video: ${videoId}`);
-
-      return audio;
-    } catch (error) {
-      console.error(`Error downloading audio from video ${videoId}:`, error);
       throw error;
     }
   }

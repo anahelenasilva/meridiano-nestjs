@@ -1,9 +1,6 @@
-import * as fs from 'fs/promises';
-import { Innertube, Platform } from 'youtubei.js/web';
+import { Innertube } from 'youtubei.js/web';
 import { ChannelConfig } from '../../shared/types/channel';
 import { YouTubeService } from './youtube.service';
-
-jest.mock('fs/promises');
 
 const NOW = new Date(2024, 4, 31, 22, 30);
 const ONE_HOUR_AGO = new Date(2024, 4, 31, 21, 30).toISOString();
@@ -36,6 +33,8 @@ const video = (videoId: string, overrides: object = {}) => ({
 describe('YouTubeService', () => {
   beforeEach(() => {
     jest.useFakeTimers({ now: NOW });
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -116,6 +115,26 @@ describe('YouTubeService', () => {
       ]);
     });
 
+    it('leaves thumbnailUrl undefined for a video with no thumbnails', async () => {
+      channelReturns([video('abc', { thumbnails: [] })]);
+
+      const [first] = await new YouTubeService().getChannelVideos(
+        channelConfig,
+      );
+
+      expect(first).toStrictEqual(
+        expect.objectContaining({ thumbnailUrl: undefined }),
+      );
+    });
+
+    it('throws when Innertube.create resolves no client', async () => {
+      jest.spyOn(Innertube, 'create').mockResolvedValue(null as never);
+
+      await expect(
+        new YouTubeService().getChannelVideos(channelConfig),
+      ).rejects.toThrow(new Error('Failed to initialize YouTube client'));
+    });
+
     it('rethrows when the channel fetch fails', async () => {
       const failure = new Error('Channel not found');
       jest.spyOn(Innertube, 'create').mockResolvedValue({
@@ -125,6 +144,10 @@ describe('YouTubeService', () => {
       await expect(
         new YouTubeService().getChannelVideos(channelConfig),
       ).rejects.toBe(failure);
+      expect(console.error).toHaveBeenCalledWith(
+        'Error fetching videos from channel UC123: Channel:',
+        failure,
+      );
     });
   });
 
@@ -172,56 +195,56 @@ describe('YouTubeService', () => {
         thumbnailUrl: undefined,
       });
     });
+
+    it('leaves thumbnailUrl undefined when the thumbnail list is empty', async () => {
+      basicInfoReturns({ thumbnail: [] });
+
+      await expect(getVideoMetadata()).resolves.toStrictEqual(
+        expect.objectContaining({ thumbnailUrl: undefined }),
+      );
+    });
+
+    it('throws when Innertube.create resolves no client', async () => {
+      jest.spyOn(Innertube, 'create').mockResolvedValue(null as never);
+
+      await expect(getVideoMetadata()).rejects.toThrow(
+        new Error('Failed to initialize YouTube client'),
+      );
+    });
+
+    it('logs the video id and rethrows when the info fetch fails', async () => {
+      const failure = new Error('Video unavailable');
+      jest.spyOn(Innertube, 'create').mockResolvedValue({
+        getInfo: jest.fn().mockRejectedValue(failure),
+      } as never);
+
+      await expect(getVideoMetadata()).rejects.toBe(failure);
+      expect(console.error).toHaveBeenCalledWith(
+        'Error fetching metadata for video abc:',
+        failure,
+      );
+    });
   });
 
-  describe('downloadAudioFromVideo', () => {
-    const audio = new ReadableStream();
-    const playerScript = {
-      output:
-        'var exportedVars = { nFunction: (n) => "n-" + n, sigFunction: (s) => "sig-" + s };',
-      exported: ['nFunction', 'sigFunction'],
-    };
+  describe('Innertube client', () => {
+    it('creates one client with a local session and no player script, and reuses it', async () => {
+      const getInfo = jest.fn().mockResolvedValue({ basic_info: {} });
+      const create = jest
+        .spyOn(Innertube, 'create')
+        .mockResolvedValue({ getInfo } as never);
+      const service = new YouTubeService();
 
-    const downloadReturns = (download: jest.Mock) =>
-      jest.spyOn(Innertube, 'create').mockResolvedValue({ download } as never);
+      await service.getVideoMetadata('abc', 'UC123', 'Channel', '', 'db-1');
+      await service.getVideoMetadata('def', 'UC123', 'Channel', '', 'db-1');
 
-    it('downloads the audio to downloads/<videoId>.mp3 and returns it', async () => {
-      const download = jest.fn().mockResolvedValue(audio);
-      downloadReturns(download);
-
-      await expect(
-        new YouTubeService().downloadAudioFromVideo('abc'),
-      ).resolves.toBe(audio);
-
-      expect(download).toHaveBeenCalledWith('abc', { type: 'audio' });
-      expect(fs.writeFile).toHaveBeenCalledWith('downloads/abc.mp3', audio);
-    });
-
-    it('installs a shim eval that returns n and sig from the player script', async () => {
-      downloadReturns(jest.fn().mockResolvedValue(audio));
-      await new YouTubeService().downloadAudioFromVideo('abc');
-
-      expect(
-        Platform.shim.eval(playerScript, { n: 'abc', sig: 'xyz' }),
-      ).toEqual({ n: 'n-abc', sig: 'sig-xyz' });
-    });
-
-    it('leaves sig out of the shim eval result when the env has no sig', async () => {
-      downloadReturns(jest.fn().mockResolvedValue(audio));
-      await new YouTubeService().downloadAudioFromVideo('abc');
-
-      expect(Platform.shim.eval(playerScript, { n: 'abc' })).toStrictEqual({
-        n: 'n-abc',
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(create).toHaveBeenCalledWith({
+        generate_session_locally: true,
+        lang: 'en',
+        location: 'US',
+        retrieve_player: false,
       });
-    });
-
-    it('rethrows when the download fails', async () => {
-      const failure = new Error('Video unavailable');
-      downloadReturns(jest.fn().mockRejectedValue(failure));
-
-      await expect(
-        new YouTubeService().downloadAudioFromVideo('abc'),
-      ).rejects.toBe(failure);
+      expect(getInfo.mock.calls).toEqual([['abc'], ['def']]);
     });
   });
 });
