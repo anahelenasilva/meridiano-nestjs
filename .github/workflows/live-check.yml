@@ -144,10 +144,14 @@ jobs:
         id: wait
         # code 1: the site kept an older commit, so the deploy failed.
         # code 2: the site never answered, so the tailnet or the site is down.
+        # An unconfigured `run:` step is `bash -e`, so `|| code=$?` keeps a
+        # nonzero exit from ending the step before it writes its outputs
+        # (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#defaultsrunshell).
         run: |
           set -uo pipefail
-          live="$(scripts/live-check-wait.sh "$SHA" "$LIVE_URL")"
-          echo "code=$?" >> "$GITHUB_OUTPUT"
+          code=0
+          live="$(scripts/live-check-wait.sh "$SHA" "$LIVE_URL")" || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "live=$live" >> "$GITHUB_OUTPUT"
 
       - name: Smoke check
@@ -159,8 +163,8 @@ jobs:
           VERIFY_EVIDENCE_ROOT: ${{ runner.temp }}/evidence
         run: |
           set -uo pipefail
-          out="$(scripts/live-check-smoke.sh "$LIVE_URL" "$RUNNER_TEMP/smoke.json")"
-          code=$?
+          code=0
+          out="$(scripts/live-check-smoke.sh "$LIVE_URL" "$RUNNER_TEMP/smoke.json")" || code=$?
           echo "$out"
           echo "VERIFY_RUN=${out##*VERIFY_RUN=}" >> "$GITHUB_ENV"
           echo "passed=$([ "$code" = 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
