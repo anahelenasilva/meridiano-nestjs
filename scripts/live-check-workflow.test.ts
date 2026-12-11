@@ -272,6 +272,22 @@ esac
     );
   });
 
+  it('the file job asks for a spec of the API route behind a page, since no spec can open a page', () => {
+    stubGh();
+
+    fileStep({
+      REPORT: report([
+        failure('The briefings page loads again', 'page /briefings'),
+      ]),
+    });
+
+    assert.equal(
+      readFileSync(join(dir, 'body.md'), 'utf8').split('## Done when\n')[1],
+      '- [ ] A spec under `test/` covers the API route behind `page /briefings` and expects what the page needs\n' +
+        '- [ ] The live check after the fix merges passes on `page /briefings`\n\n\n<!-- live-check: page /briefings -->\n',
+    );
+  });
+
   it('the wait step records the wait exit code when the deploy never went live', () => {
     stubScript(dir, 'live-check-wait.sh', '', 1);
 

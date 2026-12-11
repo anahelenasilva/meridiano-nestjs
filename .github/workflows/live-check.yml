@@ -409,6 +409,11 @@ jobs:
               # An infra failure is fixed outside this repo, so no spec here can prove it.
               + if $f.kind == "infra" then
                   "- [ ] The live check after the next merge passes on `\($f.request)`\n"
+                # A spec cannot open a browser page, so it covers the route
+                # the page calls.
+                elif ($f.request | startswith("page ")) then
+                  "- [ ] A spec under `test/` covers the API route behind `\($f.request)` and expects what the page needs\n"
+                  + "- [ ] The live check after the fix merges passes on `\($f.request)`\n"
                 else
                   "- [ ] A spec under `test/` makes `\($f.request)` and expects \($f.expected)\n"
                   + "- [ ] The live check after the fix merges passes on `\($f.request)`\n"
