@@ -98,17 +98,39 @@ describe('DatabaseModule', () => {
     expect(calls).toEqual(['runMigrations', 'initDb']);
   });
 
-  it('should still initialize the injected DatabaseService when migrations fail', async () => {
-    const consoleError = jest
-      .spyOn(console, 'error')
+  it('should run all pending migrations in one transaction', async () => {
+    const consoleLog = jest
+      .spyOn(console, 'log')
       .mockImplementation(() => undefined);
-    mockDataSource.runMigrations.mockRejectedValueOnce(
-      new Error('migration failed'),
-    );
 
     await module.init();
 
-    expect(mockDatabaseService.initDb).toHaveBeenCalledTimes(1);
+    expect(mockDataSource.runMigrations).toHaveBeenCalledWith({
+      transaction: 'all',
+    });
+    expect(consoleLog.mock.calls).toEqual([
+      ['Running pending migrations...'],
+      ['Migrations completed successfully'],
+    ]);
+    consoleLog.mockRestore();
+  });
+
+  it('should reject onModuleInit and skip initDb when migrations fail', async () => {
+    const consoleError = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    const migrationError = new Error('migration failed');
+    mockDataSource.runMigrations.mockRejectedValueOnce(migrationError);
+
+    await expect(module.get(DatabaseModule).onModuleInit()).rejects.toBe(
+      migrationError,
+    );
+
+    expect(consoleError).toHaveBeenCalledWith(
+      'Error running migrations:',
+      migrationError,
+    );
+    expect(mockDatabaseService.initDb).not.toHaveBeenCalled();
     consoleError.mockRestore();
   });
 
