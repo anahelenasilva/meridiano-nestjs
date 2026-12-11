@@ -102,7 +102,7 @@ export class MyService {
 
 ### Run several writes in one transaction
 
-`transaction(work)` runs `work` between `BEGIN` and `COMMIT` on one pool client, and rolls back and rethrows when `work` rejects. Use the `db` it hands you for every query in the transaction: a connection from `getDbConnection()` runs outside it.
+`transaction(work)` runs `work` between `BEGIN` and `COMMIT` on one pool client, and rolls back and rethrows when `work` rejects. Use the `db` it hands you for every query in the transaction: a connection from `getDbConnection()` runs outside it. Calling `transaction` again inside `work` checks out a second client and opens a separate transaction, not a savepoint, so the inner one commits even when the outer one rolls back. When `ROLLBACK` itself fails, the service logs that error, discards the client and rethrows the original one.
 
 ```typescript
 await this.databaseService.transaction(async (db) => {

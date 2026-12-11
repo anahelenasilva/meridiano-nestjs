@@ -269,6 +269,9 @@ describe('DatabaseService', () => {
       const failure = new Error('work failed');
       const rollbackFailure = new Error('rollback failed');
       clientAnswers({ ROLLBACK: rollbackFailure });
+      const consoleError = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
 
       await expect(
         service.transaction(() => Promise.reject(failure)),
@@ -276,6 +279,10 @@ describe('DatabaseService', () => {
 
       expect(client.release).toHaveBeenCalledTimes(1);
       expect(client.release).toHaveBeenCalledWith(rollbackFailure);
+      expect(consoleError).toHaveBeenCalledWith(
+        'Error rolling back transaction:',
+        rollbackFailure,
+      );
     });
 
     it('refuses to close the transaction connection', async () => {

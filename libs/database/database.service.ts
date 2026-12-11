@@ -32,12 +32,12 @@ type Queryable = Pick<ClientBase, 'query'>;
 
 class PostgresConnection implements DatabaseConnection {
   constructor(
-    private pool: Queryable,
+    private queryable: Queryable,
     private end: (callback: (err?: Error) => void) => void,
   ) {}
 
   prepare(sql: string): PreparedStatement {
-    return new PostgresPreparedStatement(this.pool, sql);
+    return new PostgresPreparedStatement(this.queryable, sql);
   }
 
   run(sql: string, params?: SqlParams, callback?: RunCallback): RunResult {
@@ -51,7 +51,7 @@ class PostgresConnection implements DatabaseConnection {
 
     querySql = convertPlaceholders(querySql);
 
-    this.pool.query(
+    this.queryable.query(
       querySql,
       params || [],
       (err: Error | null, res?: QueryResult) => {
@@ -81,7 +81,7 @@ class PostgresConnection implements DatabaseConnection {
   ): void {
     const querySql = convertPlaceholders(sql);
 
-    this.pool.query(
+    this.queryable.query(
       querySql,
       params || [],
       (err: Error | null, res?: QueryResult) => {
@@ -99,7 +99,7 @@ class PostgresConnection implements DatabaseConnection {
   ): void {
     const querySql = convertPlaceholders(sql);
 
-    this.pool.query(
+    this.queryable.query(
       querySql,
       params || [],
       (err: Error | null, res?: QueryResult) => {
@@ -125,7 +125,7 @@ class PostgresConnection implements DatabaseConnection {
 
 class PostgresPreparedStatement implements PreparedStatement {
   constructor(
-    private pool: Queryable,
+    private queryable: Queryable,
     private sql: string,
   ) {}
 
@@ -141,7 +141,7 @@ class PostgresPreparedStatement implements PreparedStatement {
 
     querySql = convertPlaceholders(querySql);
 
-    this.pool.query(
+    this.queryable.query(
       querySql,
       params,
       (err: Error | null, res?: QueryResult) => {
@@ -249,7 +249,10 @@ export class DatabaseService implements OnModuleDestroy {
       // pg destroys a client released with an error instead of pooling it: https://node-postgres.com/apis/pool#releasing-clients
       await client.query('ROLLBACK').then(
         () => client.release(),
-        (rollbackErr: Error) => client.release(rollbackErr),
+        (rollbackErr: Error) => {
+          console.error('Error rolling back transaction:', rollbackErr);
+          client.release(rollbackErr);
+        },
       );
       throw err;
     }
