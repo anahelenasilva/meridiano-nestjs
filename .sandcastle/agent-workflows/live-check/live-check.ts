@@ -14,7 +14,9 @@ const result = await runWithExtraction({
   agent: claudeAgent('claude-sonnet-5-5'),
   sandbox: noSandbox(),
   // To a file that stays on the runner: the agent reads Ana's live data, and
-  // the logs of a public repo are public.
+  // reading a run's logs takes only read access to the repo, which every
+  // signed-in account has on a public one
+  // (https://docs.github.com/en/actions/how-tos/monitor-workflows/use-workflow-run-logs).
   logging: { type: 'file', path: path.join(outputDir(), 'live-check.log') },
   promptFile: path.join(import.meta.dirname, 'prompt.md'),
   output: sandcastle.Output.object({
