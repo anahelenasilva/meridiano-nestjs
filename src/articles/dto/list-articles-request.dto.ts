@@ -5,7 +5,8 @@ import type { ArticleFilter } from '../helpers/article-filter';
 
 export const MAX_PER_PAGE = 100;
 
-// Postgres rejects an OFFSET of (page - 1) * perPage above bigint with a 500.
+// Postgres reads OFFSET as a bigint, so (page - 1) * perPage stays within it:
+// https://www.postgresql.org/docs/current/datatype-numeric.html#DATATYPE-INT
 export const MAX_PAGE = 1_000_000;
 
 export class ListArticlesRequestDto

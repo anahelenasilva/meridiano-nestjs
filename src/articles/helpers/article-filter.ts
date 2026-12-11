@@ -82,8 +82,6 @@ export function compileArticleFilter(
     params.push(searchPattern, searchPattern, searchPattern);
   }
 
-  // DATE(published_date) truncates a UTC wall clock, cutting the Sao Paulo day
-  // at 21:00 (issue #333), so the window compares instants.
   if (startDate) {
     clauses.push('published_date >= ?');
     params.push(startOfMeridianoDay(startDate).toISOString());
