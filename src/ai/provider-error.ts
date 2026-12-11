@@ -16,7 +16,6 @@ export class ProviderTimeout extends Data.TaggedError('ProviderTimeout')<{
   readonly cause: unknown;
 }> {}
 
-/** A 5xx after the SDK's own retries: the request was fine, the provider was not. */
 export class ProviderUnavailable extends Data.TaggedError(
   'ProviderUnavailable',
 )<{
@@ -34,16 +33,15 @@ export type ProviderError =
   | ProviderUnavailable
   | ProviderRejected;
 
-/** No client for the chosen provider, because its API key is unset. */
 export class ProviderNotConfigured extends Data.TaggedError(
   'ProviderNotConfigured',
 )<{
   readonly message: string;
 }> {}
 
-// Both SDKs read the response body through node-fetch after the request
-// resolves, so a socket that drops mid-body throws node-fetch's FetchError,
-// carrying the socket's code, instead of the SDK's APIConnectionError.
+// Both SDKs read the body through node-fetch after the request resolves
+// (node_modules/openai/core.js defaultParseResponse), so a socket that drops
+// mid-body throws node-fetch's FetchError, not APIConnectionError.
 const SOCKET_ERROR_CODES = new Set(['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT']);
 
 export const isSocketError = (error: unknown) =>

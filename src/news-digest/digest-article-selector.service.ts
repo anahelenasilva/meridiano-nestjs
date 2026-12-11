@@ -30,11 +30,7 @@ export class DigestArticleSelectorService {
       `Return a JSON array of article IDs in order of relevance, with no other text. Example: ["id1","id2"]\n\n` +
       articleList;
 
-    const response = await this.aiService.callChat(prompt);
-
-    if (!response) {
-      return [];
-    }
+    const response = await this.aiService.callChatOrThrow(prompt);
 
     try {
       const trimmed = response.trim();

@@ -127,49 +127,6 @@ describe('AiService', () => {
     });
   });
 
-  describe('callChat', () => {
-    it('delegates to chatPolicyService and returns result', async () => {
-      mockChatPolicy.chat.mockResolvedValue('policy response');
-
-      const result = await service.callChat('prompt', 'model', 'system');
-
-      expect(result).toBe('policy response');
-      expect(mockChatPolicy.chat).toHaveBeenCalledWith(
-        'prompt',
-        'system',
-        'model',
-      );
-    });
-
-    it('returns null and logs on error', async () => {
-      const loggerSpy = jest
-        .spyOn(service['logger'], 'error')
-        .mockImplementation();
-      const failure = new Error('chat failure');
-      mockChatPolicy.chat.mockRejectedValue(failure);
-
-      const result = await service.callChat('prompt');
-
-      expect(result).toBeNull();
-      expect(loggerSpy).toHaveBeenCalledWith(
-        'Error calling Chat API',
-        failure.stack,
-      );
-      loggerSpy.mockRestore();
-    });
-
-    it('throws BadRequestException when chatPolicyService is null', async () => {
-      Object.defineProperty(service, 'chatPolicyService', {
-        value: null,
-        writable: true,
-      });
-
-      await expect(service.callChat('test')).rejects.toThrow(
-        new BadRequestException('Chat service not initialized.'),
-      );
-    });
-  });
-
   describe('callChatOrThrow', () => {
     it('delegates to chatPolicyService and returns result', async () => {
       mockChatPolicy.chat.mockResolvedValue('policy response');
@@ -208,8 +165,6 @@ describe('AiService', () => {
   });
 
   describe('callChatModelOrThrow', () => {
-    // A real init, so the call runs through the provider's own AiPolicyService.
-    // Only the adapters' network call is replaced.
     let deepseekChat: jest.SpyInstance;
     let openaiChat: jest.SpyInstance;
     let initialized: AiService;

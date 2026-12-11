@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { mock } from 'jest-mock-extended';
 import { AiService } from '../../ai/ai.service';
@@ -34,6 +35,7 @@ function createCandidate(
 
 describe('BriefingGenerationService', () => {
   let service: BriefingGenerationService;
+  let clusterer: ArticleClusterer;
   const mockArticlesService = mock<ArticlesService>();
   const mockBriefingsService = mock<BriefingsService>();
   const mockAiService = mock<AiService>();
@@ -54,6 +56,7 @@ describe('BriefingGenerationService', () => {
     }).compile();
 
     service = module.get<BriefingGenerationService>(BriefingGenerationService);
+    clusterer = module.get<ArticleClusterer>(ArticleClusterer);
   });
 
   // Briefing and processing config with a minimum of 2 articles, so tests
@@ -126,14 +129,15 @@ describe('BriefingGenerationService', () => {
         )
         .replace('{feed_profile}', ''),
     );
-    mockAiService.callChat.mockResolvedValue('cluster-analysis-text');
+    mockAiService.callChatOrThrow.mockResolvedValue('cluster-analysis-text');
     mockBriefingsService.saveBrief.mockResolvedValue('brief-uuid');
 
     await service.generateBrief(FeedProfile.DEFAULT);
 
-    const clusterAnalysisCalls = mockAiService.callChat.mock.calls.filter(
-      ([prompt]) => !prompt.includes('cluster-analysis-text'),
-    );
+    const clusterAnalysisCalls =
+      mockAiService.callChatOrThrow.mock.calls.filter(
+        ([prompt]) => !prompt.includes('cluster-analysis-text'),
+      );
     for (const [prompt] of clusterAnalysisCalls) {
       expect(prompt).not.toContain('- null');
       expect(prompt).not.toContain('- undefined');
@@ -172,7 +176,7 @@ describe('BriefingGenerationService', () => {
     const result = await service.generateBrief(FeedProfile.DEFAULT);
 
     expect(result.success).toBe(false);
-    expect(mockAiService.callChat).not.toHaveBeenCalled();
+    expect(mockAiService.callChatOrThrow).not.toHaveBeenCalled();
   });
 
   it('builds the brief from one cluster when there are too few articles for two', async () => {
@@ -185,7 +189,7 @@ describe('BriefingGenerationService', () => {
     mockProfilesService.getPromptsForProfile.mockReturnValue({});
     mockConfigService.getPrompt.mockReturnValue('prompt');
     mockConfigService.formatPrompt.mockReturnValue('prompt');
-    mockAiService.callChat.mockResolvedValue('analysis');
+    mockAiService.callChatOrThrow.mockResolvedValue('analysis');
     mockBriefingsService.saveBrief.mockResolvedValue('brief-uuid');
 
     const result = await service.generateBrief(FeedProfile.DEFAULT);
@@ -193,6 +197,77 @@ describe('BriefingGenerationService', () => {
     expect(result).toMatchObject({
       success: true,
       stats: { articlesAnalyzed: 3, clustersGenerated: 1, clustersUsed: 1 },
+    });
+  });
+
+  describe('when the chat call fails', () => {
+    const providerError = new Error('503 Service Unavailable');
+
+    beforeEach(() => {
+      givenClustersQtd(10);
+      mockArticlesService.getArticlesForBriefing.mockResolvedValue([
+        createCandidate({ id: 'a1', embedding: [0.1, 0.2] }),
+        createCandidate({ id: 'a2', embedding: [0.9, 0.8] }),
+        createCandidate({ id: 'a3', embedding: [0.5, 0.5] }),
+      ]);
+      mockProfilesService.getPromptsForProfile.mockReturnValue({});
+      mockConfigService.getPrompt.mockReturnValue('prompt');
+      mockConfigService.formatPrompt.mockReturnValue('prompt');
+    });
+
+    it('generateBrief skips a cluster whose analysis fails and briefs from the rest', async () => {
+      jest.spyOn(clusterer, 'cluster').mockReturnValue([
+        { label: 0, articleIds: ['a1'] },
+        { label: 1, articleIds: ['a2', 'a3'] },
+      ]);
+      mockAiService.callChatOrThrow
+        .mockRejectedValueOnce(providerError)
+        .mockResolvedValueOnce('analysis')
+        .mockResolvedValueOnce('brief');
+      mockBriefingsService.saveBrief.mockResolvedValue('brief-uuid');
+
+      const result = await service.generateBrief(FeedProfile.DEFAULT);
+
+      expect(result).toMatchObject({
+        success: true,
+        stats: { clustersGenerated: 2, clustersUsed: 1 },
+      });
+    });
+
+    it('generateBrief fails without saving when every cluster analysis fails', async () => {
+      mockAiService.callChatOrThrow.mockRejectedValue(providerError);
+
+      const result = await service.generateBrief(FeedProfile.DEFAULT);
+
+      expect(result).toEqual({
+        success: false,
+        error: 'No meaningful clusters found or analyzed.',
+      });
+      expect(mockBriefingsService.saveBrief).not.toHaveBeenCalled();
+    });
+
+    it('generateBrief rejects with the provider error from brief synthesis', async () => {
+      mockAiService.callChatOrThrow
+        .mockResolvedValueOnce('analysis')
+        .mockRejectedValueOnce(providerError);
+
+      await expect(service.generateBrief(FeedProfile.DEFAULT)).rejects.toBe(
+        providerError,
+      );
+      expect(mockBriefingsService.saveBrief).not.toHaveBeenCalled();
+    });
+
+    it('generateCustomBrief rejects with the provider error from the brief content', async () => {
+      mockArticlesService.getArticlesByIds.mockResolvedValue([
+        createArticle({ id: 'article-1', title: 'First' }),
+      ]);
+      mockConfigService.getCustomBriefPrompt.mockReturnValue('brief prompt');
+      mockAiService.callChatOrThrow.mockRejectedValue(providerError);
+
+      await expect(
+        service.generateCustomBrief(['article-1'], FeedProfile.DEFAULT),
+      ).rejects.toBe(providerError);
+      expect(mockBriefingsService.saveBrief).not.toHaveBeenCalled();
     });
   });
 
@@ -248,7 +323,7 @@ describe('BriefingGenerationService', () => {
       mockProfilesService.getPromptsForProfile.mockReturnValue({});
       mockConfigService.getPrompt.mockReturnValue('prompt');
       mockConfigService.formatPrompt.mockReturnValue('prompt');
-      mockAiService.callChat.mockResolvedValue('analysis');
+      mockAiService.callChatOrThrow.mockResolvedValue('analysis');
       mockBriefingsService.saveBrief.mockResolvedValue('brief-uuid');
 
       const result = await service.generateBrief(FeedProfile.TECHNOLOGY);
@@ -286,16 +361,21 @@ describe('BriefingGenerationService', () => {
       customBriefing: 'Default custom brief prompt',
     });
     mockConfigService.getCustomBriefPrompt.mockReturnValue('brief prompt');
-    mockAiService.callChat
+    mockAiService.callChatOrThrow
       .mockResolvedValueOnce('# Custom Brief')
       .mockRejectedValueOnce(new Error('title model unavailable'));
     mockBriefingsService.saveBrief.mockResolvedValue('brief-uuid');
+
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
 
     const result = await service.generateCustomBrief(
       ['article-1', 'article-2'],
       FeedProfile.DEFAULT,
     );
 
+    expect(warnSpy).toHaveBeenCalledWith(
+      `Custom brief title generation failed for feed profile ${FeedProfile.DEFAULT}: title model unavailable`,
+    );
     expect(result.success).toBe(true);
     expect(result.customTitle).toBeNull();
     expect(mockBriefingsService.saveBrief).toHaveBeenCalledWith(
@@ -315,7 +395,7 @@ describe('BriefingGenerationService', () => {
       customBriefing: 'Default custom brief prompt',
     });
     mockConfigService.getCustomBriefPrompt.mockReturnValue('brief prompt');
-    mockAiService.callChat
+    mockAiService.callChatOrThrow
       .mockResolvedValueOnce('# Custom Brief')
       .mockResolvedValueOnce('AI Briefing Highlights');
     mockBriefingsService.saveBrief.mockResolvedValue('brief-uuid');

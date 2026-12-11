@@ -6,8 +6,6 @@ describe('AiService testApiConnectivity', () => {
   let deepseekChat: jest.Mock;
   let embed: jest.Mock;
 
-  // Replaces the adapter and policy initializeClients would build, so the
-  // probes reach mocks instead of the network.
   const setField = (name: string, value: unknown) =>
     Object.defineProperty(service, name, { value, writable: true });
 
