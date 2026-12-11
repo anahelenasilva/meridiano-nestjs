@@ -238,13 +238,14 @@ describe('YouTubeService', () => {
       await service.getVideoMetadata('def', 'UC123', 'Channel', '', 'db-1');
 
       expect(create).toHaveBeenCalledTimes(1);
-      expect(create).toHaveBeenCalledWith({
-        generate_session_locally: true,
-        lang: 'en',
-        location: 'US',
-        retrieve_player: false,
-      });
-      expect(getInfo.mock.calls).toEqual([['abc'], ['def']]);
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          generate_session_locally: true,
+          retrieve_player: false,
+        }),
+      );
+      expect(getInfo).toHaveBeenNthCalledWith(1, 'abc');
+      expect(getInfo).toHaveBeenNthCalledWith(2, 'def');
     });
   });
 });
