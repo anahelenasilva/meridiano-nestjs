@@ -39,8 +39,9 @@ every piece of data the site returned (titles, text, names, counts, ids) out.
    - Global data (articles, briefings, profiles, channels, categories, feeds, audio)
      belongs to Ana: read it, never write it. A check that needs such a write
      is skipped, with that reason, in the summary.
-   - Ask, briefing generation and article processing call paid AI providers.
-     Run them only when the diff changes them.
+   - Briefing generation and article processing write shared data, so the
+     rule above skips them. Ask calls a paid AI provider: run it only when the
+     diff changes it.
    - Login allows 5 attempts per 15 minutes, and the run already used one.
 
    Retry a failing check once. Done when every check passed, failed twice, or
