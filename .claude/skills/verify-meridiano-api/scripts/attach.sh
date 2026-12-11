@@ -27,5 +27,5 @@ EVIDENCE=$evidence
 SHA=$sha
 EOF
 
-echo "attach: $base_url runs $sha, evidence in $evidence"
+echo "attach: $base_url runs commit $sha, evidence in $evidence"
 echo "VERIFY_RUN=$run"
