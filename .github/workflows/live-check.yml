@@ -32,6 +32,9 @@ name: Live Check After A Merge
 #     issue gets `live-check` only, for Ana.
 #   - The check itself broke (the site never answered, an agent error, a
 #     timeout). Same: `live-check` only.
+#   - A failure has `kind: infra`: no change to this repo fixes it, such as
+#     the separately deployed frontend or the login rate limit. That issue
+#     gets `live-check` only.
 #   - The merge closed an issue that a live check filed. A failure then gets
 #     `agent:blocked` instead of `agent:implement`, so a fix that does not fix
 #     anything cannot loop.
@@ -324,7 +327,8 @@ jobs:
           label=agent:implement
           [ "$LOOP" = true ] && label=agent:blocked
           if ! jq -e '.failures | all(
-                (keys == ["actual", "expected", "request", "title"])
+                ((keys - ["kind"]) == ["actual", "expected", "request", "title"])
+                and (.kind == null or .kind == "infra")
                 and all(.[]; type == "string")
                 and (.request | test("\\A((GET|POST|PUT|PATCH|DELETE|HEAD) |page )/\\S*\\z"))
                 and (.title | length) >= 1 and (.title | length) <= 120
@@ -334,7 +338,13 @@ jobs:
             label=agent:blocked
           fi
 
+          # An infra failure goes to a person whatever the label: no change to
+          # this repo fixes it.
+          outcome=implement
           for i in $(seq 0 $((count - 1))); do
+            issue_label="$label"
+            [ "$(jq -r --argjson i "$i" '.failures[$i].kind // ""' /tmp/report.json)" = infra ] && issue_label=""
+            [ "$issue_label" = agent:implement ] || outcome=ana
             jq -r --argjson i "$i" --arg change "$change" --arg sha "${SHA:0:12}" --arg run "$RUN_URL" '
               .failures[$i] as $f
               | "The live check after \($change) (commit \($sha)) found this on the live site.\n\n"
@@ -347,9 +357,9 @@ jobs:
               + "- [ ] The live check after the fix merges passes on `\($f.request)`\n"
             ' /tmp/report.json > /tmp/body.md
             file_issue "$(jq -r --argjson i "$i" '.failures[$i].request' /tmp/report.json)" \
-              "$(jq -r --argjson i "$i" '.failures[$i].title' /tmp/report.json)" /tmp/body.md "$label"
+              "$(jq -r --argjson i "$i" '.failures[$i].title' /tmp/report.json)" /tmp/body.md "$issue_label"
           done
-          echo "outcome=$([ "$label" = agent:implement ] && echo implement || echo ana)" >> "$GITHUB_OUTPUT"
+          echo "outcome=$outcome" >> "$GITHUB_OUTPUT"
 
       - name: Post to the factory board
         # One line on Vercel Board's meridiano/factory channel when the check

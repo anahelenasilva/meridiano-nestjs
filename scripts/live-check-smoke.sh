@@ -19,16 +19,19 @@ echo "$attach_out" >&2
 export VERIFY_RUN="${attach_out##*VERIFY_RUN=}"
 
 failures='[]'
+# $5 is `infra` for a failure no change to this repo can fix, which the file
+# job hands to a person instead of the implementer.
 fail() {
-  failures="$(jq -c --arg t "$1" --arg r "$2" --arg e "$3" --arg a "$4" \
-    '. + [{title: $t, request: $r, expected: $e, actual: $a}]' <<<"$failures")"
+  failures="$(jq -c --arg t "$1" --arg r "$2" --arg e "$3" --arg a "$4" --arg k "${5:-}" \
+    '. + [{title: $t, request: $r, expected: $e, actual: $a} + (if $k == "" then {} else {kind: $k} end)]' <<<"$failures")"
 }
 
-# The frontend page, with no login.
+# The frontend page, with no login. The frontend is its own service, so a
+# failure here is infra.
 # curl exits nonzero when nothing answers, which `set -e` would turn into an
 # exit with no report.
 code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base_url/")" || code=000
-[ "$code" = 200 ] || fail "The live site's home page loads again" "GET /" "200" "$code"
+[ "$code" = 200 ] || fail "The live site's home page loads again" "GET /" "200" "$code" infra
 
 # Read routes the frontend opens first. Each is GET with the test user's JWT.
 routes=(
@@ -55,8 +58,10 @@ if "$S/login.sh" >/dev/null 2>"$VERIFY_RUN/login-err"; then
     fi
   done
 else
+  status="$(grep -oE 'returned [0-9]+' "$VERIFY_RUN/login-err" | sed 's/returned/HTTP/' | head -n1 || echo 'no answer')"
+  # 429 is the login limit of 5 attempts per 15 minutes, not a bug to fix.
   fail "The live-check user can log in on the live site again" "POST /api/auth/login" "201" \
-    "$(grep -oE 'returned [0-9]+' "$VERIFY_RUN/login-err" | sed 's/returned/HTTP/' | head -n1 || echo 'no answer')"
+    "$status" "$([ "$status" = 'HTTP 429' ] && echo infra || true)"
 fi
 
 jq -n --argjson f "$failures" --arg n "${#routes[@]}" \

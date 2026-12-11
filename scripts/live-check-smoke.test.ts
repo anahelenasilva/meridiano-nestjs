@@ -145,6 +145,7 @@ describe('scripts/live-check-smoke.sh', () => {
         request: 'GET /',
         expected: '200',
         actual: '502',
+        kind: 'infra',
       },
     ]);
   });
@@ -163,6 +164,7 @@ describe('scripts/live-check-smoke.sh', () => {
         request: 'GET /',
         expected: '200',
         actual: '000',
+        kind: 'infra',
       },
     ]);
   });
@@ -192,5 +194,23 @@ describe('scripts/live-check-smoke.sh', () => {
       ),
       [],
     );
+  });
+
+  it('marks a login the rate limit turned away as infra, for a person', async () => {
+    site = await liveSite((request) =>
+      request === 'POST /api/auth/login' ? { status: 429 } : undefined,
+    );
+
+    const result = await smoke(site.url);
+
+    assert.deepEqual(result.report.failures, [
+      {
+        title: 'The live-check user can log in on the live site again',
+        request: 'POST /api/auth/login',
+        expected: '201',
+        actual: 'HTTP 429',
+        kind: 'infra',
+      },
+    ]);
   });
 });

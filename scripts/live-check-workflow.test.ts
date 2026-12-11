@@ -83,6 +83,56 @@ describe('.github/workflows/live-check.yml', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it('the file job files an infra failure for a person and a code failure for the implementer', () => {
+    const log = join(dir, 'gh.log');
+    mkdirSync(join(dir, 'bin'));
+    writeFileSync(
+      join(dir, 'bin', 'gh'),
+      `#!/usr/bin/env bash
+case "$1 $2" in
+  "issue list") echo '[]' ;;
+  "issue create") printf '%s\\n' "$*" >> '${log}' ;;
+esac
+`,
+    );
+    chmodSync(join(dir, 'bin', 'gh'), 0o755);
+    const failure = (title: string, request: string) => ({
+      title,
+      request,
+      expected: '200',
+      actual: 'HTTP 500',
+    });
+
+    const result = runStep(dir, 'File the failures', {
+      PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
+      CHECK_RESULT: 'success',
+      LIVE: 'a'.repeat(40),
+      LOOP: 'false',
+      PR: '',
+      SHA: 'a'.repeat(40),
+      WAIT: '0',
+      RUN_URL: 'https://run.example',
+      REPORT: JSON.stringify({
+        verdict: 'fail',
+        frontend_checked: false,
+        summary: 'Smoke check.',
+        failures: [
+          { ...failure('The home page loads again', 'GET /'), kind: 'infra' },
+          failure('GET /api/briefings returns 200 again', 'GET /api/briefings'),
+        ],
+      }),
+    });
+
+    assert.equal(result.status, 0);
+    const created = readFileSync(log, 'utf8').trim().split('\n');
+    assert.match(
+      created[0],
+      /--title The home page loads again .* --label live-check$/,
+    );
+    assert.match(created[1], /--label live-check --label agent:implement$/);
+    assert.match(result.output, /^outcome=ana$/m);
+  });
+
   it('the wait step records the wait exit code when the deploy never went live', () => {
     stubScript(dir, 'live-check-wait.sh', '', 1);
 
@@ -124,6 +174,8 @@ describe('.github/workflows/live-check.yml', () => {
       { ...ok, expected: 'x'.repeat(501) },
       { ...ok, actual: 'x'.repeat(501) },
       { ...ok, actual: '' },
+      { ...ok, kind: 'infra' },
+      { ...ok, kind: 'code' },
       { ...ok, extra: 'x' },
       { title: ok.title, request: ok.request, expected: ok.expected },
     ];

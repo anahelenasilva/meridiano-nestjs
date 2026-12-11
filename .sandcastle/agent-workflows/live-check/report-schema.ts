@@ -48,6 +48,12 @@ export const liveCheckReportSchema = z
             .describe(
               'What the live site did: the status and the error message, with no response data (the issue is public).',
             ),
+          kind: z
+            .literal('infra')
+            .optional()
+            .describe(
+              'infra when no change to this repository can fix it: the frontend, a rate limit, the network. A person picks it up instead of the implementer.',
+            ),
         }),
       )
       .describe('Failures that reproduced on a second try. Empty on a pass.'),
