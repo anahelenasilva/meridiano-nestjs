@@ -15,8 +15,6 @@ const isVideo = (node: Helpers.YTNode): node is YTNodes.Video =>
 export class YouTubeService {
   private youtube: Innertube | null = null;
 
-  constructor() {}
-
   private async initialize() {
     if (!this.youtube) {
       this.youtube = await Innertube.create({
@@ -28,14 +26,6 @@ export class YouTubeService {
     }
   }
 
-  /**
-   * Get video metadata from a video ID
-   * @param videoId - The YouTube video ID
-   * @param channelId - The channel ID
-   * @param channelName - The channel name
-   * @param channelDescription - The channel description
-   * @returns Video metadata
-   */
   async getVideoMetadata(
     videoId: string,
     channelId: string,
@@ -80,12 +70,6 @@ export class YouTubeService {
     }
   }
 
-  /**
-   * Fetch videos from a YouTube channel
-   * @param channelConfig - The channel configuration
-   * @param maxVideos - Maximum number of videos to fetch
-   * @returns Array of video metadata
-   */
   async getChannelVideos(channelConfig: ChannelConfig) {
     try {
       await this.initialize();

@@ -1,5 +1,3 @@
-// Mock for youtubei.js
-
 export class Innertube {
   static create() {
     return Promise.resolve(new Innertube());
