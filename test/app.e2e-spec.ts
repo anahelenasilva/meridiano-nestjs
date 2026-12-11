@@ -27,14 +27,17 @@ describe('AppController (e2e)', () => {
     }
   });
 
-  it('/ (GET)', () => {
+  // Under ts-jest the app runs from src/, where no build wrote
+  // build-info.json, so the commit is null. After `pnpm build`, dist/ has one.
+  it('GET /api/health returns status, timestamp and commit', () => {
     return request(app.getHttpServer())
       .get('/api/health')
       .expect(200)
       .expect((res) => {
-        expect(res.body).toEqual({
+        expect(res.body).toStrictEqual({
           status: 'ok',
           timestamp: expect.any(String),
+          commit: null,
         });
       });
   });
