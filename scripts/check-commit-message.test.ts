@@ -63,6 +63,18 @@ describe('scripts/check-commit-message.sh', () => {
     });
   }
 
+  // A PR title becomes the squash commit on main as-is, so git's own
+  // messages are no excuse there.
+  it("rejects git's own messages with --pr-title", () => {
+    const file = join(dir, 'pr-title.txt');
+    writeFileSync(file, 'fixup! feat(feeds): add Dark Reading\n');
+    const result = spawnSync('bash', [script, '--pr-title', file], {
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Not a conventional commit/);
+  });
+
   // Git runs commit-msg before it strips comments, so a commit.template
   // can put them above the subject.
   it('checks the first line that is not blank or a # comment', () => {
