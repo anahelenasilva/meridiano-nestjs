@@ -109,7 +109,8 @@ describe('ScraperService.fetchArticleContentAndOgImage', () => {
     expect(result.ogImage).toBeNull();
   });
 
-  // Publishers such as TechCrunch refuse requests that don't look like a browser.
+  // Publishers such as TechCrunch refuse some non-browser User-Agents: seen
+  // 2026-12-11, its article pages answered 403 to `rss-parser` and to an empty one.
   it('requests the page with browser headers', async () => {
     mockedAxios.get.mockResolvedValue({ data: '<html></html>' });
 
