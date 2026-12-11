@@ -152,8 +152,8 @@ esac
 
     assert.equal(result.status, 0);
     assert.deepEqual(calls(), [
-      'issue create --title The home page loads again --body-file /tmp/body.md --label live-check',
-      'issue create --title GET /api/briefings returns 200 again --body-file /tmp/body.md --label live-check --label agent:implement',
+      `issue create --title The home page loads again --body-file ${dir}/body.md --label live-check`,
+      `issue create --title GET /api/briefings returns 200 again --body-file ${dir}/body.md --label live-check --label agent:implement`,
     ]);
     assert.match(result.output, /^outcome=ana$/m);
   });
@@ -175,7 +175,7 @@ esac
 
     assert.equal(result.status, 0);
     assert.deepEqual(calls(), [
-      'issue create --title GET /api/briefings returns 200 again --body-file /tmp/body.md --label live-check --label agent:blocked',
+      `issue create --title GET /api/briefings returns 200 again --body-file ${dir}/body.md --label live-check --label agent:blocked`,
     ]);
     assert.match(result.output, /^outcome=ana$/m);
   });
@@ -188,8 +188,7 @@ esac
     });
 
     assert.equal(result.status, 0);
-    const blocked =
-      'issue create --title GET /api/briefings returns 200 again --body-file /tmp/body.md --label live-check --label agent:blocked';
+    const blocked = `issue create --title GET /api/briefings returns 200 again --body-file ${dir}/body.md --label live-check --label agent:blocked`;
     assert.deepEqual(calls(), [blocked, blocked]);
     assert.match(result.output, /^outcome=ana$/m);
   });
@@ -203,7 +202,7 @@ esac
     const result = fileStep({ REPORT: report([briefings]) });
 
     assert.equal(result.status, 0);
-    assert.deepEqual(calls(), ['issue comment 9 --body-file /tmp/body.md']);
+    assert.deepEqual(calls(), [`issue comment 9 --body-file ${dir}/body.md`]);
   });
 
   it('the file job files a deploy issue for a person when the site kept an older commit', () => {
@@ -213,10 +212,10 @@ esac
 
     assert.equal(result.status, 0);
     assert.deepEqual(calls(), [
-      `issue create --title ${sha.slice(0, 12)} goes live on the Pi --body-file /tmp/body.md --label live-check`,
+      `issue create --title ${sha.slice(0, 12)} goes live on the Pi --body-file ${dir}/body.md --label live-check`,
     ]);
     assert.match(
-      readFileSync('/tmp/body.md', 'utf8'),
+      readFileSync(join(dir, 'body.md'), 'utf8'),
       /kept reporting an older commit for 20 minutes\./,
     );
     assert.match(result.output, /^outcome=ana$/m);
@@ -229,10 +228,10 @@ esac
 
     assert.equal(result.status, 1);
     assert.deepEqual(calls(), [
-      'issue create --title The live check runs to the end again --body-file /tmp/body.md --label live-check',
+      `issue create --title The live check runs to the end again --body-file ${dir}/body.md --label live-check`,
     ]);
     assert.equal(
-      readFileSync('/tmp/body.md', 'utf8').split('\n')[0],
+      readFileSync(join(dir, 'body.md'), 'utf8').split('\n')[0],
       `The live check after commit ${sha.slice(0, 12)} did not finish: the site never answered \`GET /api/health\`, so the tailnet or the site is down. Nothing on the live site was checked.`,
     );
     assert.match(result.output, /^outcome=ana$/m);
@@ -245,10 +244,10 @@ esac
 
     assert.equal(result.status, 1);
     assert.deepEqual(calls(), [
-      'issue create --title The live check runs to the end again --body-file /tmp/body.md --label live-check',
+      `issue create --title The live check runs to the end again --body-file ${dir}/body.md --label live-check`,
     ]);
     assert.equal(
-      readFileSync('/tmp/body.md', 'utf8').split('\n')[0],
+      readFileSync(join(dir, 'body.md'), 'utf8').split('\n')[0],
       'The live check after #42 did not finish: the check job ended as failure. Nothing on the live site was checked.',
     );
   });
@@ -263,7 +262,7 @@ esac
     });
 
     assert.equal(
-      readFileSync('/tmp/body.md', 'utf8').split('## Done when\n')[1],
+      readFileSync(join(dir, 'body.md'), 'utf8').split('## Done when\n')[1],
       '- [ ] The live check after the next merge passes on `GET /`\n\n\n<!-- live-check: GET / -->\n',
     );
   });
@@ -282,7 +281,7 @@ esac
   });
 
   it("the file job's jq shape check accepts the same failures as report-schema.ts", () => {
-    const filter = /jq -e '([^']*)' \/tmp\/report\.json/.exec(
+    const filter = /jq -e '([^']*)' "\$RUNNER_TEMP\/report\.json"/.exec(
       stepScript('File the failures'),
     )?.[1];
     assert.ok(filter, 'no jq shape check in the file job');

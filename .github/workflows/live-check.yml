@@ -302,8 +302,8 @@ jobs:
               "" \
               "The Pi most likely failed the deploy and rolled back. The reason is in \`journalctl -u meridiano-deploy\` on the Pi." \
               "" \
-              "Run: $RUN_URL" > /tmp/body.md
-            file_issue "deploy" "${SHA:0:12} goes live on the Pi" /tmp/body.md ""
+              "Run: $RUN_URL" > "$RUNNER_TEMP/body.md"
+            file_issue "deploy" "${SHA:0:12} goes live on the Pi" "$RUNNER_TEMP/body.md" ""
             echo "outcome=ana" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -318,17 +318,17 @@ jobs:
             printf '%s\n' \
               "The live check after $change did not finish: $reason. Nothing on the live site was checked." \
               "" \
-              "Run: $RUN_URL" > /tmp/body.md
-            file_issue "broken" "The live check runs to the end again" /tmp/body.md ""
+              "Run: $RUN_URL" > "$RUNNER_TEMP/body.md"
+            file_issue "broken" "The live check runs to the end again" "$RUNNER_TEMP/body.md" ""
             echo "outcome=ana" >> "$GITHUB_OUTPUT"
             exit 1
           fi
 
-          printf '%s' "$REPORT" > /tmp/report.json
-          count="$(jq '.failures | length' /tmp/report.json)"
+          printf '%s' "$REPORT" > "$RUNNER_TEMP/report.json"
+          count="$(jq '.failures | length' "$RUNNER_TEMP/report.json")"
           # Only the count: the summary is the agent's text, and this log is
           # public.
-          echo "Verdict: $(jq -r .verdict /tmp/report.json), $count failures"
+          echo "Verdict: $(jq -r .verdict "$RUNNER_TEMP/report.json"), $count failures"
           if [ "$count" -eq 0 ]; then
             echo "outcome=pass" >> "$GITHUB_OUTPUT"
             exit 0
@@ -355,7 +355,7 @@ jobs:
                 and (.request | test("\\A((GET|POST|PUT|PATCH|DELETE|HEAD) |page )/[!-~]*\\z"))
                 and (.title | units) >= 1 and (.title | units) <= 120
                 and (.expected | units) >= 1 and (.expected | units) <= 500
-                and (.actual | units) >= 1 and (.actual | units) <= 500)' /tmp/report.json >/dev/null; then
+                and (.actual | units) >= 1 and (.actual | units) <= 500)' "$RUNNER_TEMP/report.json" >/dev/null; then
             echo "The report has a failure outside the allowed shape, so no agent picks these up."
             label=agent:blocked
           fi
@@ -365,7 +365,7 @@ jobs:
           outcome=implement
           for i in $(seq 0 $((count - 1))); do
             issue_label="$label"
-            [ "$(jq -r --argjson i "$i" '.failures[$i].kind // ""' /tmp/report.json)" = infra ] && issue_label=""
+            [ "$(jq -r --argjson i "$i" '.failures[$i].kind // ""' "$RUNNER_TEMP/report.json")" = infra ] && issue_label=""
             [ "$issue_label" = agent:implement ] || outcome=ana
             jq -r --argjson i "$i" --arg change "$change" --arg sha "${SHA:0:12}" --arg run "$RUN_URL" '
               .failures[$i] as $f
@@ -382,9 +382,9 @@ jobs:
                   "- [ ] A spec under `test/` makes `\($f.request)` and expects \($f.expected)\n"
                   + "- [ ] The live check after the fix merges passes on `\($f.request)`\n"
                 end
-            ' /tmp/report.json > /tmp/body.md
-            file_issue "$(jq -r --argjson i "$i" '.failures[$i].request' /tmp/report.json)" \
-              "$(jq -r --argjson i "$i" '.failures[$i].title' /tmp/report.json)" /tmp/body.md "$issue_label"
+            ' "$RUNNER_TEMP/report.json" > "$RUNNER_TEMP/body.md"
+            file_issue "$(jq -r --argjson i "$i" '.failures[$i].request' "$RUNNER_TEMP/report.json")" \
+              "$(jq -r --argjson i "$i" '.failures[$i].title' "$RUNNER_TEMP/report.json")" "$RUNNER_TEMP/body.md" "$issue_label"
           done
           echo "outcome=$outcome" >> "$GITHUB_OUTPUT"
 
