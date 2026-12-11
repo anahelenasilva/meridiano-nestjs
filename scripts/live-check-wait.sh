@@ -22,7 +22,8 @@ deadline=$(($(date +%s) + limit))
 contains_sha() {
   local live="$1"
   [ "$live" = "$sha" ] && return 0
-  git cat-file -e "$live^{commit}" 2>/dev/null || git fetch --quiet origin main || return 1
+  git cat-file -e "$live^{commit}" 2>/dev/null || git fetch --quiet origin main ||
+    { echo "live-check-wait: git fetch origin main failed, so commit $live is unknown" >&2; return 1; }
   git merge-base --is-ancestor "$sha" "$live" 2>/dev/null
 }
 

@@ -6,10 +6,11 @@ REDIS_DB=9
 REDIS_MARKER='verify-meridiano-api:owner'
 PG_CONTAINER='meridiano-postgres-local'
 
-# Loads $VERIFY_RUN/env (CHECKOUT, PORT, BASE_URL, PID, LOG, EVIDENCE, SHA).
+# Loads $VERIFY_RUN/env: CHECKOUT, BASE_URL, EVIDENCE and SHA, plus PORT, PID
+# and LOG for a run launch.sh started.
 load_run() {
   if [ -z "${VERIFY_RUN:-}" ] || [ ! -f "$VERIFY_RUN/env" ]; then
-    echo "VERIFY_RUN is unset or has no env file. Prefix the command with the VERIFY_RUN=... line launch.sh printed." >&2
+    echo "VERIFY_RUN is unset or has no env file. Prefix the command with the VERIFY_RUN=... line launch.sh or attach.sh printed." >&2
     exit 2
   fi
   # shellcheck disable=SC1091
