@@ -9,6 +9,10 @@ The judgement rules no tool can check. The mechanical rules run in PR checks: `p
   - or log the failure with structured data.
 - A best-effort step, like deleting a cache key that expires anyway, logs its failure and lets the job succeed. Only the job's real work fails the job.
 
+## Log Messages
+- A log message names its subject by type, then its readable name, then its id in parentheses: `Error fetching videos from channel ${channelName} (${channelId}):`, like `${title} (${url})` in `src/scraper/scraper.service.ts`. A subject with no readable name keeps the type and id: `transcription ${id}`.
+- A spec that asserts a log message's text pins it. Read the message as a sentence first, and fix it in the same change if it is wrong.
+
 ## Effect
 - Running an Effect twice gives the same result. Mutable state it uses (a counter, an array it pushes to) is created inside `Effect.gen` or `Effect.suspend`, not when the Effect value is built.
 - An Effect method declares its error type in its return type (`Effect.Effect<A, E>`) when a caller's type annotation depends on it, so a change inside the method cannot widen the caller's errors without a type error.

@@ -1,7 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import * as fs from 'fs/promises';
-import path from 'path';
-import { ClientType, Innertube, Platform, Types } from 'youtubei.js/web';
+import { Innertube } from 'youtubei.js/web';
 import type { Helpers, YTNodes } from 'youtubei.js/web';
 import { ChannelConfig } from '../../shared/types/channel';
 import { VideoMetadata } from '../../shared/types/video';
@@ -17,27 +15,21 @@ const isVideo = (node: Helpers.YTNode): node is YTNodes.Video =>
 export class YouTubeService {
   private youtube: Innertube | null = null;
 
-  constructor() {}
+  private async getClient(): Promise<Innertube> {
+    this.youtube ??= await Innertube.create({
+      generate_session_locally: true,
+      lang: 'en',
+      location: 'US',
+      retrieve_player: false,
+    });
 
-  private async initialize() {
     if (!this.youtube) {
-      this.youtube = await Innertube.create({
-        generate_session_locally: true,
-        lang: 'en',
-        location: 'US',
-        retrieve_player: false,
-      });
+      throw new Error('Failed to initialize YouTube client');
     }
+
+    return this.youtube;
   }
 
-  /**
-   * Get video metadata from a video ID
-   * @param videoId - The YouTube video ID
-   * @param channelId - The channel ID
-   * @param channelName - The channel name
-   * @param channelDescription - The channel description
-   * @returns Video metadata
-   */
   async getVideoMetadata(
     videoId: string,
     channelId: string,
@@ -46,15 +38,11 @@ export class YouTubeService {
     channelDatabaseId: string,
   ): Promise<VideoMetadata> {
     try {
-      await this.initialize();
-
-      if (!this.youtube) {
-        throw new Error('Failed to initialize YouTube client');
-      }
+      const youtube = await this.getClient();
 
       console.log(`Fetching metadata for video: ${videoId}`);
 
-      const info = await this.youtube.getInfo(videoId);
+      const info = await youtube.getInfo(videoId);
       const basicInfo = info.basic_info;
 
       const metadata: VideoMetadata = {
@@ -82,19 +70,9 @@ export class YouTubeService {
     }
   }
 
-  /**
-   * Fetch videos from a YouTube channel
-   * @param channelConfig - The channel configuration
-   * @param maxVideos - Maximum number of videos to fetch
-   * @returns Array of video metadata
-   */
   async getChannelVideos(channelConfig: ChannelConfig) {
     try {
-      await this.initialize();
-
-      if (!this.youtube) {
-        throw new Error('Failed to initialize YouTube client');
-      }
+      const youtube = await this.getClient();
 
       const {
         channelId,
@@ -106,7 +84,7 @@ export class YouTubeService {
 
       console.log(`Fetching videos from channel ${channelName}`);
 
-      const channelData = await this.youtube.getChannel(channelId);
+      const channelData = await youtube.getChannel(channelId);
       const videos = await channelData.getVideos();
 
       const videoMetadataList: VideoMetadata[] = videos.videos
@@ -133,70 +111,9 @@ export class YouTubeService {
       return videoMetadataList;
     } catch (error) {
       console.error(
-        `Error fetching videos from channel ${channelConfig.channelId}: ${channelConfig.channelName}:`,
+        `Error fetching videos from channel ${channelConfig.channelName} (${channelConfig.channelId}):`,
         error,
       );
-      throw error;
-    }
-  }
-
-  async downloadAudioFromVideo(videoId: string) {
-    try {
-      await this.initialize();
-
-      console.log(`Initialize YouTube client successfully`);
-
-      if (!this.youtube) {
-        throw new Error('Failed to initialize YouTube client');
-      }
-
-      Platform.shim.eval = (
-        data: Types.BuildScriptResult,
-        env: Record<string, Types.VMPrimative>,
-      ) => {
-        const properties: string[] = [];
-
-        if (env.n) {
-          properties.push(`n: exportedVars.nFunction("${env.n as string}")`);
-        }
-
-        if (env.sig) {
-          properties.push(
-            `sig: exportedVars.sigFunction("${env.sig as string}")`,
-          );
-        }
-
-        const code = `${data.output}\nreturn { ${properties.join(', ')} }`;
-
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-implied-eval
-        return new Function(code)();
-      };
-
-      const innertube = await Innertube.create({
-        generate_session_locally: true,
-        lang: 'en',
-        location: 'US',
-        retrieve_innertube_config: true,
-        client_type: ClientType.WEB,
-      });
-
-      console.log(`Downloading audio from video: ${videoId}`);
-
-      const audio = await innertube.download(videoId, {
-        type: 'audio',
-      });
-
-      console.log(`Downloaded audio from video: ${videoId}`);
-
-      //save downloaded audio to a file
-      const filePath = path.join('./downloads', '', `${videoId}.mp3`);
-      await fs.writeFile(filePath, audio);
-
-      console.log(`Downloaded audio from video: ${videoId}`);
-
-      return audio;
-    } catch (error) {
-      console.error(`Error downloading audio from video ${videoId}:`, error);
       throw error;
     }
   }
