@@ -27,8 +27,10 @@ name: Agent - Merge Main Into Open Pull Requests
 # WHAT IT NEEDS
 #   secrets.FACTORY_PAT - pushes the merges, so PR Checks runs on them
 #     (a push with GITHUB_TOKEN starts no workflow), and posts the comments.
-#     A merge that brings main's changes to .github/workflows/ needs the
-#     token's Workflows permission, on top of Contents and Pull requests.
+#     The merge only pushes main's own copy of a .github/ file, and GitHub
+#     lets a token without the `workflow` scope push a workflow file that
+#     already exists, same path and content, on another branch (see the
+#     `workflow` scope in GitHub's "Scopes for OAuth apps").
 #   secrets.CLAUDE_CODE_OAUTH_TOKEN - the agent's auth token.
 
 on:
