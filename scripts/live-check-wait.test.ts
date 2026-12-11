@@ -10,6 +10,8 @@ import { type FakeSite, runScript, startFakeSite } from './fake-live-site';
 
 const script = resolve(__dirname, 'live-check-wait.sh');
 
+const lastLine = (text: string) => text.trim().split('\n').at(-1);
+
 describe('scripts/live-check-wait.sh', () => {
   let repo: string;
   let site: FakeSite | undefined;
@@ -81,11 +83,9 @@ describe('scripts/live-check-wait.sh', () => {
 
     assert.equal(result.status, 1);
     assert.equal(result.stdout, '');
-    assert.match(
-      result.stderr,
-      new RegExp(
-        `${merged} was not live after 2s; the site last ran '${older}'`,
-      ),
+    assert.equal(
+      lastLine(result.stderr),
+      `live-check-wait: commit ${merged} was not live after 2s; the site last ran '${older}'`,
     );
   });
 
@@ -95,15 +95,25 @@ describe('scripts/live-check-wait.sh', () => {
     const result = await wait(merged, await serving(unknown));
 
     assert.equal(result.status, 1);
-    assert.match(result.stderr, new RegExp(`the site last ran '${unknown}'`));
+    assert.equal(
+      lastLine(result.stderr),
+      `live-check-wait: commit ${merged} was not live after 2s; the site last ran '${unknown}'`,
+    );
   });
 
   it('keeps waiting while the health route reports no commit, then exits 2', async () => {
     const result = await wait(merged, await serving(null));
 
     assert.equal(result.status, 2);
-    assert.match(result.stderr, /live commit is 'no answer'/);
-    assert.match(result.stderr, /\/api\/health never answered in 2s/);
+    const lines = result.stderr.trim().split('\n');
+    assert.equal(
+      lines[0],
+      `live-check-wait: live commit is 'no answer', waiting for commit ${merged}`,
+    );
+    assert.equal(
+      lines.at(-1),
+      `live-check-wait: ${site?.url}/api/health never answered in 2s`,
+    );
   });
 
   it('exits 2 when nothing answers at the base URL', async () => {
@@ -114,6 +124,9 @@ describe('scripts/live-check-wait.sh', () => {
     const result = await wait(merged, url);
 
     assert.equal(result.status, 2);
-    assert.match(result.stderr, /never answered in 2s/);
+    assert.equal(
+      lastLine(result.stderr),
+      `live-check-wait: ${url}/api/health never answered in 2s`,
+    );
   });
 });

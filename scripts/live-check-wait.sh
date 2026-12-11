@@ -36,7 +36,7 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
       exit 0
     fi
   fi
-  echo "live-check-wait: live commit is '${live:-no answer}', waiting for $sha" >&2
+  echo "live-check-wait: live commit is '${live:-no answer}', waiting for commit $sha" >&2
   sleep "$poll"
 done
 
@@ -44,5 +44,5 @@ if [ -z "$last" ]; then
   echo "live-check-wait: $base_url/api/health never answered in ${limit}s" >&2
   exit 2
 fi
-echo "live-check-wait: $sha was not live after ${limit}s; the site last ran '$last'" >&2
+echo "live-check-wait: commit $sha was not live after ${limit}s; the site last ran '$last'" >&2
 exit 1
