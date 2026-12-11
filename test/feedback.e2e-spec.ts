@@ -11,6 +11,7 @@ import { INestApplication } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
+import { DECORATORS } from '@nestjs/swagger';
 import { Test, TestingModule } from '@nestjs/testing';
 import { mock, MockProxy } from 'jest-mock-extended';
 import request from 'supertest';
@@ -46,12 +47,12 @@ const users: Record<string, User> = {
   'user-2': { id: 'user-2', email: 'someone@example.com' } as User,
 };
 
-// @nestjs/swagger stores each @ApiProperty name as ':<name>' under this key:
-// node_modules/@nestjs/swagger/dist/constants.js (API_MODEL_PROPERTIES_ARRAY).
+// @nestjs/swagger stores each @ApiProperty name as ':<name>'
+// (@nestjs/swagger@11.4.5 dist/decorators/helpers.js:39, createPropertyDecorator)
 const documentedFields = (dto: abstract new () => unknown): string[] =>
   (
     Reflect.getMetadata(
-      'swagger/apiModelPropertiesArray',
+      DECORATORS.API_MODEL_PROPERTIES_ARRAY,
       dto.prototype as object,
     ) as string[]
   )
