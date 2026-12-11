@@ -76,7 +76,8 @@ every piece of data the site returned (titles, text, names, counts, ids) out.
 5. **Report.** In the summary, list each check with its route and result,
    each skip with its reason, and whether you opened the frontend. Each
    failure becomes a public issue the implementer builds from. Its `request`
-   is the method and path (`GET /api/briefings`) or `page /briefings`, and its
+   is the method and the percent-encoded path (`GET /api/briefings`) or
+   `page /briefings`: the report takes only printable ASCII there. Its
    `actual` is the status and the error message, with no response data. Set
    `kind` to `infra` when no change to this repository can fix the failure:
    the frontend's own code or deploy, a rate limit, the network. A person
