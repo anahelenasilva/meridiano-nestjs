@@ -379,15 +379,23 @@ jobs:
             label=agent:blocked
           fi
 
-          # An infra failure goes to a person whatever the label: no change to
-          # this repo fixes it.
+          # One compact JSON line per failure, each read once. The list is
+          # assigned first so `set -e` stops on a jq error, as in the change
+          # step. The loop reads it on fd 3, so a gh call in the loop cannot
+          # read the list from stdin.
           outcome=implement
-          for i in $(seq 0 $((count - 1))); do
+          failures="$(jq -c '.failures[]' "$RUNNER_TEMP/report.json")"
+          while IFS= read -r failure <&3; do
+            kind="$(jq -r '.kind // ""' <<<"$failure")"
+            request="$(jq -r .request <<<"$failure")"
+            title="$(jq -r .title <<<"$failure")"
+            # An infra failure goes to a person whatever the label: no change
+            # to this repo fixes it.
             issue_label="$label"
-            [ "$(jq -r --argjson i "$i" '.failures[$i].kind // ""' "$RUNNER_TEMP/report.json")" = infra ] && issue_label=""
+            [ "$kind" = infra ] && issue_label=""
             [ "$issue_label" = agent:implement ] || outcome=ana
-            jq -r --argjson i "$i" --arg change "$change" --arg sha "${SHA:0:12}" --arg run "$RUN_URL" '
-              .failures[$i] as $f
+            jq -r --arg change "$change" --arg sha "${SHA:0:12}" --arg run "$RUN_URL" '
+              . as $f
               | "The live check after \($change) (commit \($sha)) found this on the live site.\n\n"
               + "- **Request:** \($f.request)\n"
               + "- **Expected:** \($f.expected)\n"
@@ -401,10 +409,9 @@ jobs:
                   "- [ ] A spec under `test/` makes `\($f.request)` and expects \($f.expected)\n"
                   + "- [ ] The live check after the fix merges passes on `\($f.request)`\n"
                 end
-            ' "$RUNNER_TEMP/report.json" > "$RUNNER_TEMP/body.md"
-            file_issue "$(jq -r --argjson i "$i" '.failures[$i].request' "$RUNNER_TEMP/report.json")" \
-              "$(jq -r --argjson i "$i" '.failures[$i].title' "$RUNNER_TEMP/report.json")" "$RUNNER_TEMP/body.md" "$issue_label"
-          done
+            ' <<<"$failure" > "$RUNNER_TEMP/body.md"
+            file_issue "$request" "$title" "$RUNNER_TEMP/body.md" "$issue_label"
+          done 3<<<"$failures"
           echo "outcome=$outcome" >> "$GITHUB_OUTPUT"
 
       - name: Post to the factory board
