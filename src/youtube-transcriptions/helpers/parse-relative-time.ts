@@ -4,7 +4,8 @@ import {
 } from '../../shared/helpers/date-math';
 
 // A bare `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. `new Date` reads these as UTC
-// midnight, so the fallback appends a time to read them as local midnight.
+// midnight, so the fallback appends a time to read them as local midnight:
+// https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date#date_time_string_format
 const DATE_ONLY = /^\d{4}(-\d{2}){0,2}$/;
 
 export function parseRelativeTime(relativeTime: string): string {

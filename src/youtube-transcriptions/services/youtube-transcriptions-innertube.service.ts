@@ -98,7 +98,8 @@ const parsePTagFormat = (xml: string): TranscriptItem[] => {
   return items;
 };
 
-// The other timedtext format: <text start="sec" dur="sec">text</text>
+// The other timedtext format: <text start="sec" dur="sec">text</text>, as
+// parsed by node_modules/youtube-transcript-plus/dist/youtube-transcript-plus.js
 const parseTextTagFormat = (xml: string): TranscriptItem[] => {
   const items: TranscriptItem[] = [];
   const textTagRegex =

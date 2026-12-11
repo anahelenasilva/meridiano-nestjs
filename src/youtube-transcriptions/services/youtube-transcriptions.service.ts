@@ -69,7 +69,8 @@ export type TranscriptionPage = {
 };
 
 // posted_at is TEXT holding toISOString() output; Postgres' ::timestamp cast
-// drops its "Z" and leaves UTC wall time, the same as processed_at.
+// drops its "Z" and leaves UTC wall time, the same as processed_at:
+// https://www.postgresql.org/docs/current/datatype-datetime.html#DATATYPE-TIMEZONES
 const TRANSCRIPTION_DATE = 'COALESCE(yt.posted_at::timestamp, yt.processed_at)';
 
 function compileTranscriptionFilter(filter: TranscriptionFilter): {
@@ -80,7 +81,8 @@ function compileTranscriptionFilter(filter: TranscriptionFilter): {
   const params: SqlParams = [];
 
   if (filter.channelId) {
-    // ::text keeps a UC... id from failing the uuid cast.
+    // ::text keeps a UC... id from failing the uuid cast:
+    // https://www.postgresql.org/docs/current/datatype-uuid.html
     clauses.push('(yt.channel_id::text = ? OR c.channel_id = ?)');
     params.push(filter.channelId, filter.channelId);
   }

@@ -56,6 +56,7 @@ export class EnqueueYoutubeTranscriptionsCommand {
       // extractVideoId parses with `new URL()`, which throws on a schemeless
       // string. A share-sheet or hand-typed link (e.g. "youtube.com/watch?v=x")
       // has no scheme, so assume https rather than reject a valid video URL.
+      // https://developer.mozilla.org/en-US/docs/Web/API/URL/URL#exceptions
       const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)
         ? trimmed
         : `https://${trimmed}`;
