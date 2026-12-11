@@ -28,5 +28,6 @@ function getTypeParser(oid: number, format: 'text' | 'binary' = 'text') {
   return types.getTypeParser(oid, 'text');
 }
 
-// node-pg parses TIMESTAMP in the process's time zone and INT8 as a string.
+// node-pg parses TIMESTAMP in the process's time zone and INT8 as a string:
+// https://github.com/brianc/node-pg-types/blob/v2.2.0/lib/textParsers.js#L167-L175
 export const typeParsers: CustomTypesConfig = { getTypeParser };

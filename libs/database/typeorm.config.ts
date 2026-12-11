@@ -2,8 +2,8 @@ import { DataSource, DataSourceOptions } from 'typeorm';
 import { loadEnv } from '@libs/env/load-env';
 import { typeParsers } from './type-parsers';
 
-// The TypeORM CLI loads this file outside Nest's DI container, so there is no
-// ConfigService to inject.
+// The migration:* scripts in package.json load this file through the TypeORM
+// CLI, outside Nest's DI container, so there is no ConfigService to inject.
 loadEnv();
 
 const connectionString =
