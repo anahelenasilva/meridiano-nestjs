@@ -312,12 +312,18 @@ jobs:
           set -euo pipefail
           # The squash commit on main takes the PR title, so it needs the
           # conventional prefix the issue title leaves out. The agent writes
-          # it to /tmp/pr-title.txt. The check is inline, not
-          # scripts/check-commit-message.sh, since this step runs nothing the
-          # agent could have edited. A bad title falls back to the issue's,
-          # and the PR Title job goes red.
+          # it to /tmp/pr-title.txt. This step runs nothing the agent could
+          # have edited, so it fetches main's copy of
+          # scripts/check-commit-message.sh from GitHub, not the checkout's.
+          # A bad title, or a failed fetch, falls back to the issue's, and the
+          # PR Title job goes red.
           title="$(head -n 1 /tmp/pr-title.txt 2>/dev/null || true)"
-          if ! printf '%s' "$title" | grep -qE '^(feat|fix|refactor|perf|test|docs|chore|build|ci|style|revert)(\([a-z0-9._/-]+\))?!?: [^ ]'; then
+          check="$(mktemp -d)"
+          printf '%s\n' "$title" > "$check/title.txt"
+          if ! gh api -H 'Accept: application/vnd.github.raw' \
+              "repos/${GH_REPO}/contents/scripts/check-commit-message.sh?ref=${{ github.event.repository.default_branch }}" \
+              > "$check/check-commit-message.sh" \
+            || ! bash "$check/check-commit-message.sh" --pr-title "$check/title.txt"; then
             title="$(gh issue view "$ISSUE_NUMBER" --json title --jq .title)"
           fi
           body_file=/tmp/pr-body.md
