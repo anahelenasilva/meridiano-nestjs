@@ -253,6 +253,21 @@ esac
     );
   });
 
+  it('the file job asks only for a passing live check on an infra issue, since no spec can fix it', () => {
+    stubGh();
+
+    fileStep({
+      REPORT: report([
+        { ...failure('The home page loads again', 'GET /'), kind: 'infra' },
+      ]),
+    });
+
+    assert.equal(
+      readFileSync('/tmp/body.md', 'utf8').split('## Done when\n')[1],
+      '- [ ] The live check after the next merge passes on `GET /`\n\n\n<!-- live-check: GET / -->\n',
+    );
+  });
+
   it('the wait step records the wait exit code when the deploy never went live', () => {
     stubScript(dir, 'live-check-wait.sh', '', 1);
 
