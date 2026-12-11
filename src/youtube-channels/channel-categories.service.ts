@@ -14,6 +14,8 @@ export class ChannelCategoriesService {
 
   async getCategoriesForChannel(channelId: string): Promise<Category[]> {
     const rows = await this.loadRows<CategoryRow>(
+      this.databaseService.getDbConnection(),
+      `channel ${channelId}`,
       `
         SELECT c.id, c.name, c.color, c.created_at, c.updated_at
         FROM channel_categories cc
@@ -35,6 +37,8 @@ export class ChannelCategoriesService {
     }
 
     const rows = await this.loadRows<CategoryRow & { channel_id: string }>(
+      this.databaseService.getDbConnection(),
+      `${channelIds.length} channels`,
       `
         SELECT cc.channel_id, c.id, c.name, c.color, c.created_at, c.updated_at
         FROM channel_categories cc
@@ -95,9 +99,10 @@ export class ChannelCategoriesService {
     channelId: string,
   ): Promise<string[]> {
     const rows = await this.loadRows<{ category_id: string }>(
+      db,
+      `channel ${channelId}`,
       'SELECT category_id FROM channel_categories WHERE channel_id = ?',
       [channelId],
-      db,
     );
 
     return rows.map((row) => row.category_id);
@@ -110,6 +115,7 @@ export class ChannelCategoriesService {
   ): Promise<void> {
     await this.writeAssignments(
       db,
+      channelId,
       'DELETE FROM channel_categories WHERE channel_id = ? AND category_id = ANY(?)',
       [channelId, categoryIds],
     );
@@ -125,6 +131,7 @@ export class ChannelCategoriesService {
 
     await this.writeAssignments(
       db,
+      channelId,
       `
         INSERT INTO channel_categories (channel_id, category_id)
         VALUES ${placeholders}
@@ -136,13 +143,15 @@ export class ChannelCategoriesService {
   }
 
   private async loadRows<T>(
+    db: DatabaseConnection,
+    subject: string,
     sql: string,
     params: SqlParams,
-    db: DatabaseConnection = this.databaseService.getDbConnection(),
   ): Promise<T[]> {
     try {
       return await queryAll<T>(db, sql, params);
-    } catch {
+    } catch (err) {
+      console.error(`Error loading categories of ${subject}:`, err);
       throw new InternalServerErrorException(
         'Failed to load channel categories',
       );
@@ -151,12 +160,14 @@ export class ChannelCategoriesService {
 
   private async writeAssignments(
     db: DatabaseConnection,
+    channelId: string,
     sql: string,
     params: SqlParams,
   ): Promise<void> {
     try {
       await execute(db, sql, params);
-    } catch {
+    } catch (err) {
+      console.error(`Error writing categories of channel ${channelId}:`, err);
       throw new InternalServerErrorException(
         'Failed to update channel categories',
       );
