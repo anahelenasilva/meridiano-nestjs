@@ -28,20 +28,25 @@ fail() {
 code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base_url/")"
 [ "$code" = 200 ] || fail "The live site's home page loads again" "GET /" "200" "$code"
 
-if "$S/login.sh" >&2; then
-  # Read routes the frontend opens first. Each is GET with the test user's JWT.
+# Read routes the frontend opens first. Each is GET with the test user's JWT.
+routes=(
+  '/api/articles?perPage=1&archive_scope=all'
+  '/api/articles/lean'
+  '/api/briefings'
+  '/api/bookmarks/count'
+  '/api/profiles'
+  '/api/ask/models'
+  '/api/youtube/channels'
+  '/api/youtube/categories'
+  '/api/youtube/transcriptions/lean'
+)
+
+# login.sh prints the response body when it fails, and this log is public, so
+# its stderr stays on the runner and the report carries the status only.
+if "$S/login.sh" >/dev/null 2>"$VERIFY_RUN/login-err"; then
   # A failure reports the status only: the repo is public, and a body holds
   # Ana's data.
-  for path in \
-    '/api/articles?perPage=1&archive_scope=all' \
-    '/api/articles/lean' \
-    '/api/briefings' \
-    '/api/bookmarks/count' \
-    '/api/profiles' \
-    '/api/ask/models' \
-    '/api/youtube/channels' \
-    '/api/youtube/categories' \
-    '/api/youtube/transcriptions/lean'; do
+  for path in "${routes[@]}"; do
     if ! EXPECT=200 "$S/api.sh" smoke GET "$path" >/dev/null 2>"$VERIFY_RUN/last-err"; then
       fail "GET ${path%%\?*} returns 200 on the live site again" "GET $path" "200" \
         "$(grep -oE 'HTTP [0-9]+' "$VERIFY_RUN/last-err" | head -n1 || echo 'no answer')"
@@ -49,13 +54,13 @@ if "$S/login.sh" >&2; then
   done
 else
   fail "The live-check user can log in on the live site again" "POST /api/auth/login" "201" \
-    "login.sh failed, see the workflow log"
+    "$(grep -oE 'returned [0-9]+' "$VERIFY_RUN/login-err" | sed 's/returned/HTTP/' | head -n1 || echo 'no answer')"
 fi
 
-jq -n --argjson f "$failures" \
+jq -n --argjson f "$failures" --arg n "${#routes[@]}" \
   '{verdict: (if ($f | length) == 0 then "pass" else "fail" end),
     frontend_checked: false,
-    summary: "Smoke check: the home page and 9 read routes as the live-check user.",
+    summary: "Smoke check: the home page and \($n) read routes as the live-check user.",
     failures: $f}' >"$report"
 
 echo "VERIFY_RUN=$VERIFY_RUN"
