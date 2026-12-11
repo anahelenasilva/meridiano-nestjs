@@ -361,7 +361,7 @@ describe('DatabaseService', () => {
     it('falls back to the PG* variables', async () => {
       jest.replaceProperty(process, 'env', {
         PGUSER: 'pg-user',
-        PGPASSWORD: 'pg-pass',
+        PGPASSWORD: 'fake-pg-password',
         PGHOST: 'pg-host',
         PGPORT: '6543',
         PGDATABASE: 'pg-db',
@@ -371,7 +371,8 @@ describe('DatabaseService', () => {
 
       expect(Pool).toHaveBeenCalledWith(
         expect.objectContaining({
-          connectionString: 'postgresql://pg-user:pg-pass@pg-host:6543/pg-db',
+          connectionString:
+            'postgresql://pg-user:fake-pg-password@pg-host:6543/pg-db',
           ssl: false,
         }),
       );
