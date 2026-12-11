@@ -295,8 +295,10 @@ jobs:
           WAIT: ${{ needs.check.outputs.wait }}
         run: |
           set -euo pipefail
-          gh label create "live-check" --color 0E8A16 \
-            --description "The live check after a merge found this on the live site" || true
+          # --force updates the label when it exists, so any other failure stops
+          # the step (https://cli.github.com/manual/gh_label_create).
+          gh label create "live-check" --force --color 0E8A16 \
+            --description "The live check after a merge found this on the live site"
 
           change="${PR:+#$PR}"
           change="${change:-commit ${SHA:0:12}}"
@@ -309,7 +311,7 @@ jobs:
             local marker="<!-- live-check: $1 -->" existing
             printf '\n%s\n' "$marker" >> "$3"
             existing="$(gh issue list --state open --label live-check --limit 100 --json number,body \
-              | jq -r --arg m "$marker" '.[] | select(.body | contains($m)) | .number' | head -n1)"
+              | jq -r --arg m "$marker" '[.[] | select(.body | contains($m)) | .number][0] // empty')"
             if [ -n "$existing" ]; then
               gh issue comment "$existing" --body-file "$3"
               echo "Commented on issue #$existing"
