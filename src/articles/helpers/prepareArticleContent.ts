@@ -2,13 +2,19 @@ import { marked } from 'marked';
 
 import { DBArticle } from '../article.entity';
 
-// Type-safe wrapper for marked.parse
 const parseMarkdown = async (content: string): Promise<string> => {
   const result = await marked.parse(content);
   return typeof result === 'string' ? result : String(result);
 };
 
-export async function prepareArticleContent(article: DBArticle) {
+export type WithContentHtml<T> = T & {
+  processed_content_html: string | null;
+  content_html: string | null;
+};
+
+export async function prepareArticleContent<T extends DBArticle>(
+  article: T,
+): Promise<WithContentHtml<T>> {
   let processedContentHtml: string | null = null;
   let contentHtml: string | null = null;
 

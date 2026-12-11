@@ -79,10 +79,6 @@ describe('ExternalArticlesController', () => {
     expect(controller).toBeDefined();
   });
 
-  // Guards issue #122: private notes must never leak through the public/external
-  // article API. The isolation holds by construction, and these tests watch the two
-  // pieces of it: no Notes provider reaches the controller, and the success response
-  // carries no extra key. Typecheck misses an extra key arriving through a spread.
   describe('note data isolation (issue #122)', () => {
     it('does not inject any Notes provider into the external controller', () => {
       const paramTypes: Array<{ name?: string }> =
@@ -90,7 +86,6 @@ describe('ExternalArticlesController', () => {
         [];
       const dependencyNames = paramTypes.map((type) => type?.name ?? '');
 
-      // Guard against the assertion passing vacuously if metadata is missing.
       expect(dependencyNames.length).toBeGreaterThan(0);
       expect(dependencyNames).not.toContain('');
       expect(dependencyNames.some((name) => /note/i.test(name))).toBe(false);

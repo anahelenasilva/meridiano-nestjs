@@ -16,10 +16,6 @@ export interface ListArticlesLeanRequest
     >,
     Pick<ArticlePage, 'page' | 'perPage'> {}
 
-// The lean projection: identity/metadata fields plus raw (unrendered)
-// processed_content and the derived has_audio flag. Deliberately omits the
-// heavy fields the frontend needs (raw_content, embedding, rendered HTML,
-// summary/impact/image/categories) so a CLI list stays cheap to fetch.
 type LeanArticle = Pick<
   ArticleListRow,
   | 'id'
@@ -66,12 +62,6 @@ function toLeanArticle(row: ArticleListRow): LeanArticle {
   };
 }
 
-/**
- * Backs GET /api/articles/lean. Shares the filter and read with the full list
- * (ArticlesService.listArticles) but returns only the fields a CLI listing needs.
- * Unlike ListArticlesQuery it does no markdown rendering and skips the
- * profiles/categories lookups.
- */
 @Injectable()
 export class ListArticlesLeanQuery {
   constructor(
@@ -80,8 +70,6 @@ export class ListArticlesLeanQuery {
   ) {}
 
   async execute(
-    // Undefined on the api-key path (CLI/ops), which has no user. Notes are the
-    // only user-scoped part of the response, so a missing user just means none.
     userId: string | undefined,
     request: ListArticlesLeanRequest,
   ): Promise<ListArticlesLeanResponse> {

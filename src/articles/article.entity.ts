@@ -37,7 +37,6 @@ export interface DBArticle {
   archived_at?: Date | null;
 }
 
-/** A Standard Briefing candidate: its embedding parsed, one dimension across the pool. */
 export interface BriefingCandidate extends Omit<DBArticle, 'embedding'> {
   embedding: number[];
 }

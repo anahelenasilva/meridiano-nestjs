@@ -19,10 +19,6 @@ export function makeArticle(overrides: Partial<DBArticle> = {}): DBArticle {
   };
 }
 
-// Shared setup for the articles.service*.spec.ts files. Each file creates the
-// mocks once inside describe('ArticlesService'), builds a fresh service in
-// beforeEach with buildArticlesService(mocks), and passes
-// resetArticlesServiceMocks to afterEach.
 export function createArticlesServiceMocks() {
   return {
     mockDatabaseService: mock<DatabaseService>(),
@@ -53,8 +49,8 @@ export function buildArticlesService({
 }
 
 export function resetArticlesServiceMocks(): void {
-  // resetAllMocks, not clearAllMocks: an unconsumed mockImplementationOnce
-  // from a failing test would otherwise leak into the next one.
+  // clearAllMocks keeps an unconsumed mockImplementationOnce for the next test:
+  // https://jestjs.io/docs/mock-function-api#mockfnmockreset
   jest.resetAllMocks();
   jest.restoreAllMocks();
   jest.useRealTimers();

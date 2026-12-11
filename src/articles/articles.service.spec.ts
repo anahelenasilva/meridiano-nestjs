@@ -36,8 +36,6 @@ describe('ArticlesService', () => {
     });
 
     it('spans the Meridiano Day before the current one', async () => {
-      // 22:00 on 2026-10-25 in Sao Paulo, already 2026-10-26 in UTC: the
-      // instant where the digest and preset=yesterday used to disagree (#333).
       jest.useFakeTimers().setSystemTime(new Date('2026-10-26T01:00:00Z'));
       mockDb.all.mockImplementationOnce((query, params, callback) => {
         callback(null, []);

@@ -12,13 +12,10 @@ export type ArticleFilter = {
   feedProfile?: string;
   feedSource?: string;
   searchTerm?: string;
-  // Meridiano Days as YYYY-MM-DD, both inclusive.
   startDate?: string;
   endDate?: string;
-  // A known preset replaces startDate/endDate; an unknown one is ignored.
   preset?: string;
   category?: string;
-  // Absent means 'active': archived Articles appear only when a caller asks.
   archiveScope?: ArchiveScope;
 };
 
@@ -50,11 +47,6 @@ function presetWindow(
   };
 }
 
-/**
- * Compiles a filter to a WHERE body (without the keyword) and its params, for
- * queries against the unaliased `articles` table. Preset windows are Meridiano
- * Days relative to `now`.
- */
 export function compileArticleFilter(
   filter: ArticleFilter,
   now = new Date(),
@@ -90,10 +82,8 @@ export function compileArticleFilter(
     params.push(searchPattern, searchPattern, searchPattern);
   }
 
-  // Compared as instants, not through DATE(published_date): the column holds a
-  // UTC wall clock, so truncating it cuts the day at 21:00 in Sao Paulo and
-  // disagrees with the News Digest (issue #333). Half-open, so all of endDate
-  // is inside the window.
+  // DATE(published_date) truncates a UTC wall clock, cutting the Sao Paulo day
+  // at 21:00 (issue #333), so the window compares instants.
   if (startDate) {
     clauses.push('published_date >= ?');
     params.push(startOfMeridianoDay(startDate).toISOString());

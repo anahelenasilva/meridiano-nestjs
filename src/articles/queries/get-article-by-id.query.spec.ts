@@ -58,7 +58,6 @@ describe('GetArticleByIdQuery', () => {
       created_at: new Date('2026-05-17T12:00:00.000Z'),
       updated_at: new Date('2026-05-17T12:05:00.000Z'),
     });
-    // The embedded shape must not leak ownership internals.
     expect(result?.article.note).not.toHaveProperty('user_id');
     expect(result?.article.note).not.toHaveProperty('source_id');
     expect(result?.article.note).not.toHaveProperty('source_type');
@@ -102,7 +101,6 @@ describe('GetArticleByIdQuery', () => {
     for (const related of result?.related_articles ?? []) {
       expect(related).not.toHaveProperty('note');
     }
-    // A single read means notes are only fetched for the primary article.
     expect(mockNotesReadService.getActiveNote).toHaveBeenCalledTimes(1);
   });
 

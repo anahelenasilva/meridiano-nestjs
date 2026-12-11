@@ -15,13 +15,9 @@ import { ArticleCategory } from '../article.entity';
 const TITLE_MAX_LENGTH = 500;
 const FEED_SOURCE_MAX_LENGTH = 255;
 
-/**
- * Partial-update contract for Article metadata. Every field is optional, but the
- * NOT-NULL columns cannot be blanked: `@ValidateIf(value !== undefined)` runs the
- * validators for an explicitly-sent null/empty value (yielding 400) while leaving
- * an *omitted* key untouched. `@IsOptional` would treat null as "skip" and let a
- * caller silently blank a required field, so it is deliberately not used here.
- */
+// class-validator's @IsOptional skips null too, which would blank a NOT NULL
+// column, so @ValidateIf(value !== undefined) skips only an omitted key:
+// https://github.com/typestack/class-validator#conditional-validation
 export class UpdateArticleDto {
   @ValidateIf((_, value) => value !== undefined)
   @IsString()
@@ -53,9 +49,6 @@ export class UpdateArticleDto {
   @IsEnum(FeedProfile, { message: 'Invalid feed profile' })
   feedProfile?: FeedProfile;
 
-  // Two-state: a non-empty list or `[]`. Both persist as non-null; there is no
-  // null-reset path. De-duplication happens in the service, so duplicates are
-  // accepted rather than rejected here.
   @ValidateIf((_, value) => value !== undefined)
   @IsArray()
   @IsEnum(ArticleCategory, {
