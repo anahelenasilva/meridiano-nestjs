@@ -1,10 +1,3 @@
-/**
- * E2E tests for assigning categories to YouTube channels (issue #208).
- *
- * Mirrors the categories.e2e-spec.ts convention: mock the raw-SQL service
- * classes (YoutubeChannelsService, CategoriesService, ChannelCategoriesService)
- * and exercise the real controllers/commands/queries on top of them.
- */
 import {
   INestApplication,
   NotFoundException,

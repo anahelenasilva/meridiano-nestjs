@@ -19,8 +19,6 @@ describe('Feeds (e2e)', () => {
   let moduleFixture: TestingModule;
   let mockArticlesService: MockProxy<ArticlesService>;
 
-  // The RSS feed does not render has_audio; it is only present here to
-  // satisfy listArticles's return type.
   function buildArticle(
     overrides: Partial<ArticleListRow> = {},
   ): ArticleListRow {
@@ -42,9 +40,6 @@ describe('Feeds (e2e)', () => {
   beforeAll(async () => {
     mockArticlesService = mock<ArticlesService>();
 
-    // Registers the real, global JwtAuthGuard (as src/app.module.ts does via
-    // APP_GUARD) so this test exercises the actual @Public() bypass path,
-    // not just the controller's metadata.
     moduleFixture = await Test.createTestingModule({
       controllers: [FeedsController],
       providers: [

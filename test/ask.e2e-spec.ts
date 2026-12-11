@@ -1,9 +1,3 @@
-/**
- * E2E for `POST /api/ask` and `GET /api/ask/models`. The answerer and the
- * source read services are mocked below the real controller and AskService, so
- * these tests assert the HTTP contract: status codes, response body and what
- * reaches the answerer.
- */
 import {
   ExecutionContext,
   INestApplication,

@@ -51,6 +51,7 @@ Supported configuration paths:
 - Handles enqueueing for YouTube Transcription jobs and status lookup for article and Curated Briefing jobs.
 - Imports no app code. Domain modules own their job payload types, the enqueue code for payloads that carry a `FeedProfile` (`ArticleJobsService` in articles, `GenerateCustomBriefUseCase` in briefings), and their terminal-failure notifiers (`MarkdownUploadFailureNotifier`, `AudioGenerationFailureNotifier`).
 - `createWorker(queue, handler, { logger, concurrency, onTerminalFailure })` starts a worker on a `QueueModule` queue. Import it from `@libs/queue/create-worker`; the barrel would load `QueueModule` and `RedisModule` into worker specs. It logs retries and terminal failures, logs Redis connection resets at debug level, and calls `onTerminalFailure` once when the job's last configured attempt fails or it throws an `UnrecoverableError`. Every worker uses it.
+- `closeWorker(worker)` from `@libs/queue/close-worker` closes a worker in its processor's `onModuleDestroy`. When Redis is up it first waits for the worker's own connection to finish connecting: closing a worker that is still connecting makes BullMQ throw `Connection is closed` with no listener, which crashed e2e teardown. When Redis is down it closes at once, since the wait would never end. Every processor closes its worker with it.
 
 ## Audio Library
 

@@ -1,15 +1,3 @@
-/**
- * E2E tests for PATCH /api/articles/:id (Article metadata edit).
- *
- * Two seams, matching prior art:
- * - Validation / happy-path / partial-semantics run against the controller with a
- *   mocked ArticlesService (like external-articles.e2e-spec.ts). "Persisted state"
- *   is asserted as the patch the controller hands the service, since e2e has no
- *   real Postgres wired.
- * - Unauthenticated rejection runs against the full AppModule (like
- *   audio-generation-auth.e2e-spec.ts), where the global JwtAuthGuard answers 401
- *   before any handler or DB is reached.
- */
 import { AudioJobService } from '@libs/audio';
 import { QueueService } from '@libs/queue';
 import { S3Service } from '@libs/s3';
@@ -164,9 +152,6 @@ describe('PATCH /api/articles/:id (e2e)', () => {
         .send({ feedSource: 'Will Larson' })
         .expect(200);
 
-      // toEqual ignores undefined-valued keys, so this asserts feedSource is the
-      // only *defined* field. The service skips undefined keys when building the
-      // SET clause (covered directly in articles.service.spec.ts).
       const patch = mockArticlesService.updateArticle.mock.calls[0][1];
       expect(patch).toEqual({ feedSource: 'Will Larson' });
     });

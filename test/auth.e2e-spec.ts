@@ -17,7 +17,6 @@ import { User } from '../src/users/user.entity';
 import { UsersModule } from '../src/users/users.module';
 import { UsersService } from '../src/users/users.service';
 
-// Test fixture data
 const MOCK_USER_PASSWORD = 'TestPass123';
 const MOCK_USER_HASHED_PASSWORD = bcrypt.hashSync(MOCK_USER_PASSWORD, 10);
 
@@ -30,7 +29,6 @@ const mockUser: User = {
   created_at: new Date('2024-01-01'),
 };
 
-// User without password (for non-existent user scenarios)
 const mockUserWithoutPassword: User = {
   ...mockUser,
   password: undefined,
@@ -47,7 +45,7 @@ const createMockUsersService = (): MockProxy<UsersService> => {
         }
         return Promise.resolve({ ...mockUser, password: undefined });
       }
-      return Promise.resolve(null); // User not found
+      return Promise.resolve(null);
     },
   );
 
@@ -60,9 +58,6 @@ const createMockUsersService = (): MockProxy<UsersService> => {
   return mockService;
 };
 
-// JwtModule and RedisModule inject ConfigService without importing
-// ConfigModule, since ConfigService is @Global() and AppModule registers it
-// once. This stands in for that global registration.
 @Module({})
 class MockConfigModule {}
 
@@ -75,8 +70,6 @@ const buildMockConfigModule = (
   exports: [ConfigService],
 });
 
-// Replaces UsersModule so the test never loads DatabaseModule, which connects
-// to Postgres and runs migrations on init.
 @Module({})
 class FakeUsersModule {}
 
@@ -95,10 +88,8 @@ describe('Authentication (e2e)', () => {
   let originalJwtSecret: string | undefined;
 
   beforeAll(async () => {
-    // Capture original JWT_SECRET before overriding
     originalJwtSecret = process.env.JWT_SECRET;
 
-    // Set JWT_SECRET for testing
     process.env.JWT_SECRET = 'test-jwt-secret-key-for-e2e-tests';
 
     mockUsersService = createMockUsersService();
@@ -121,13 +112,12 @@ describe('Authentication (e2e)', () => {
       .useModule(buildFakeUsersModule(mockUsersService))
       .overrideGuard(RateLimitGuard)
       .useValue({
-        canActivate: () => true, // Bypass rate limiting in tests
+        canActivate: () => true,
       })
       .compile();
 
     app = moduleFixture.createNestApplication();
 
-    // Configure ValidationPipe for DTO validation
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -150,7 +140,6 @@ describe('Authentication (e2e)', () => {
     mockUsersService.getUserById.mockClear();
     jest.clearAllMocks();
 
-    // Restore original JWT_SECRET or delete if it was undefined
     if (originalJwtSecret === undefined) {
       delete process.env.JWT_SECRET;
     } else {
@@ -168,15 +157,12 @@ describe('Authentication (e2e)', () => {
         })
         .expect(201);
 
-      // Assert response structure
       expect(response.body).toHaveProperty('access_token');
       expect(response.body).toHaveProperty('user');
 
-      // Assert JWT format (header.payload.signature)
       const token = response.body.access_token;
       expect(token).toMatch(/^[\w-]+\.[\w-]+\.[\w-]+$/);
 
-      // Verify token signature and payload
       const jwtService = moduleFixture.get<JwtService>(JwtService);
       const verified = jwtService.verify<{
         sub: string;
@@ -191,20 +177,17 @@ describe('Authentication (e2e)', () => {
       expect(verified).toHaveProperty('iat');
       expect(verified).toHaveProperty('exp');
 
-      // Assert user data
       expect(response.body.user).toEqual({
         id: mockUser.id,
         email: mockUser.email,
         username: mockUser.username,
       });
 
-      // Verify password is NOT included in response
       expect(response.body.user).not.toHaveProperty('password');
 
-      // Verify the users service was called
       expect(mockUsersService.getUserByEmail).toHaveBeenCalledWith(
         mockUser.email,
-        true, // includePassword should be true
+        true,
       );
     });
 
@@ -217,17 +200,14 @@ describe('Authentication (e2e)', () => {
         })
         .expect(401);
 
-      // Assert error response
       expect(response.body).toHaveProperty('message');
       expect(response.body.message).toBe('Failed to login');
 
-      // Verify the users service was called
       expect(mockUsersService.getUserByEmail).toHaveBeenCalledWith(
         mockUser.email,
         true,
       );
 
-      // Verify no token was issued
       expect(response.body).not.toHaveProperty('access_token');
     });
 
@@ -240,22 +220,18 @@ describe('Authentication (e2e)', () => {
         })
         .expect(401);
 
-      // Assert error response
       expect(response.body).toHaveProperty('message');
       expect(response.body.message).toBe('Failed to login');
 
-      // Verify the users service was called
       expect(mockUsersService.getUserByEmail).toHaveBeenCalledWith(
         'nonexistent@example.com',
         true,
       );
 
-      // Verify no token was issued
       expect(response.body).not.toHaveProperty('access_token');
     });
 
     it('should be accessible without authentication', async () => {
-      // This verifies the @Public() decorator works correctly with the global JWT guard
       await request(app.getHttpServer())
         .post('/api/auth/login')
         .send({
@@ -294,7 +270,6 @@ describe('Authentication (e2e)', () => {
     });
 
     it('should return 401 for user without password', async () => {
-      // Temporarily override the mock to return user without password
       mockUsersService.getUserByEmail.mockResolvedValueOnce(
         mockUserWithoutPassword,
       );

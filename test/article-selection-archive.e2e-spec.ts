@@ -1,9 +1,3 @@
-/**
- * The Archived Article rule on the reads that select Articles for AI output,
- * against a real Postgres database. Uses the real-connection harness from
- * article-filter.e2e-spec.ts. Results are narrowed to the seeded ids so
- * pre-existing local data never enters the assertions.
- */
 import { DatabaseConnection, DatabaseService, SqlParams } from '@libs/database';
 import { randomUUID } from 'crypto';
 import { INestApplication } from '@nestjs/common';
@@ -22,8 +16,6 @@ function runQuery(
   });
 }
 
-// Noon of yesterday in BRT (UTC-3), inside both the News Digest window and a
-// 48 hour briefing lookback.
 function yesterdayNoonBrt(): string {
   const BRT_OFFSET_MS = 3 * 60 * 60 * 1000;
   const nowBrt = new Date(Date.now() - BRT_OFFSET_MS);
@@ -46,9 +38,10 @@ describe('Archived Articles in AI selection reads (e2e, real Postgres)', () => {
   const active = randomUUID();
   const archived = randomUUID();
   const seededIds: string[] = [anchor, active, archived];
-  // text-embedding-3-small's dimension, so the briefing pool's majority rule
-  // keeps the seeded rows next to real articles in a shared database.
-  const embedding = JSON.stringify(Array(1536).fill(0.1));
+  const textEmbedding3SmallDimensions = 1536;
+  const embedding = JSON.stringify(
+    Array(textEmbedding3SmallDimensions).fill(0.1),
+  );
 
   function seededOnly(articles: { id: string }[]): string[] {
     return articles

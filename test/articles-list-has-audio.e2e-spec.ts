@@ -1,22 +1,3 @@
-/**
- * Seeded e2e for GET /api/articles against a real Postgres database, proving
- * the has_audio EXISTS subquery added to ArticlesService.listArticles
- * round-trips correctly. Everything else about the route (pagination math,
- * notes attachment, response shape) already has coverage elsewhere; this spec
- * only needs to prove the audio_files correlation behaves.
- *
- * Bootstraps the full AppModule like audio-library.e2e-spec.ts, since that is
- * the only way to reach a real DatabaseService/DB connection and the real
- * JwtAuthGuard. A user and JWT are minted the same way: JWT_SECRET is set on
- * process.env before the module compiles, then JwtService.sign({ sub, email }).
- *
- * Unlike audio-library.e2e-spec.ts, this route filters has_audio per article
- * via a correlated subquery rather than reading the whole audio_files table,
- * so there is no need to snapshot/wipe/restore that table: the seeded audio_files
- * row is inserted and deleted directly. The two seeded articles are isolated
- * from any pre-existing local data with a unique searchTerm marker embedded in
- * both titles.
- */
 import { DatabaseConnection, DatabaseService, SqlParams } from '@libs/database';
 import { randomUUID } from 'crypto';
 import { INestApplication } from '@nestjs/common';
@@ -46,9 +27,6 @@ describe('GET /api/articles has_audio (e2e)', () => {
   const userId = randomUUID();
   const articleWithAudioId = randomUUID();
   const articleWithoutAudioId = randomUUID();
-  // Embedded in both seeded titles and used as the searchTerm, so the list
-  // response is scoped to only these two articles regardless of what else
-  // already exists in the local database.
   const marker = `HasAudioBadgeE2E-${randomUUID()}`;
 
   beforeAll(async () => {

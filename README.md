@@ -262,7 +262,7 @@ $ pnpm run start:prod
 # unit tests
 $ pnpm run test
 
-# e2e tests
+# e2e tests, on a throwaway database (docs/TESTING_STANDARDS.md)
 $ pnpm run test:e2e
 
 # test coverage

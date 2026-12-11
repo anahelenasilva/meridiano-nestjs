@@ -18,10 +18,6 @@ describe('AppController (e2e)', () => {
   });
 
   afterEach(async () => {
-    // Add a small delay to let BullMQ workers settle before closing
-    // This prevents ECONNRESET/EPIPE errors during test teardown
-    await new Promise((resolve) => setTimeout(resolve, 100));
-
     if (app) {
       await app.close();
     }
