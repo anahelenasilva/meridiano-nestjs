@@ -12,9 +12,8 @@ export type RunWithExtractionOptions<T> = Omit<RunOptions, 'output'> & {
   readonly output: OutputObjectDefinition<T>;
   readonly extractionPrompt: string;
   /**
-   * Extra attempts after the first if extraction or validation fails. Forwarded
-   * to `Output`'s built-in `maxRetries`, which resumes the extraction session
-   * and feeds back the error so the agent can re-emit a corrected tag.
+   * Sandcastle's `Output` `maxRetries` resumes the session and asks the agent
+   * to re-emit the tag (@ai-hero/sandcastle@0.13.0 dist/index.d.ts:450).
    */
   readonly maxRetries?: number;
 };

@@ -26,6 +26,7 @@ export type ClaudeModel = 'claude-opus-5-5' | 'claude-sonnet-5-5';
 // With no `permissionMode`, Sandcastle runs the agent with its permission
 // checks skipped, so it can use any tool. Explore passes `dontAsk` instead:
 // Claude Code then denies every tool its settings.json does not allow.
+// (@ai-hero/sandcastle@0.13.0 dist/index.js:2922, dist/index.d.ts:311)
 export type ClaudePermissionMode = 'dontAsk';
 
 export const claudeAgent = (

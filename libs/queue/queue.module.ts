@@ -122,6 +122,7 @@ const QUEUE_TOKENS = [
       useFactory: (redisService: RedisService) => {
         // Retry options must live on defaultJobOptions: BullMQ ignores
         // attempts/backoff passed to add() for repeatable jobs.
+        // https://docs.bullmq.io/guide/job-schedulers
         return new Queue(NEWS_DIGEST_QUEUE, {
           connection: redisService.getClient(),
           defaultJobOptions: {

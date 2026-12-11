@@ -8,7 +8,8 @@ export interface CreateWorkerOptions<Data, Result> {
 }
 
 // Redis drops the worker's connection on shutdown and on transient network
-// blips; BullMQ reconnects on its own, so these are not worth an error log.
+// blips; BullMQ reconnects on its own, so these are not worth an error log
+// (bullmq@5.66.0 dist/cjs/classes/redis-connection.js:32).
 const CONNECTION_NOISE = ['ECONNRESET', 'closed'];
 
 export function createWorker<Data, Result>(

@@ -197,7 +197,7 @@ export class S3Service {
 
   /**
    * S3 DeleteObject is idempotent: deleting a missing key still resolves
-   * successfully.
+   * successfully. https://docs.aws.amazon.com/AmazonS3/latest/API/API_DeleteObject.html
    */
   async deleteObject(bucketName: string, key: string): Promise<void> {
     try {

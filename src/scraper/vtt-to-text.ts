@@ -1,4 +1,5 @@
 // WebVTT cue text must escape these; direction marks carry nothing readable.
+// https://www.w3.org/TR/webvtt1/#cue-text
 const CHARACTER_REFERENCES = new Map([
   ['&amp;', '&'],
   ['&lt;', '<'],

@@ -196,6 +196,7 @@ export class ConfigService {
       process.env.DEEPSEEK_CHAT_MODEL || this.CONFIGS.models.deepseekChatModel;
     // deepseek-flash is a reasoning model: reasoning tokens count against
     // max_tokens, so a starved budget yields an empty completion.
+    // https://api-docs.deepseek.com/guides/thinking_mode
     const parsedMaxTokens = Number(process.env.CHAT_MAX_TOKENS);
     const maxTokens =
       Number.isFinite(parsedMaxTokens) && parsedMaxTokens > 0
@@ -399,6 +400,7 @@ export class ConfigService {
   }
 
   // Compose hands the variable through as an empty string when nothing sets it.
+  // https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/
   getCorsOrigins(): string[] | undefined {
     const origins = process.env.CORS_ORIGINS?.split(',')
       .map((origin) => origin.trim())

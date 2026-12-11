@@ -30,7 +30,8 @@ export class StaticCredential {
     return presented === undefined ? null : this.matchingDigest(presented);
   }
 
-  /** Comparing digests keeps every timingSafeEqual call at equal length. */
+  // timingSafeEqual throws on inputs of different byte length, and every
+  // digest has the same length (@types/node@26.6.5 crypto.d.ts:2372).
   private matchingDigest(presented: string): string | null {
     const digest = sha256(presented);
     const matches = this.digests.filter((entry) =>

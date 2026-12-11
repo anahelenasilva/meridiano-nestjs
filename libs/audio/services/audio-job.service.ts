@@ -252,7 +252,8 @@ export class AudioJobService {
       state = 'failed';
     } else {
       // BullMQ's JobState type has no 'paused' member: a job in a paused queue
-      // still reports 'waiting' via getState().
+      // still reports 'waiting' via getState() (bullmq@5.66.0
+      // dist/esm/types/job-type.d.ts:2).
       state = 'queued';
     }
 

@@ -12,6 +12,7 @@ export class AudioFilesCleanupService {
   ) {}
 
   // S3 DeleteObject is idempotent, so retrying a delete still converges.
+  // https://docs.aws.amazon.com/AmazonS3/latest/API/API_DeleteObject.html
   async purgeAudioForSource(
     sourceType: 'article' | 'transcription',
     sourceId: string,

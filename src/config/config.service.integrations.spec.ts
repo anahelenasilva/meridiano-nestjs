@@ -83,6 +83,7 @@ describe('ConfigService integrations and flags', () => {
 
     // Compose passes CORS_ORIGINS through as an empty string when the Pi's .env
     // leaves it unset.
+    // https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/
     it('returns undefined when CORS_ORIGINS is empty', () => {
       process.env.CORS_ORIGINS = '';
 

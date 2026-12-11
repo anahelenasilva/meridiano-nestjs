@@ -140,7 +140,8 @@ export class AudioGenerationProcessor implements OnModuleInit {
     return { success: true, audioFileId: result.right };
   }
 
-  // UnrecoverableError skips the remaining attempts and counts as terminal.
+  // UnrecoverableError skips the remaining attempts and counts as terminal
+  // (bullmq@5.66.0 dist/cjs/classes/job.js:487).
   private failed(
     job: Job<GenerateAudioJobData>,
     startTime: number,

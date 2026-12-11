@@ -11,6 +11,7 @@ blockedAddresses.addSubnet('169.254.0.0', 16, 'ipv4');
 blockedAddresses.addSubnet('172.16.0.0', 12, 'ipv4');
 blockedAddresses.addSubnet('192.168.0.0', 16, 'ipv4');
 // Tailscale hands out tailnet addresses from the CGNAT range.
+// https://tailscale.com/kb/1015/100.x-addresses
 blockedAddresses.addSubnet('100.64.0.0', 10, 'ipv4');
 // Alibaba Cloud metadata endpoint.
 blockedAddresses.addAddress('100.100.100.200', 'ipv4');
@@ -22,7 +23,7 @@ blockedAddresses.addSubnet('fe80::', 10, 'ipv6');
 /**
  * Accepts a bare IP or a bracketed IPv6 hostname as `URL.hostname` returns it.
  * IPv4-mapped IPv6 addresses are checked against the IPv4 ranges by
- * `BlockList` itself.
+ * `BlockList` itself (@types/node@26.6.5 net.d.ts:809).
  */
 export function isBlockedIpAddress(address: string): boolean {
   const bare = address.replace(/^\[(.*)\]$/, '$1');

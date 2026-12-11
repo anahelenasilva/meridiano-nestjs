@@ -88,9 +88,10 @@ export class QueueService {
    * BullMQ drops a re-submit of a custom job id while the job is live
    * (waiting, active or delayed). A finished job's Redis key also survives
    * until removed, and would swallow the enqueue.
+   * https://docs.bullmq.io/guide/jobs/job-ids
    *
    * BullMQ rejects a custom job id containing `:` (it is the separator in its
-   * own Redis keys).
+   * own Redis keys; bullmq@5.66.0 dist/cjs/classes/job.js:989).
    */
   async addTranscriptIngestJob(
     data: IngestTranscriptJobData,

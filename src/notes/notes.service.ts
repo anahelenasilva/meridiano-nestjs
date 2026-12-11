@@ -63,7 +63,6 @@ export class NotesService {
         NOTE_APPEND_SEPARATOR.length +
         input.content.length;
       if (appendedLength > MAX_NOTE_CONTENT_LENGTH) {
-        // An array message matches the ValidationPipe 400 shape in openapi.json.
         throw new BadRequestException([
           `Note would exceed ${MAX_NOTE_CONTENT_LENGTH} characters`,
         ]);
