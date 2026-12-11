@@ -7,6 +7,9 @@ import { join } from 'node:path';
 // Jest no such file exists, so the commit is null.
 export const BUILD_INFO_FILE = join(__dirname, '..', 'build-info.json');
 
+// 40 hex digits for a SHA-1 repo, 64 for one created with
+// `git init --object-format=sha256`:
+// https://git-scm.com/docs/hash-function-transition
 const SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 
 function errorCode(error: unknown): unknown {
