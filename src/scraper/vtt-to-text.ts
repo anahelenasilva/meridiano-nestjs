@@ -12,6 +12,7 @@ const CHARACTER_REFERENCES = new Map([
 /**
  * Only lines after a cue's timing line are speech; the header, NOTE, STYLE and
  * REGION blocks have no timing line, so they drop out.
+ * https://www.w3.org/TR/webvtt1/#webvtt-cue-block
  */
 export function vttToText(vtt: string): string {
   return vtt

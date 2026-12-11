@@ -58,10 +58,12 @@ const BOILERPLATE_SELECTORS = [
 
 const rssParser = new Parser<Record<string, unknown>, RSSEntry>({
   // Some publishers (TechCrunch since 2026-11-17) answer 403 to rss-parser's default User-Agent.
+  // (rss-parser@3.13.0 lib/parser.js:11)
   headers: { 'User-Agent': BROWSER_USER_AGENT },
   customFields: {
     item: [
       // A feed can list several media:content elements, e.g. a video before its poster image.
+      // https://www.rssboard.org/media-rss#media-content
       ['media:content', 'mediaContent', { keepArray: true }],
       ['media:thumbnail', 'mediaThumbnail'],
       ['podcast:transcript', 'podcastTranscripts', { keepArray: true }],

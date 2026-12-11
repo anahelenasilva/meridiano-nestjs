@@ -47,6 +47,7 @@ export class ListAudioLibraryQuery {
     request: ListAudioLibraryRequest,
   ): Promise<ListAudioLibraryResponse> {
     // Query-string params arrive as strings; Number() normalizes both forms.
+    // (express@5.2.1 lib/application.js:97, lib/utils.js:172)
     const page = Math.max(1, Number(request.page) || 1);
     const perPage = Math.min(
       MAX_PER_PAGE,

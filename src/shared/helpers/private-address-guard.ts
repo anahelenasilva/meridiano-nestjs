@@ -14,6 +14,7 @@ blockedAddresses.addSubnet('192.168.0.0', 16, 'ipv4');
 // https://tailscale.com/kb/1015/100.x-addresses
 blockedAddresses.addSubnet('100.64.0.0', 10, 'ipv4');
 // Alibaba Cloud metadata endpoint.
+// https://www.alibabacloud.com/help/en/ecs/user-guide/view-instance-metadata
 blockedAddresses.addAddress('100.100.100.200', 'ipv4');
 blockedAddresses.addAddress('::', 'ipv6');
 blockedAddresses.addAddress('::1', 'ipv6');
@@ -38,6 +39,8 @@ type IsBlocked = (address: string) => boolean;
 
 // The agent always passes a callback, and Node documents `callback(err)` for a
 // failed connection, but @types/node types it as optional with a required stream.
+// https://nodejs.org/api/http.html#agentcreateconnectionoptions-callback
+// (@types/node@26.6.5 http.d.ts:1742-1745)
 type ConnectionErrorCallback = (error: Error) => void;
 
 function blockedAddressError(host: string, address: string): Error {
@@ -54,6 +57,7 @@ function guardedLookup(isBlocked: IsBlocked): LookupFunction {
         return;
       }
       // Refuse if any answer is blocked, since the socket may pick any of them.
+      // https://nodejs.org/api/net.html#socketconnectoptions-connectlistener
       const blocked = addresses.find(({ address }) => isBlocked(address));
       if (blocked) {
         callback(blockedAddressError(hostname, blocked.address), '');
@@ -73,6 +77,7 @@ function guardAgent<T extends HttpAgent>(agent: T, isBlocked: IsBlocked): T {
   const createConnection = agent.createConnection.bind(agent);
   agent.createConnection = (options, callback) => {
     // Node never calls `lookup` for an IP literal host, so check it here.
+    // https://github.com/nodejs/node/blob/v26.12.1/lib/net.js#L1774-L1777
     if (options.host && isBlocked(options.host)) {
       (callback as ConnectionErrorCallback)(
         blockedAddressError(options.host, options.host),

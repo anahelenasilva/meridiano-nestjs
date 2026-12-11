@@ -17,6 +17,7 @@ import { envWithoutGit } from './env-without-git';
 const repoRoot = resolve(__dirname, '..');
 
 // --silent drops pnpm's script banner, which echoes the arguments too.
+// https://pnpm.io/cli/run#details
 const runTestMutation = (args: string[], cwd = repoRoot) =>
   spawnSync('pnpm', ['--silent', 'test:mutation', ...args], {
     cwd,

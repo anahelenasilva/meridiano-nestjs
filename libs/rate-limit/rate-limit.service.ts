@@ -40,6 +40,8 @@ export class RateLimitService {
   // One round trip. SET ... NX opens the window only on the first request and
   // INCR keeps the TTL, so the window never slides. Works on Redis < 7, unlike
   // PEXPIRE ... NX.
+  // https://redis.io/docs/latest/commands/set/
+  // https://redis.io/docs/latest/commands/expire/
   private async countRequest(
     redisKey: string,
     windowMs: number,

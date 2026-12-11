@@ -14,6 +14,7 @@ import { createValidationPipe } from '../shared/helpers/validation-pipe';
 
 // The body type comes from the route's own parameter metadata, so an inline
 // or type-only body (which the pipe skips) fails the tests that use this.
+// (@nestjs/common@11.2.10 pipes/validation.pipe.js:60, :226-232)
 const validationPipe = createValidationPipe();
 const validateBody = (
   route: keyof BriefingsController,
@@ -138,6 +139,7 @@ describe('BriefingsController', () => {
 
     // TypeORM passes any non-null take straight through, so a negative limit
     // reaches Postgres as `LIMIT -5` (issue #331).
+    // (typeorm@0.3.31 query-builder/SelectQueryBuilder.js:1368)
     it.each(['0', '-5'])('rejects limit=%s with a 400', async (limit) => {
       await expect(
         controller.listBriefings(undefined, limit),

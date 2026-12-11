@@ -47,6 +47,7 @@ describe('startOfMeridianoDay', () => {
 
   it('follows the zone offset of the day, not a hardcoded one', () => {
     // 2018-12-01 fell inside Brazil's last summer time, at UTC-2.
+    // https://github.com/eggert/tz/blob/2025b/southamerica#L946-L958
     expect(startOfMeridianoDay('2018-12-01').toISOString()).toBe(
       '2018-12-01T02:00:00.000Z',
     );
@@ -54,6 +55,7 @@ describe('startOfMeridianoDay', () => {
 
   it('starts a day whose midnight a clock jump skipped at the jump', () => {
     // Summer time began at midnight on 2018-11-04, so 00:00 never happened.
+    // https://github.com/eggert/tz/blob/2025b/southamerica#L946
     const start = startOfMeridianoDay('2018-11-04');
 
     expect(start.toISOString()).toBe('2018-11-04T03:00:00.000Z');

@@ -37,6 +37,7 @@ export function subtractFromDate(
 
 // Sets year, month and day in one call so no intermediate date can land in a
 // DST gap and shift the wall-clock hour.
+// https://tc39.es/ecma262/#sec-utc-t
 function subtractMonths(date: Date, months: number): Date {
   const year = date.getFullYear();
   const month = date.getMonth() - months;

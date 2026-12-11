@@ -13,6 +13,7 @@ export function IsCategoryNamesArray() {
     IsString({ each: true, message: 'Each category name must be a string' }),
     // The swagger plugin cannot see inside applyDecorators, so ArrayMaxSize
     // alone never reaches openapi.json.
+    // (@nestjs/swagger@11.4.5 dist/plugin/visitors/model-class.visitor.js:449)
     ApiProperty({ maxItems: MAX_CATEGORIES_PER_CHANNEL }),
   );
 }

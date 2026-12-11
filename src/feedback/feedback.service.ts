@@ -70,6 +70,7 @@ function buildTitle(message: string): string {
 // The message sits in a code fence longer than any backtick run inside it, so
 // it renders as data: its markdown, links and @mentions stay inert, and it
 // cannot close the fence early.
+// https://spec.commonmark.org/0.31.2/#fenced-code-blocks
 function buildBody(
   message: string,
   maskedEmail: string,
@@ -94,6 +95,7 @@ function longestBacktickRun(text: string): number {
 }
 
 // Padding keeps a leading or trailing backtick from merging with the fence.
+// https://spec.commonmark.org/0.31.2/#code-spans
 function inlineCode(text: string): string {
   const fence = '`'.repeat(longestBacktickRun(text) + 1);
   const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : '';

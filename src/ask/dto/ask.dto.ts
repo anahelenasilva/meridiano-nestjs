@@ -57,6 +57,7 @@ export class AskRequestDto {
   @IsOptional()
   @IsArray({ message: 'history must be an array' })
   // A literal, not a constant: the swagger plugin only copies a literal into maxItems.
+  // (@nestjs/swagger@11.4.5 dist/plugin/visitors/model-class.visitor.js:488)
   @ArrayMaxSize(20, {
     message: 'history must not exceed 20 turns',
   })
