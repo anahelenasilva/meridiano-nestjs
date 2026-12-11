@@ -58,8 +58,6 @@ describe('YoutubeTranscriptionsService paginated reads', () => {
     ])('sorts by %s %s as ORDER BY %s', async (sort_by, direction, orderBy) => {
       const db = fakeDb(null, []);
 
-      // 'sideways' is outside the direction union on purpose: the service
-      // falls back to DESC for anything but 'asc'.
       await makeService(db).getTranscriptionsPaginated({
         sort_by,
         direction: direction as PaginatedYoutubeTranscriptionInput['direction'],

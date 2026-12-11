@@ -53,7 +53,6 @@ export class YoutubeTranscriptionProcessor implements OnModuleInit {
           transcriptionId,
         );
 
-      // Check if chunking is needed
       if (this.transcriptChunkingService.needsChunking(transcriptText)) {
         console.log(
           `Transcript exceeds token limit, using chunked processing for ${transcriptionId}...`,
@@ -79,7 +78,6 @@ export class YoutubeTranscriptionProcessor implements OnModuleInit {
           `✓ Transcription ${transcriptionId} summary generated and saved successfully (Job ${job.id})`,
         );
 
-        // Generate audio if flag is enabled
         if (job.data.generateAudio) {
           await this.enqueueAudioGeneration(transcriptionId, summary);
         }
@@ -90,7 +88,6 @@ export class YoutubeTranscriptionProcessor implements OnModuleInit {
         };
       }
 
-      // Single-pass processing for short transcripts
       const basePrompt =
         this.configService.getTranscriptionSummaryPrompt(transcriptText);
       const summaryPrompt = buildFinalPrompt(
@@ -111,7 +108,6 @@ export class YoutubeTranscriptionProcessor implements OnModuleInit {
         `✓ Transcription ${transcriptionId} summary generated and saved successfully (Job ${job.id})`,
       );
 
-      // Generate audio if flag is enabled
       if (job.data.generateAudio) {
         await this.enqueueAudioGeneration(transcriptionId, summary);
       }

@@ -65,7 +65,7 @@ export class YoutubeTranscriptionsController {
   }
 
   // Declared before transcriptions/:id so 'lean' is not rejected by that
-  // route's ParseUUIDPipe.
+  // route's ParseUUIDPipe: https://docs.nestjs.com/controllers#route-parameters
   @Get('transcriptions/lean')
   @ApiKeyAllowed()
   @ApiOperation({
@@ -103,7 +103,6 @@ export class YoutubeTranscriptionsController {
     });
   }
 
-  // Declared before transcriptions/:id so 'jobs' is not read as an id.
   @Get('transcriptions/jobs/failed')
   @ApiOperation({
     summary: 'List failed YouTube transcript ingest jobs',
@@ -113,8 +112,6 @@ export class YoutubeTranscriptionsController {
     return { jobs: await this.listFailedIngestJobsQuery.execute() };
   }
 
-  // Declared before transcriptions/:id so a composite channel/video job id is
-  // not rejected by that route's ParseUUIDPipe.
   @Delete('transcriptions/jobs/:jobId')
   @ApiOperation({ summary: 'Dismiss a failed ingest job' })
   @ApiOkResponse({ description: 'Ingest job dismissed' })

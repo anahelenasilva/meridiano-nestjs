@@ -24,11 +24,6 @@ export type EnqueueTranscriptionsResponse = {
 
 const NOT_A_YOUTUBE_URL = 'Not a recognizable YouTube video URL';
 
-/**
- * Validates a batch of hand-picked video URLs and queues the survivors. Every
- * check here is cheap and offline: the transcript fetch itself happens in
- * YoutubeTranscriptIngestProcessor, so the request never blocks on YouTube.
- */
 @Injectable()
 export class EnqueueYoutubeTranscriptionsCommand {
   constructor(
@@ -54,7 +49,6 @@ export class EnqueueYoutubeTranscriptionsCommand {
     }
 
     const rejected: { url: string; reason: string }[] = [];
-    // Keyed by video id so two spellings of the same video collapse to one.
     const candidates = new Map<string, string>();
 
     for (const url of urls) {
@@ -62,6 +56,7 @@ export class EnqueueYoutubeTranscriptionsCommand {
       // extractVideoId parses with `new URL()`, which throws on a schemeless
       // string. A share-sheet or hand-typed link (e.g. "youtube.com/watch?v=x")
       // has no scheme, so assume https rather than reject a valid video URL.
+      // https://developer.mozilla.org/en-US/docs/Web/API/URL/URL#exceptions
       const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)
         ? trimmed
         : `https://${trimmed}`;

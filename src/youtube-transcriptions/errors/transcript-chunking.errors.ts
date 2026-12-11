@@ -3,15 +3,9 @@ import { Data } from 'effect';
 const messageOf = (cause: unknown) =>
   cause instanceof Error ? cause.message : String(cause);
 
-// A chat step without a cause got an empty reply.
 const reasonOf = (cause: unknown) =>
   cause === undefined ? 'empty response' : messageOf(cause);
 
-/**
- * The only failure that sends chunked mode to simple chunking. `cause` is the
- * provider error when the chat call rejected, absent when the reply was empty
- * or not a usable structure.
- */
 export class StructureExtractionFailed extends Data.TaggedError(
   'StructureExtractionFailed',
 )<{
@@ -26,7 +20,6 @@ export class StructureExtractionFailed extends Data.TaggedError(
   }
 }
 
-/** `cause` is absent when the provider returned an empty summary. */
 export class ChunkSummaryFailed extends Data.TaggedError('ChunkSummaryFailed')<{
   readonly transcriptionId: string;
   readonly jobId: string;
@@ -38,7 +31,6 @@ export class ChunkSummaryFailed extends Data.TaggedError('ChunkSummaryFailed')<{
   }
 }
 
-/** `cause` is absent when the provider returned an empty synthesis. */
 export class SynthesisFailed extends Data.TaggedError('SynthesisFailed')<{
   readonly transcriptionId: string;
   readonly jobId: string;
@@ -49,7 +41,6 @@ export class SynthesisFailed extends Data.TaggedError('SynthesisFailed')<{
   }
 }
 
-/** `cause` is absent when the provider returned an empty summary. */
 export class FullContextSummaryFailed extends Data.TaggedError(
   'FullContextSummaryFailed',
 )<{
@@ -62,10 +53,6 @@ export class FullContextSummaryFailed extends Data.TaggedError(
   }
 }
 
-/**
- * What `processTranscript` rejects with: `StructureExtractionFailed` never
- * escapes, since chunked mode catches it and falls back to simple chunking.
- */
 export type TranscriptChunkingFailure =
   | FullContextSummaryFailed
   | ChunkSummaryFailed

@@ -150,7 +150,6 @@ describe('TranscriptChunkingService.processTranscript', () => {
       aiService.callChatOrThrow.mockResolvedValueOnce('Final summary');
     };
 
-    // Each Date.now() call returns 250 ms after the previous one.
     const tickDateNow = () => {
       let now = 0;
       return jest.spyOn(Date, 'now').mockImplementation(() => (now += 250));
@@ -494,7 +493,6 @@ describe('TranscriptChunkingService.processTranscript', () => {
         expect(error).toBeInstanceOf(ChunkSummaryFailed);
         expect(error).toMatchObject({ chunkNumber: 2 });
         expect((error as ChunkSummaryFailed).cause).toBe(providerError);
-        // Structure, chunk 1, then the failed chunk 2: nothing after it.
         expect(aiService.callChatOrThrow).toHaveBeenCalledTimes(3);
       });
     });

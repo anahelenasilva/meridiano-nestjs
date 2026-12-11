@@ -6,7 +6,6 @@ import {
   sqlOf,
 } from './test-helpers';
 
-// db.all answers the page query, db.get the count query.
 function fakeDb(rows: unknown[], countRow: unknown): FakeDb {
   return { all: answerWith(null, rows), get: answerWith(null, countRow) };
 }

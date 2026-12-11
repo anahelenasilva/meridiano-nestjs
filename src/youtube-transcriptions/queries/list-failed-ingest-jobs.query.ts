@@ -15,11 +15,6 @@ export type FailedIngestJob = {
 
 const UNKNOWN_CHANNEL = 'Unknown channel';
 
-/**
- * The dismissible failure strip on the transcriptions page. Reads the ingest
- * queue directly, so there is no jobs table to keep in sync. A Redis problem
- * returns an empty list rather than breaking the page.
- */
 @Injectable()
 export class ListFailedIngestJobsQuery {
   private readonly logger = new Logger(ListFailedIngestJobsQuery.name);
@@ -34,9 +29,6 @@ export class ListFailedIngestJobsQuery {
     let jobs: Job<IngestTranscriptJobData>[];
 
     try {
-      // Bounded to one batch worth of rows (the 25-URL cap). `removeOnFail`
-      // is false and nothing trims the list, so an unbounded read would grow
-      // without limit and render every failure ever recorded.
       jobs = (await this.ingestQueue.getJobs(
         ['failed'],
         0,
@@ -61,9 +53,6 @@ export class ListFailedIngestJobsQuery {
     }));
   }
 
-  // A channel lookup failing (as opposed to returning null) must not blank
-  // the whole strip, so each lookup gets its own fallback instead of sharing
-  // the queue-read try/catch above.
   private async resolveChannelNames(
     jobs: Job<IngestTranscriptJobData>[],
   ): Promise<Map<string, string>> {

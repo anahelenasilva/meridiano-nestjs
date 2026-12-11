@@ -10,10 +10,6 @@ import { TranscriptFetcherService } from './transcript-fetcher.service';
 import { YoutubeTranscriptionsService } from './youtube-transcriptions.service';
 import { YouTubeService } from './youtube.service';
 
-// Fetches transcripts from YouTube, saves them to storage and the database,
-// and enqueues their summary jobs. The ingest processor, the
-// process-transcription-files use case and the runYoutubeTranscripts script
-// call it. Reads and the other writes live in YoutubeTranscriptionsService.
 @Injectable()
 export class YoutubeTranscriptionsExtractionService {
   private readonly logger = new Logger(
@@ -30,10 +26,6 @@ export class YoutubeTranscriptionsExtractionService {
     private readonly youtubeTranscriptionsService: YoutubeTranscriptionsService,
   ) {}
 
-  /**
-   * Extract transcripts from videos in a single channel
-   * @param channel - The channel configuration
-   */
   async extractChannelTranscripts(channel: ChannelConfig) {
     this.logger.log(
       `Processing channel: ${channel.channelName} [channelId=${channel.channelId}, maxVideos=${channel.maxVideos}]`,
@@ -106,11 +98,6 @@ export class YoutubeTranscriptionsExtractionService {
     }
   }
 
-  /**
-   * Extract transcripts from all configured channels. A failing channel does
-   * not stop the remaining ones.
-   * @param channels - Array of channel configurations
-   */
   async extractAll(channels: ChannelConfig[]) {
     this.logger.log(
       `🚀 Starting transcript extraction for ${channels.length} channel(s)...`,
@@ -145,15 +132,6 @@ export class YoutubeTranscriptionsExtractionService {
     return { succeeded, failed };
   }
 
-  /**
-   * Process a single video URL and save its transcription
-   * @param videoUrl - The YouTube video URL
-   * @param channelId - The channel ID from config
-   * @param proxyUrl - Optional proxy URL for transcript fetching
-   * @param customPrompt - Optional custom prompt for summary (max 500 chars)
-   * @param generateAudio - Optional flag to enqueue audio generation after summary
-   * @returns The transcription ID or null if video already exists
-   */
   async processSingleVideoUrl(
     videoUrl: string,
     channelDbId: string,
@@ -247,13 +225,6 @@ export class YoutubeTranscriptionsExtractionService {
     }
   }
 
-  /**
-   * Save a transcription to the database
-   * @param videoData - The video with transcript data
-   * @param transcriptionSummary - Optional summary of the transcription
-   * @param customPrompt - Optional custom prompt for summary (max 500 chars)
-   * @returns The inserted ID or null on error
-   */
   async addTranscription(
     videoData: VideoWithTranscript,
     transcriptionSummary?: string,
@@ -296,20 +267,11 @@ export class YoutubeTranscriptionsExtractionService {
     }
   }
 
-  /**
-   * Process a transcription JSON file: read, summarize, and save to database
-   * @param filePath - Path to the JSON file
-   * @returns Object with success status and optional error message
-   */
   async processTranscriptionFile(
-    // filePath: string,
     videoData: VideoWithTranscript,
     generateAudio?: boolean,
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      // const fileContent = await fs.readFile(filePath, 'utf-8');
-      // const videoData: VideoWithTranscript = JSON.parse(fileContent);
-
       if (
         !videoData.transcriptText ||
         !videoData.title ||
@@ -339,7 +301,6 @@ export class YoutubeTranscriptionsExtractionService {
         `Processing transcription for: ${videoData.title} by ${videoData.channel.name} [videoId=${videoData.videoId}, channelId=${videoData.channel.id}]`,
       );
 
-      // Save transcription to database first without summary
       const insertedId = await this.addTranscription(videoData);
 
       if (insertedId === null) {

@@ -73,7 +73,6 @@ describe('ListAllYoutubeTranscriptionsQuery', () => {
 
     const result = await query.execute(userId);
 
-    // Single bulk lookup for the whole page — no per-item (N+1) fetch.
     expect(
       mockNotesReadService.getActiveNotesBySourceIds,
     ).toHaveBeenCalledTimes(1);
@@ -90,15 +89,11 @@ describe('ListAllYoutubeTranscriptionsQuery', () => {
       created_at: new Date('2026-05-17T12:00:00.000Z'),
       updated_at: new Date('2026-05-17T12:05:00.000Z'),
     });
-    // Items without an active note get note: null.
     expect(result?.transcriptions[1].note).toBeNull();
-    // Heavy free-text fields are excluded from the list payload; they are only
-    // returned by the detail endpoint.
     expect(result?.transcriptions[0]).not.toHaveProperty('transcriptionText');
     expect(result?.transcriptions[0]).not.toHaveProperty(
       'transcriptionSummary',
     );
-    // Embedded shape must not leak ownership internals.
     expect(result?.transcriptions[0].note).not.toHaveProperty('user_id');
     expect(result?.transcriptions[0].note).not.toHaveProperty('source_id');
     expect(result?.transcriptions[0].note).not.toHaveProperty('source_type');

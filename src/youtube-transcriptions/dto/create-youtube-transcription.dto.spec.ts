@@ -3,7 +3,6 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { CreateYoutubeTranscriptionDto } from './create-youtube-transcription.dto';
 
-// Pins the batch cap: several downstream tasks assume exactly 25.
 describe('CreateYoutubeTranscriptionDto', () => {
   const makeDto = (urlCount: number) =>
     plainToInstance(CreateYoutubeTranscriptionDto, {

@@ -23,11 +23,6 @@ export type ListTranscriptionsLeanResponse = {
   };
 };
 
-/**
- * Backs GET /api/youtube/transcriptions/lean, the paginated list the CLI
- * reads. Unlike ListAllYoutubeTranscriptionsQuery it pages, filters, and
- * skips the frontend's available_channels lookup.
- */
 @Injectable()
 export class ListTranscriptionsLeanQuery {
   constructor(
@@ -36,7 +31,6 @@ export class ListTranscriptionsLeanQuery {
   ) {}
 
   async execute(
-    // Undefined on the api-key path, which has no user, so no notes attach.
     userId: string | undefined,
     request: ListTranscriptionsLeanRequest,
   ): Promise<ListTranscriptionsLeanResponse> {

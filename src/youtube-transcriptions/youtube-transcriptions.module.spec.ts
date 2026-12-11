@@ -4,9 +4,6 @@ import { QueueService } from '@libs/queue';
 import { YoutubeTranscriptionsExtractionService } from './services/youtube-transcriptions-extraction.service';
 import { YoutubeTranscriptionsModule } from './youtube-transcriptions.module';
 
-// QueueModule imports only RedisModule and queue.service.ts imports nothing
-// from src, so there is no cycle to break here. A forwardRef would hide a real
-// one if it ever came back, which is why these pin the plain wiring.
 describe('YoutubeTranscriptionsModule queue wiring', () => {
   it('imports QueueModule directly, not behind a forwardRef', () => {
     const imports = Reflect.getMetadata(

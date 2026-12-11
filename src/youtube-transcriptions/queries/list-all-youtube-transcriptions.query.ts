@@ -6,12 +6,6 @@ import { ChannelCategoriesService } from '../../youtube-channels/channel-categor
 import { DBYoutubeTranscription } from '../entities/youtube-transcription.entity';
 import { YoutubeTranscriptionsService } from '../services/youtube-transcriptions.service';
 
-/**
- * Omits the heavy free-text fields — those are only returned by the detail
- * endpoint (`GET /api/youtube/transcriptions/:id`), keeping the list light.
- * has_audio is added back since it belongs to the list-only read model
- * (see YoutubeTranscriptionListRow), not DBYoutubeTranscription.
- */
 export interface YoutubeTranscriptionListItem
   extends Omit<
     DBYoutubeTranscription,
@@ -52,8 +46,6 @@ export class ListAllYoutubeTranscriptionsQuery {
         rest,
     );
 
-    // Bulk-resolve the owner's active notes in a single query and attach them,
-    // avoiding an N+1 lookup while preserving the unpaginated list behavior.
     const notesBySourceId =
       await this.notesReadService.getActiveNotesBySourceIds(
         userId,

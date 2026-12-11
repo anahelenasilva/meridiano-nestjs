@@ -15,9 +15,6 @@ import {
   YoutubeTranscription,
 } from '../entities/youtube-transcription.entity';
 
-// channelName and channelExternalId come from the channels join, since
-// youtube_transcriptions stores only the channel FK. The lean set skips the
-// transcript text, the heaviest column, and the thumbnail a terminal can't show.
 const TRANSCRIPTION_LEAN_COLUMNS = `
   yt.id,
   yt.channel_id AS "channelId",
@@ -42,7 +39,6 @@ const TRANSCRIPTION_FROM_JOIN = `
   JOIN youtube_channels c ON c.id = yt.channel_id
 `;
 
-// A correlated subquery, so only the list reads select it.
 const HAS_AUDIO = `
   EXISTS (
     SELECT 1 FROM audio_files af
@@ -52,8 +48,6 @@ const HAS_AUDIO = `
 
 const TRANSCRIPTION_LIST_COLUMNS = `${TRANSCRIPTION_COLUMNS}, ${HAS_AUDIO}`;
 
-// Per-query read model: has_audio is derived (EXISTS against audio_files),
-// not a schema column, so it lives here rather than on DBYoutubeTranscription.
 export interface YoutubeTranscriptionListRow extends DBYoutubeTranscription {
   has_audio: boolean;
 }
@@ -64,8 +58,6 @@ export type LeanTranscriptionListRow = Omit<
 >;
 
 export type TranscriptionFilter = {
-  // The internal channel uuid or the YouTube channel id (UC...); `meridiano
-  // channels` has printed each at different times, so both match.
   channelId?: string;
   startDate?: string;
   endDate?: string;
@@ -76,10 +68,9 @@ export type TranscriptionPage = {
   perPage: number;
 };
 
-// posted_at is null when YouTube gave no publish date; those rows date by
-// when Meridiano processed them, matching the RSS feed's pubDate. posted_at is
-// a TEXT column holding toISOString() output; the ::timestamp cast drops its
-// "Z" and leaves UTC wall time, the same as processed_at (TIMESTAMP).
+// posted_at is TEXT holding toISOString() output; Postgres' ::timestamp cast
+// drops its "Z" and leaves UTC wall time, the same as processed_at:
+// https://www.postgresql.org/docs/current/datatype-datetime.html#DATATYPE-TIMEZONES
 const TRANSCRIPTION_DATE = 'COALESCE(yt.posted_at::timestamp, yt.processed_at)';
 
 function compileTranscriptionFilter(filter: TranscriptionFilter): {
@@ -90,7 +81,8 @@ function compileTranscriptionFilter(filter: TranscriptionFilter): {
   const params: SqlParams = [];
 
   if (filter.channelId) {
-    // ::text keeps a UC... id from failing the uuid cast.
+    // ::text keeps a UC... id from failing the uuid cast:
+    // https://www.postgresql.org/docs/current/datatype-uuid.html
     clauses.push('(yt.channel_id::text = ? OR c.channel_id = ?)');
     params.push(filter.channelId, filter.channelId);
   }
@@ -119,10 +111,6 @@ export class YoutubeTranscriptionsService {
     private readonly audioFilesCleanupService: AudioFilesCleanupService,
   ) {}
 
-  /**
-   * Which of these canonical video URLs already have a row. Used by the enqueue
-   * command so a bulk paste reports duplicates before queueing anything.
-   */
   async findExistingVideoUrls(urls: string[]): Promise<Set<string>> {
     if (urls.length === 0) {
       return new Set();
@@ -138,12 +126,6 @@ export class YoutubeTranscriptionsService {
     return new Set(rows.map((row) => row.video_url));
   }
 
-  /**
-   * Update transcription summary in the database
-   * @param transcriptionId - The transcription ID
-   * @param summary - The summary text to save
-   * @returns Promise that resolves when update is complete
-   */
   async updateTranscriptionSummary(
     transcriptionId: string,
     summary: string,
@@ -159,10 +141,6 @@ export class YoutubeTranscriptionsService {
     );
   }
 
-  /**
-   * Get all transcriptions from the database
-   * @returns Array of all transcription records
-   */
   async getAllTranscriptions(): Promise<YoutubeTranscriptionListRow[]> {
     const rows = await queryAll<YoutubeTranscriptionListRow>(
       this.databaseService.getDbConnection(),
@@ -170,8 +148,6 @@ export class YoutubeTranscriptionsService {
            ORDER BY yt.processed_at DESC`,
     );
 
-    // Postgres returns EXISTS as a real boolean (see youtube_channels.enabled
-    // for the same driver behavior on a plain boolean column), so no coercion.
     return rows.map((row) => ({
       ...row,
       postedAt: row.postedAt ? new Date(row.postedAt) : undefined,
@@ -180,10 +156,6 @@ export class YoutubeTranscriptionsService {
     }));
   }
 
-  /**
-   * One lean page of transcriptions, newest first, plus the total for the
-   * whole filter.
-   */
   async listTranscriptions(
     filter: TranscriptionFilter,
     { page, perPage }: TranscriptionPage,
@@ -218,11 +190,6 @@ export class YoutubeTranscriptionsService {
     };
   }
 
-  /**
-   * Get a single transcription by ID
-   * @param id - The transcription ID
-   * @returns The transcription or null if not found
-   */
   async getTranscriptionById(id: string): Promise<YoutubeTranscription | null> {
     const row = await queryOne<YoutubeTranscription>(
       this.databaseService.getDbConnection(),
@@ -257,10 +224,6 @@ export class YoutubeTranscriptionsService {
     return row || null;
   }
 
-  /**
-   * Get distinct channels (ID and name pairs) from the database
-   * @returns Array of unique channels with id and name
-   */
   async getDistinctChannels(): Promise<{ id: string; name: string }[]> {
     const rows = await queryAll<{ channel_id: string; channel_name: string }>(
       this.databaseService.getDbConnection(),
@@ -276,11 +239,6 @@ export class YoutubeTranscriptionsService {
     }));
   }
 
-  /**
-   * Get paginated transcriptions with filters
-   * @param options - Pagination and filter options
-   * @returns Array of youtube transcriptions
-   */
   async getTranscriptionsPaginated(
     options: PaginatedYoutubeTranscriptionInput,
   ): Promise<YoutubeTranscription[]> {
@@ -331,8 +289,6 @@ export class YoutubeTranscriptionsService {
       params.push(end_date);
     }
 
-    // Map the client sort key to a qualified column; channel_name now lives
-    // on the joined channels table.
     const sortColumnMap: Record<string, string> = {
       posted_at: 'yt.posted_at',
       video_title: 'yt.video_title',
@@ -356,11 +312,6 @@ export class YoutubeTranscriptionsService {
     }));
   }
 
-  /**
-   * Count total transcriptions with filters
-   * @param options - Filter options
-   * @returns Total count of matching transcriptions
-   */
   async countTotalTranscriptions(
     options: CountTotalTranscriptionsInput,
   ): Promise<number> {

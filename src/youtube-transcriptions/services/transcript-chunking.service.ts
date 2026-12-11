@@ -172,13 +172,11 @@ export class TranscriptChunkingService {
           startIndex,
         });
 
-        // Add overlap from the end of the previous chunk
         const overlapText = this.getOverlapText(currentChunk, overlap);
         currentChunk = overlapText ? `${overlapText} ${sentence}` : sentence;
         currentTokens = estimateChatTokens(currentChunk);
         startIndex = chunks.length;
       } else {
-        // Single sentence exceeds chunk size, use it anyway
         currentChunk = sentence;
         currentTokens = sentenceTokens;
         startIndex = chunks.length;
@@ -202,11 +200,9 @@ export class TranscriptChunkingService {
       return text;
     }
 
-    // Approximate character position for overlap
     const charsPerToken = text.length / tokens;
     const overlapChars = Math.floor(overlapTokens * charsPerToken);
 
-    // Find sentence boundary near the overlap point
     const startPos = Math.max(0, text.length - overlapChars);
     const substring = text.substring(startPos);
     const sentenceStart = substring.indexOf('. ');
@@ -246,10 +242,6 @@ export class TranscriptChunkingService {
     });
   }
 
-  /**
-   * Runs the program at the BullMQ boundary, so any failure still rejects with
-   * its tagged error and the worker retries the job.
-   */
   processTranscript(
     transcriptText: string,
     transcriptionId: string,
@@ -274,9 +266,6 @@ export class TranscriptChunkingService {
           jobId,
           customPrompt,
         ).pipe(
-          // Only a failed structure extraction falls back: any later failure
-          // happens after chunks were summarised, and simple chunking would
-          // summarise every chunk again.
           Effect.catchTag('StructureExtractionFailed', (error) => {
             console.error(
               JSON.stringify({
@@ -461,7 +450,6 @@ export class TranscriptChunkingService {
     });
   }
 
-  /** The first failed chunk fails the run, so no later chunk is summarised. */
   private summariseChunks(
     chunks: TranscriptChunk[],
     transcriptionId: string,
@@ -497,7 +485,6 @@ export class TranscriptChunkingService {
     );
   }
 
-  /** `onFailure` gets the provider error, or no cause when the reply is empty. */
   private chat<E>(
     prompt: string,
     onFailure: (cause?: unknown) => E,

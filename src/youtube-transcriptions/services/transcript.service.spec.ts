@@ -1,12 +1,19 @@
-import { Innertube } from 'youtubei.js';
+import { Innertube, YTNodes } from 'youtubei.js';
 import { TranscriptService } from './transcript.service';
 
-const segment = (startMs: string, endMs: string, text?: string) => ({
-  type: 'TranscriptSegment',
-  start_ms: startMs,
-  end_ms: endMs,
-  snippet: { text },
-});
+const segment = (startMs: string, endMs: string, text?: string) =>
+  Object.assign(new YTNodes.TranscriptSegment({}), {
+    start_ms: startMs,
+    end_ms: endMs,
+    snippet: { text },
+  });
+
+const sectionHeader = (title: string) =>
+  Object.assign(new YTNodes.TranscriptSectionHeader({}), {
+    start_ms: '0',
+    end_ms: '5000',
+    snippet: { text: title },
+  });
 
 describe('TranscriptService', () => {
   const transcriptReturns = (transcript: unknown) =>
@@ -38,15 +45,20 @@ describe('TranscriptService', () => {
 
   it('drops chapter headings', async () => {
     transcriptReturns(
-      bodyWith([
-        { ...segment('0', '5000', 'Intro'), type: 'TranscriptSectionHeader' },
-        segment('0', '1500', 'Hello there'),
-      ]),
+      bodyWith([sectionHeader('Intro'), segment('0', '1500', 'Hello there')]),
     );
 
     await expect(
       new TranscriptService().fetchTranscript('vid1'),
     ).resolves.toEqual([{ text: 'Hello there', offset: 0, duration: 1500 }]);
+  });
+
+  it('returns an empty list when the body holds only chapter headings', async () => {
+    transcriptReturns(bodyWith([sectionHeader('Intro')]));
+
+    await expect(
+      new TranscriptService().fetchTranscript('vid1'),
+    ).resolves.toEqual([]);
   });
 
   it('turns a segment with no snippet text into an item with empty text', async () => {
@@ -63,6 +75,36 @@ describe('TranscriptService', () => {
     await expect(
       new TranscriptService().fetchTranscript('vid1'),
     ).resolves.toEqual([]);
+  });
+
+  it('returns an empty list when youtubei.js returns no transcript', async () => {
+    transcriptReturns(undefined);
+
+    await expect(
+      new TranscriptService().fetchTranscript('vid1'),
+    ).resolves.toEqual([]);
+  });
+
+  it('creates the Innertube client once across fetches', async () => {
+    const create = transcriptReturns(bodyWith([]));
+    const service = new TranscriptService();
+
+    await service.fetchTranscript('vid1');
+    await service.fetchTranscript('vid2');
+
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails when Innertube.create gives no client', async () => {
+    jest.spyOn(Innertube, 'create').mockResolvedValue(null as never);
+
+    await expect(
+      new TranscriptService().fetchTranscript('vid1'),
+    ).rejects.toThrow(
+      new Error(
+        'Failed to fetch transcript for video vid1: Failed to initialize YouTube client',
+      ),
+    );
   });
 
   it('wraps a youtubei.js error with the video id', async () => {
