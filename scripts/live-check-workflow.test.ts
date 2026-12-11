@@ -83,54 +83,174 @@ describe('.github/workflows/live-check.yml', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('the file job files an infra failure for a person and a code failure for the implementer', () => {
+  // A stand-in for `gh` that answers `issue list` with `openIssues` and logs
+  // each `issue create` and `issue comment` it gets, one line each.
+  const stubGh = (openIssues: { number: number; body: string }[] = []) => {
     const log = join(dir, 'gh.log');
+    writeFileSync(log, '');
+    writeFileSync(join(dir, 'issues.json'), JSON.stringify(openIssues));
     mkdirSync(join(dir, 'bin'));
     writeFileSync(
       join(dir, 'bin', 'gh'),
       `#!/usr/bin/env bash
 case "$1 $2" in
-  "issue list") echo '[]' ;;
-  "issue create") printf '%s\\n' "$*" >> '${log}' ;;
+  "issue list") cat '${join(dir, 'issues.json')}' ;;
+  "issue create" | "issue comment") printf '%s\\n' "$*" >> '${log}' ;;
 esac
 `,
     );
     chmodSync(join(dir, 'bin', 'gh'), 0o755);
-    const failure = (title: string, request: string) => ({
-      title,
-      request,
-      expected: '200',
-      actual: 'HTTP 500',
-    });
+    return () => readFileSync(log, 'utf8').trim().split('\n').filter(Boolean);
+  };
 
-    const result = runStep(dir, 'File the failures', {
+  const failure = (title: string, request: string) => ({
+    title,
+    request,
+    expected: '200',
+    actual: 'HTTP 500',
+  });
+
+  const sha = 'a'.repeat(40);
+
+  // The file job's step, after a check job that ended with `env`.
+  const fileStep = (env: Record<string, string>) =>
+    runStep(dir, 'File the failures', {
       PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
       CHECK_RESULT: 'success',
-      LIVE: 'a'.repeat(40),
+      LIVE: sha,
       LOOP: 'false',
       PR: '',
-      SHA: 'a'.repeat(40),
+      SHA: sha,
       WAIT: '0',
+      LIVE_CHECK_WAIT_SECONDS: '1200',
       RUN_URL: 'https://run.example',
-      REPORT: JSON.stringify({
-        verdict: 'fail',
-        frontend_checked: false,
-        summary: 'Smoke check.',
-        failures: [
-          { ...failure('The home page loads again', 'GET /'), kind: 'infra' },
-          failure('GET /api/briefings returns 200 again', 'GET /api/briefings'),
-        ],
-      }),
+      ...env,
+    });
+
+  const report = (failures: Record<string, unknown>[]) =>
+    JSON.stringify({
+      verdict: failures.length ? 'fail' : 'pass',
+      frontend_checked: false,
+      summary: 'Smoke check.',
+      failures,
+    });
+
+  const briefings = failure(
+    'GET /api/briefings returns 200 again',
+    'GET /api/briefings',
+  );
+
+  it('the file job files an infra failure for a person and a code failure for the implementer', () => {
+    const calls = stubGh();
+
+    const result = fileStep({
+      REPORT: report([
+        { ...failure('The home page loads again', 'GET /'), kind: 'infra' },
+        briefings,
+      ]),
     });
 
     assert.equal(result.status, 0);
-    const created = readFileSync(log, 'utf8').trim().split('\n');
-    assert.match(
-      created[0],
-      /--title The home page loads again .* --label live-check$/,
-    );
-    assert.match(created[1], /--label live-check --label agent:implement$/);
+    assert.deepEqual(calls(), [
+      'issue create --title The home page loads again --body-file /tmp/body.md --label live-check',
+      'issue create --title GET /api/briefings returns 200 again --body-file /tmp/body.md --label live-check --label agent:implement',
+    ]);
     assert.match(result.output, /^outcome=ana$/m);
+  });
+
+  it('the file job files nothing and records a pass when the report has no failures', () => {
+    const calls = stubGh();
+
+    const result = fileStep({ REPORT: report([]) });
+
+    assert.equal(result.status, 0);
+    assert.deepEqual(calls(), []);
+    assert.match(result.output, /^outcome=pass$/m);
+  });
+
+  it('the file job blocks a failure after a merge that fixed a live-check issue, so a fix cannot loop', () => {
+    const calls = stubGh();
+
+    const result = fileStep({ LOOP: 'true', REPORT: report([briefings]) });
+
+    assert.equal(result.status, 0);
+    assert.deepEqual(calls(), [
+      'issue create --title GET /api/briefings returns 200 again --body-file /tmp/body.md --label live-check --label agent:blocked',
+    ]);
+    assert.match(result.output, /^outcome=ana$/m);
+  });
+
+  it('the file job blocks every failure when one is outside the shape report-schema.ts allows', () => {
+    const calls = stubGh();
+
+    const result = fileStep({
+      REPORT: report([briefings, { ...briefings, kind: 'code' }]),
+    });
+
+    assert.equal(result.status, 0);
+    const blocked =
+      'issue create --title GET /api/briefings returns 200 again --body-file /tmp/body.md --label live-check --label agent:blocked';
+    assert.deepEqual(calls(), [blocked, blocked]);
+    assert.match(result.output, /^outcome=ana$/m);
+  });
+
+  it('the file job comments on the open issue that carries the same request instead of filing again', () => {
+    const calls = stubGh([
+      { number: 7, body: 'Old.\n<!-- live-check: GET /api/other -->\n' },
+      { number: 9, body: 'Old.\n<!-- live-check: GET /api/briefings -->\n' },
+    ]);
+
+    const result = fileStep({ REPORT: report([briefings]) });
+
+    assert.equal(result.status, 0);
+    assert.deepEqual(calls(), ['issue comment 9 --body-file /tmp/body.md']);
+  });
+
+  it('the file job files a deploy issue for a person when the site kept an older commit', () => {
+    const calls = stubGh();
+
+    const result = fileStep({ LIVE: '', WAIT: '1', REPORT: '' });
+
+    assert.equal(result.status, 0);
+    assert.deepEqual(calls(), [
+      `issue create --title ${sha.slice(0, 12)} goes live on the Pi --body-file /tmp/body.md --label live-check`,
+    ]);
+    assert.match(
+      readFileSync('/tmp/body.md', 'utf8'),
+      /kept reporting an older commit for 20 minutes\./,
+    );
+    assert.match(result.output, /^outcome=ana$/m);
+  });
+
+  it('the file job files a broken-check issue for a person and fails when the site never answered', () => {
+    const calls = stubGh();
+
+    const result = fileStep({ LIVE: '', WAIT: '2', REPORT: '' });
+
+    assert.equal(result.status, 1);
+    assert.deepEqual(calls(), [
+      'issue create --title The live check runs to the end again --body-file /tmp/body.md --label live-check',
+    ]);
+    assert.equal(
+      readFileSync('/tmp/body.md', 'utf8').split('\n')[0],
+      `The live check after commit ${sha.slice(0, 12)} did not finish: the site never answered \`GET /api/health\`, so the tailnet or the site is down. Nothing on the live site was checked.`,
+    );
+    assert.match(result.output, /^outcome=ana$/m);
+  });
+
+  it('the file job files a broken-check issue naming the check result when the check job failed', () => {
+    const calls = stubGh();
+
+    const result = fileStep({ CHECK_RESULT: 'failure', PR: '42', REPORT: '' });
+
+    assert.equal(result.status, 1);
+    assert.deepEqual(calls(), [
+      'issue create --title The live check runs to the end again --body-file /tmp/body.md --label live-check',
+    ]);
+    assert.equal(
+      readFileSync('/tmp/body.md', 'utf8').split('\n')[0],
+      'The live check after #42 did not finish: the check job ended as failure. Nothing on the live site was checked.',
+    );
   });
 
   it('the wait step records the wait exit code when the deploy never went live', () => {
