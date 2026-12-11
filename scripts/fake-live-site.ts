@@ -52,7 +52,7 @@ export interface ScriptResult {
 }
 
 // spawn, not spawnSync: a sync call would block the event loop the fake site
-// answers on.
+// answers on (https://nodejs.org/api/child_process.html#synchronous-process-creation).
 export const runScript = (
   args: string[],
   options: { cwd: string; env?: Record<string, string | undefined> },

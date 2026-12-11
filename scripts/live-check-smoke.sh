@@ -28,8 +28,10 @@ fail() {
 
 # The frontend page, with no login. The frontend is its own service, so a
 # failure here is infra.
-# curl exits nonzero when nothing answers, which `set -e` would turn into an
-# exit with no report.
+# curl exits nonzero when nothing answers
+# (https://curl.se/docs/manpage.html#EXIT-CODES), which `set -e` would turn
+# into an exit with no report
+# (https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html).
 code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base_url/")" || code=000
 [ "$code" = 200 ] || fail "The live site's home page loads again" "GET /" "200" "$code" infra
 
