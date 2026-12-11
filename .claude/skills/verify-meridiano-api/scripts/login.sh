@@ -4,7 +4,8 @@
 #   VERIFY_RUN=<dir> .claude/skills/verify-meridiano-api/scripts/login.sh
 #
 # Reuses a cached token while GET /api/ask/models still accepts it, because
-# POST /api/auth/login allows 5 attempts per 15 minutes. VERIFY_EMAIL and
+# POST /api/auth/login allows 5 attempts per 15 minutes
+# (src/auth/auth.controller.ts). VERIFY_EMAIL and
 # VERIFY_PASSWORD in the environment replace the creds file, which is how the
 # live-check workflow logs in as its own user.
 set -euo pipefail

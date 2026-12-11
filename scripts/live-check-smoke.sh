@@ -77,7 +77,8 @@ if "$helpers/login.sh" >/dev/null 2>"$VERIFY_RUN/login-err"; then
   done
 else
   status="$(grep -oE 'returned [0-9]+' "$VERIFY_RUN/login-err" | sed 's/returned/HTTP/' | head -n1 || echo 'no answer')"
-  # 429 is the login limit of 5 attempts per 15 minutes, not a bug to fix.
+  # 429 is the login limit of 5 attempts per 15 minutes
+  # (src/auth/auth.controller.ts), not a bug to fix.
   fail "The live-check user can log in on the live site again" "POST /api/auth/login" "201" \
     "$status" "$([ "$status" = 'HTTP 429' ] && echo infra || true)"
 fi

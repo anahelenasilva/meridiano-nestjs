@@ -49,7 +49,8 @@ every piece of data the site returned (titles, text, names, counts, ids) out.
    - Briefing generation and article processing write shared data, so the
      rule above skips them. Ask calls a paid AI provider: run it only when the
      diff changes it.
-   - Login allows 5 attempts per 15 minutes, and the run already used one.
+   - Login allows 5 attempts per 15 minutes (`src/auth/auth.controller.ts`),
+     and the run already used one.
 
    Retry a failing check once. Done when every check passed, failed twice, or
    is skipped with a reason.
