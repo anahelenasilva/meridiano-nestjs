@@ -221,9 +221,9 @@ jq -r "$filter" '${data}'/"$file"
     assert.doesNotMatch(result.output, /^loop=/m);
   });
 
-  it('the report step fails when the agent wrote no report, so the broken-check issue names a failed check job', () => {
+  it('the report step fails when the smoke check died before writing its report, so the broken-check issue names a failed check job', () => {
     const result = runStep(dir, 'Hand the report to the file job', {
-      SMOKE_PASSED: 'true',
+      SMOKE_PASSED: 'false',
     });
 
     assert.notEqual(result.status, 0);
