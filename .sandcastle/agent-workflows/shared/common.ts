@@ -22,7 +22,8 @@ export const writeJson = (filename: string, value: unknown): void => {
 };
 
 // Opus writes and judges code: implement, review, decompose. Sonnet runs the
-// read-only explore and the implement-spec chain's builds, which opus reviews.
+// read-only explore, the live check, and the implement-spec chain's builds,
+// which opus reviews.
 export type ClaudeModel = 'claude-opus-5-5' | 'claude-sonnet-5-5';
 
 // The one agent every factory workflow runs, called with the model its step
