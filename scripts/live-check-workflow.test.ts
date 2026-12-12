@@ -105,6 +105,19 @@ describe('.github/workflows/live-check.yml, the file job', () => {
     assert.match(result.output, /^outcome=ana$/m);
   });
 
+  it('the file job blocks a failure whose request holds >, which would end the hidden marker early', () => {
+    const calls = stubGh(dir);
+
+    const result = fileStep({
+      REPORT: report([failure('The page loads', 'GET /a-->b')]),
+    });
+
+    assert.equal(result.status, 0);
+    assert.deepEqual(calls(), [
+      `issue create --title The page loads --body-file ${dir}/body.md --label live-check --label agent:blocked`,
+    ]);
+  });
+
   it('the file job blocks every failure when one is outside the shape report-schema.ts allows', () => {
     const calls = stubGh(dir);
 
@@ -246,6 +259,8 @@ describe('.github/workflows/live-check.yml, the file job', () => {
       { ...ok, request: 'GET /api/caf\u00e9' },
       { ...ok, request: 'GET /api/a\ufeffb' },
       { ...ok, request: 'GET /api/a\u0085b' },
+      { ...ok, request: 'GET /api/a-->b' },
+      { ...ok, request: 'GET /api/a--b' },
       { ...ok, title: 'x'.repeat(120) },
       { ...ok, title: 'x'.repeat(121) },
       { ...ok, title: '' },

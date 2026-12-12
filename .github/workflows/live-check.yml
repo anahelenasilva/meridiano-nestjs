@@ -384,7 +384,7 @@ jobs:
                 ((keys - ["kind"]) == ["actual", "expected", "request", "title"])
                 and (.kind == null or .kind == "infra")
                 and all(.[]; type == "string")
-                and (.request | test("\\A((GET|POST|PUT|PATCH|DELETE|HEAD) |page )/[!-~]*\\z"))
+                and (.request | test("\\A((GET|POST|PUT|PATCH|DELETE|HEAD) |page )/[!-=?-~]*\\z"))
                 and (.title | units) >= 1 and (.title | units) <= 120
                 and (.expected | units) >= 1 and (.expected | units) <= 500
                 and (.actual | units) >= 1 and (.actual | units) <= 500)' "$RUNNER_TEMP/report.json" >/dev/null; then

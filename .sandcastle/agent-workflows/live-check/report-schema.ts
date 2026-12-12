@@ -34,10 +34,11 @@ export const liveCheckReportSchema = z
             .min(1)
             // Printable ASCII after the slash, not \S, so this regex and the
             // file job's jq check in live-check.yml need no shared definition
-            // of whitespace to accept the same requests.
-            .regex(/^(?:(?:GET|POST|PUT|PATCH|DELETE|HEAD) |page )\/[!-~]*$/)
+            // of whitespace to accept the same requests. No `>`: the file job
+            // puts the request in an HTML comment, which `-->` would end.
+            .regex(/^(?:(?:GET|POST|PUT|PATCH|DELETE|HEAD) |page )\/[!-=?-~]*$/)
             .describe(
-              'The method and the percent-encoded path (`GET /api/briefings`), or `page <path>` for a browser page (`page /briefings`).',
+              'The method and the percent-encoded path (`GET /api/briefings`), or `page <path>` for a browser page (`page /briefings`). Write `>` as `%3E`.',
             ),
           expected: z
             .string()
