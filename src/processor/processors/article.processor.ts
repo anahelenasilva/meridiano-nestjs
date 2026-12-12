@@ -1,5 +1,6 @@
 import { AudioJobService } from '@libs/audio';
 import { ARTICLE_PROCESSING_QUEUE } from '@libs/queue';
+import { closeWorker } from '@libs/queue/close-worker';
 import { createWorker } from '@libs/queue/create-worker';
 import {
   Inject,
@@ -76,7 +77,7 @@ export class ArticleProcessor implements OnModuleInit, OnModuleDestroy {
 
   async onModuleDestroy() {
     if (this.worker) {
-      await this.worker.close();
+      await closeWorker(this.worker);
     }
   }
 }

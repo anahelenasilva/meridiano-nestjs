@@ -10,6 +10,8 @@
   "restoreMocks": true,
   "forceExit": true,
   "testRegex": ".e2e-spec.ts$",
+  "globalSetup": "<rootDir>/e2e-global-setup.ts",
+  "globalTeardown": "<rootDir>/e2e-global-teardown.ts",
   "transform": {
     "^.+\\.(t|j)s$": [
       "ts-jest",

@@ -1,20 +1,3 @@
-/**
- * Seeded e2e for GET /api/audio against a real Postgres database.
- *
- * This is the only place the SQL behavior of AudioFilesService.listAudioLibrary /
- * countAudioLibrary is exercised (Task 1 intentionally ships those without a unit
- * spec): ordering, the created_at/id tie-break, the join back to Articles and
- * YouTube Transcriptions that drops orphaned audio, and the coalesced
- * title/source_label/published_at fields. Everything else about the route
- * (pagination math, response shape) is unit-tested against a mocked service in
- * list-audio-library.query.spec.ts; this spec only needs to prove the database
- * round-trip behaves.
- *
- * Bootstraps the full AppModule like audio-generation-auth.e2e-spec.ts, since
- * that is the only way to reach a real DatabaseService/DB connection and the
- * real JwtAuthGuard. A user and JWT are minted the same way auth.e2e-spec.ts
- * does (JWT_SECRET set on process.env before the module compiles).
- */
 import { DatabaseConnection, DatabaseService, SqlParams } from '@libs/database';
 import { randomUUID } from 'crypto';
 import { INestApplication } from '@nestjs/common';
@@ -24,9 +7,6 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 
-// Promise wrapper around the callback-style DatabaseConnection used throughout
-// the codebase (see AudioFilesService), so seeding reads like the inserts it
-// is standing in for.
 function runQuery(
   db: DatabaseConnection,
   sql: string,
@@ -37,81 +17,12 @@ function runQuery(
   });
 }
 
-function allQuery<T>(
-  db: DatabaseConnection,
-  sql: string,
-  params: SqlParams,
-): Promise<T[]> {
-  return new Promise((resolve, reject) => {
-    db.all(sql, params, (err, rows) =>
-      err ? reject(err) : resolve((rows ?? []) as T[]),
-    );
-  });
-}
-
-interface AudioFileRow {
-  id: string;
-  source_type: string;
-  source_id: string;
-  s3_bucket: string;
-  s3_key: string;
-  file_size_bytes: number;
-  duration_seconds: number | null;
-  created_at: string;
-}
-
-// Restores the audio_files snapshot captured in beforeAll. Runs the reinsert
-// row-by-row with ON CONFLICT DO NOTHING and swallows per-row errors so that
-// one bad row (duplicate key, transient DB error) cannot abort the rest of the
-// restore, or the cleanup steps in afterAll that run after it.
-async function restoreAudioFiles(
-  db: DatabaseConnection,
-  rows: AudioFileRow[],
-): Promise<void> {
-  await runQuery(db, `DELETE FROM audio_files`, []);
-  for (const row of rows) {
-    try {
-      await runQuery(
-        db,
-        `INSERT INTO audio_files (id, source_type, source_id, s3_bucket, s3_key, file_size_bytes, duration_seconds, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (id) DO NOTHING`,
-        [
-          row.id,
-          row.source_type,
-          row.source_id,
-          row.s3_bucket,
-          row.s3_key,
-          row.file_size_bytes,
-          row.duration_seconds,
-          row.created_at,
-        ],
-      );
-    } catch (err) {
-      console.error(`Failed to restore audio_files row ${row.id}`, err);
-    }
-  }
-}
-
 describe('GET /api/audio (e2e)', () => {
   let app: INestApplication<App> | undefined;
   let moduleFixture: TestingModule | undefined;
   let db: DatabaseConnection | undefined;
   let originalEnv: NodeJS.ProcessEnv;
   let token: string;
-  // GET /api/audio reads the whole audio_files table with no filters, so the
-  // exact total_audios assertions below require an empty baseline. This
-  // snapshots real local rows before wiping the table and restores them
-  // verbatim afterward, rather than standing up an isolated test database
-  // (out of scope for this PR). Residual risk: a hard process kill (SIGKILL)
-  // between the wipe and the afterAll restore leaves the local audio_files
-  // table empty until manually reseeded; the real fix is a disposable e2e DB.
-  let preexistingAudioFiles: AudioFileRow[] = [];
-  // Gates the afterAll restore: only true once the snapshot below has been
-  // captured AND the table wiped, so a beforeAll failure before that point
-  // (nothing backed up, nothing deleted) leaves afterAll a no-op on this table
-  // instead of deleting rows it never snapshotted.
-  let audioFilesWiped = false;
 
   const userId = randomUUID();
   const channelId = randomUUID();
@@ -133,9 +44,8 @@ describe('GET /api/audio (e2e)', () => {
   };
 
   beforeAll(async () => {
-    // Presigned URLs are signed locally, so dummy AWS keys work. Without keys
-    // the SDK falls back to its credential chain, whose dynamic import() Jest's
-    // VM rejects.
+    // Presigning signs locally but still needs credentials, so dummy keys
+    // work (@aws-sdk/credential-provider-node/dist-cjs/index.js).
     originalEnv = process.env;
     process.env = {
       ...originalEnv,
@@ -153,16 +63,7 @@ describe('GET /api/audio (e2e)', () => {
 
     db = moduleFixture.get(DatabaseService).getDbConnection();
 
-    // Snapshot must fully land before any DELETE runs: if the SELECT throws,
-    // execution never reaches the DELETE below, so nothing is lost.
-    preexistingAudioFiles = await allQuery<AudioFileRow>(
-      db,
-      `SELECT id, source_type, source_id, s3_bucket, s3_key, file_size_bytes, duration_seconds, created_at
-       FROM audio_files`,
-      [],
-    );
     await runQuery(db, `DELETE FROM audio_files`, []);
-    audioFilesWiped = true;
 
     await runQuery(
       db,
@@ -183,7 +84,6 @@ describe('GET /api/audio (e2e)', () => {
       email: `audio-library-e2e-${userId}@example.com`,
     });
 
-    // Article + its audio, older generated audio (should rank second).
     await runQuery(
       db,
       `INSERT INTO articles (id, url, title, published_date, feed_source, raw_content, feed_profile)
@@ -199,7 +99,6 @@ describe('GET /api/audio (e2e)', () => {
       ],
     );
 
-    // Channel + transcription + its audio, newer generated audio (should rank first).
     await runQuery(
       db,
       `INSERT INTO youtube_channels (id, channel_id, name, url, enabled)
@@ -256,8 +155,6 @@ describe('GET /api/audio (e2e)', () => {
         '2026-01-20T00:00:00.000Z',
       ],
     );
-    // Orphan: newest created_at of all three, so it would sort first if the
-    // join back to Articles/Transcriptions failed to drop it.
     await runQuery(
       db,
       `INSERT INTO audio_files (source_type, source_id, s3_bucket, s3_key, file_size_bytes, duration_seconds, created_at)
@@ -275,17 +172,6 @@ describe('GET /api/audio (e2e)', () => {
   });
 
   afterAll(async () => {
-    // Restore is best-effort and must never throw past this block: a failure
-    // here must not prevent the seeded-row cleanup or app/module teardown
-    // below from running.
-    if (db && audioFilesWiped) {
-      try {
-        await restoreAudioFiles(db, preexistingAudioFiles);
-      } catch (err) {
-        console.error('Failed to restore audio_files snapshot', err);
-      }
-    }
-
     if (db) {
       try {
         await runQuery(db, `DELETE FROM youtube_transcriptions WHERE id = ?`, [
@@ -312,7 +198,6 @@ describe('GET /api/audio (e2e)', () => {
   });
 
   it('returns 401 without a bearer token', async () => {
-    // beforeAll always assigns app before any `it` runs; Jest guarantees the order.
     await request(app!.getHttpServer()).get('/api/audio').expect(401);
   });
 
@@ -326,8 +211,6 @@ describe('GET /api/audio (e2e)', () => {
 
     const [first, second] = response.body.audios;
 
-    // Newest audio_files.created_at first: the transcription audio (2026-01-20)
-    // outranks the article audio (2026-01-10).
     expect(first.source_type).toBe('transcription');
     expect(first.source_id).toBe(transcriptionId);
     expect(second.source_type).toBe('article');

@@ -1,5 +1,13 @@
 # E2E tests
 
+`pnpm test:e2e` never touches the database your `.env` points at. Its globalSetup
+(`test/e2e-global-setup.ts`) creates a fresh `meridian_e2e_<random>` database on the same
+server, through the `postgres` maintenance database, runs the migrations from
+`src/database/migrations/` on it and points `DATABASE_URL` at it; globalTeardown drops it.
+A spec can seed and wipe any table without cleaning up after itself for the dev database's
+sake. The user needs the `CREATEDB` privilege, which the docker-compose `postgres` user has.
+A run killed before teardown leaves its `meridian_e2e_*` database behind; drop it by hand.
+
 `test/jest-e2e.json` sets `forceExit`. A spec whose `createTestingModule().compile()`
 throws never gets an app to close, so the ioredis socket `RedisService` opens in its
 constructor stays open and Jest waits on it forever (issue #329). `forceExit` makes the

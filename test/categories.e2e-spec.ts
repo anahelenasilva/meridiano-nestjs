@@ -1,13 +1,3 @@
-/**
- * E2E tests for the categories management API (issue #207).
- *
- * The controller runs against a mocked CategoriesService, so color picking
- * is tested in categories.service.spec.ts. SQL enforces two behaviors, so
- * these tests assert only their HTTP contract by driving the service to fail:
- * case-insensitive name uniqueness (unique index on LOWER(name)) and
- * delete-detaches-only (ON DELETE CASCADE on channel_categories). The SQL
- * itself needs a test database; see the issue's testing decisions.
- */
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';

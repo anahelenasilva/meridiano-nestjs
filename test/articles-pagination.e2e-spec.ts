@@ -1,11 +1,3 @@
-/**
- * E2E for the page/perPage contract of the article listings (issue #331).
- *
- * Validation and coercion happen in the global ValidationPipe against the
- * request DTOs, so neither can be exercised from a controller unit test: these
- * go through HTTP with both list queries mocked, which also keeps the spec off
- * the database.
- */
 import { AudioJobService } from '@libs/audio';
 import { QueueService } from '@libs/queue';
 import { S3Service } from '@libs/s3';
