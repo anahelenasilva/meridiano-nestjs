@@ -62,7 +62,7 @@ export const liveCheckReportSchema = z
             .literal('infra')
             .optional()
             .describe(
-              'infra when no change to this repository can fix it: the frontend, a rate limit, the network. A person picks it up instead of the implementer.',
+              'infra when no change to this repository can fix it: the frontend, a rate limit, a login refused with 401, the network. A person picks it up instead of the implementer.',
             ),
         }),
       )

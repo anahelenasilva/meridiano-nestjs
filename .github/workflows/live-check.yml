@@ -341,12 +341,6 @@ jobs:
             exit 0
           fi
 
-          # Every other way the check job can end without a report: the site
-          # never reported a commit (WAIT=2), `git fetch` kept failing (WAIT=3:
-          # the runner could not tell whether the live commit holds the merge),
-          # the agent or a step broke, or GitHub dropped an output that held a
-          # secret
-          # (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idoutputs).
           # Files the broken-check issue for a person and fails the step. $1 is
           # why the check did not finish.
           file_broken() {
@@ -359,6 +353,12 @@ jobs:
             exit 1
           }
 
+          # Every other way the check job can end without a report: the site
+          # never reported a commit (WAIT=2), `git fetch` kept failing (WAIT=3:
+          # the runner could not tell whether the live commit holds the merge),
+          # the agent or a step broke, or GitHub dropped an output that held a
+          # secret
+          # (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idoutputs).
           if [ "$CHECK_RESULT" != success ] || [ -z "$REPORT" ]; then
             reason="the check job ended as $CHECK_RESULT"
             [ "$WAIT" = 2 ] && reason="\`GET /api/health\` never reported a commit: the tailnet or the site is down, or the build recorded no commit"
