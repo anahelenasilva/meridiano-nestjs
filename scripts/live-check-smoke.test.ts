@@ -202,10 +202,20 @@ describe('scripts/live-check-smoke.sh', () => {
     assert.deepEqual(site.requests, ['GET /api/health']);
   });
 
+  it('marks a login the API refused with 401 as infra, for a person, since a wrong secret is not a code bug', async () => {
+    site = await liveSite((request) =>
+      request === 'POST /api/auth/login' ? { status: 401 } : undefined,
+    );
+
+    const result = await smoke(site.url);
+
+    assert.equal(result.report.failures[0]?.kind, 'infra');
+  });
+
   it('files a login failure with its status, keeps the response body out of the output, and calls no read route', async () => {
     site = await liveSite((request) =>
       request === 'POST /api/auth/login'
-        ? { status: 401, body: { message: 'Invalid credentials for Ana' } }
+        ? { status: 500, body: { message: 'Invalid credentials for Ana' } }
         : undefined,
     );
 
@@ -217,7 +227,7 @@ describe('scripts/live-check-smoke.sh', () => {
         title: 'The live-check user can log in on the live site again',
         request: 'POST /api/auth/login',
         expected: '201',
-        actual: 'HTTP 401',
+        actual: 'HTTP 500',
       },
     ]);
     assert.doesNotMatch(result.stdout + result.stderr, /Invalid credentials/);

@@ -84,9 +84,12 @@ elif "$helpers/login.sh" >/dev/null 2>"$VERIFY_RUN/login-err"; then
 else
   status="$(grep -oE 'returned [0-9]+' "$VERIFY_RUN/login-err" | sed 's/returned/HTTP/' | head -n1 || echo 'no answer')"
   # 429 is the login limit of 5 attempts per 15 minutes
-  # (src/auth/auth.controller.ts), not a bug to fix.
+  # (src/auth/auth.controller.ts), and 401 most likely a wrong or expired
+  # LIVE_CHECK_PASSWORD. Neither is a bug to fix, so both go to a person.
+  kind=''
+  case "$status" in 'HTTP 401' | 'HTTP 429') kind=infra ;; esac
   fail "The live-check user can log in on the live site again" "POST /api/auth/login" "201" \
-    "$status" "$([ "$status" = 'HTTP 429' ] && echo infra || true)"
+    "$status" "$kind"
 fi
 
 write_report "Smoke check: the home page and ${#routes[@]} read routes as the live-check user."

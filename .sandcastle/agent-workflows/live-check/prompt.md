@@ -80,7 +80,8 @@ every piece of data the site returned (titles, text, names, counts, ids) out.
    `page /briefings`: the report takes only printable ASCII there, with no
    space, `<`, `>` or backtick. Its `actual` is the status and the error
    message, with no response data. Set `kind` to `infra` when no change to
-   this repository can fix the failure: the frontend's own code or deploy, a rate limit, the network. A person
+   this repository can fix the failure: the frontend's own code or deploy, a
+   rate limit, a login refused with 401, the network. A person
    picks those up instead of the implementer.
 
 Leave the repository's files as they are: this run checks, it changes nothing.
