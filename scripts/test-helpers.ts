@@ -172,3 +172,26 @@ export const runScript = (
     child.on('error', reject);
     child.on('close', (status) => resolve({ status, stdout, stderr }));
   });
+
+// Runs git in `cwd` without GIT_*, so a run from a git hook cannot commit to
+// this checkout, and with no hooks, and returns its trimmed stdout. Fails the
+// test when git does.
+export const gitIn =
+  (cwd: string) =>
+  (...args: string[]): string => {
+    const result = spawnSync(
+      'git',
+      [
+        '-c',
+        'user.name=Test',
+        '-c',
+        'user.email=test@example.com',
+        '-c',
+        'core.hooksPath=/dev/null',
+        ...args,
+      ],
+      { cwd, env: envWithoutGit, encoding: 'utf8' },
+    );
+    assert.equal(result.status, 0, `git ${args.join(' ')}: ${result.stderr}`);
+    return result.stdout.trim();
+  };

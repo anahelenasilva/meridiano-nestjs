@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { envWithoutGit } from './env-without-git';
-import { type FakeSite, runScript, startFakeSite } from './test-helpers';
+import { type FakeSite, gitIn, runScript, startFakeSite } from './test-helpers';
 
 const script = resolve(__dirname, 'live-check-wait.sh');
 
@@ -19,15 +17,7 @@ describe('scripts/live-check-wait.sh', () => {
   let merged: string;
   let newer: string;
 
-  const git = (...args: string[]) => {
-    const result = spawnSync('git', args, {
-      cwd: repo,
-      encoding: 'utf8',
-      env: envWithoutGit,
-    });
-    assert.equal(result.status, 0, `git ${args.join(' ')}: ${result.stderr}`);
-    return result.stdout.trim();
-  };
+  const git = (...args: string[]) => gitIn(repo)(...args);
 
   const commit = (message: string) => {
     git('commit', '--allow-empty', '-q', '-m', message);
@@ -51,8 +41,6 @@ describe('scripts/live-check-wait.sh', () => {
   beforeEach(() => {
     repo = mkdtempSync(join(tmpdir(), 'live-check-wait-'));
     git('init', '-q', '-b', 'main');
-    git('config', 'user.email', 'test@example.com');
-    git('config', 'user.name', 'Test');
     older = commit('older');
     merged = commit('merged');
     newer = commit('newer');

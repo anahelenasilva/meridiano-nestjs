@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
   mkdirSync,
@@ -12,8 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { envWithoutGit } from './env-without-git';
-import { runStep, stubGh, stubScript } from './test-helpers';
+import { gitIn, runStep, stubGh, stubScript } from './test-helpers';
 
 describe('.github/workflows/live-check.yml, the check job', () => {
   let dir: string;
@@ -43,24 +41,7 @@ describe('.github/workflows/live-check.yml, the check job', () => {
   // A side branch off the base holds a commit main does not, as the old main
   // does after a force push. Returns the base, main's tip and that commit.
   const pushRepo = () => {
-    // Without GIT_*, so a run from a git hook cannot commit to this checkout.
-    const git = (...args: string[]) => {
-      const result = spawnSync(
-        'git',
-        [
-          '-c',
-          'user.name=t',
-          '-c',
-          'user.email=t@t',
-          '-c',
-          'core.hooksPath=/dev/null',
-          ...args,
-        ],
-        { cwd: dir, env: envWithoutGit, encoding: 'utf8' },
-      );
-      assert.equal(result.status, 0, `git ${args.join(' ')}: ${result.stderr}`);
-      return result.stdout.trim();
-    };
+    const git = gitIn(dir);
     const commit = (file: string, message: string) => {
       writeFileSync(join(dir, file), message);
       git('add', file);
