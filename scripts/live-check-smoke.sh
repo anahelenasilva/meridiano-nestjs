@@ -64,9 +64,15 @@ routes=(
   '/api/youtube/transcriptions/lean'
 )
 
+# Without both, login.sh would look for a creds file the runner does not
+# have. A missing secret is the workflow's setup, which no change to the code
+# fixes, so it goes to a person.
+if [ -z "${VERIFY_EMAIL:-}" ] || [ -z "${VERIFY_PASSWORD:-}" ]; then
+  fail "The live check has the live-check user's login in its secrets again" "POST /api/auth/login" "201" \
+    "VERIFY_EMAIL or VERIFY_PASSWORD is empty, so no login was sent" infra
 # login.sh prints the response body when it fails, and this log is public, so
 # its stderr stays on the runner and the report carries the status only.
-if "$helpers/login.sh" >/dev/null 2>"$VERIFY_RUN/login-err"; then
+elif "$helpers/login.sh" >/dev/null 2>"$VERIFY_RUN/login-err"; then
   # A failure reports the status only: the repo is public, and a body holds
   # Ana's data.
   for path in "${routes[@]}"; do

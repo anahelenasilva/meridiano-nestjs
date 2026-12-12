@@ -37,7 +37,10 @@ describe('scripts/live-check-smoke.sh', () => {
       return { status: 200, body: [] };
     });
 
-  const smoke = async (baseUrl: string) => {
+  const smoke = async (
+    baseUrl: string,
+    env: Record<string, string | undefined> = {},
+  ) => {
     const report = join(dir, 'report.json');
     const result = await runScript([script, baseUrl, report], {
       cwd: repoRoot,
@@ -47,6 +50,7 @@ describe('scripts/live-check-smoke.sh', () => {
         VERIFY_EVIDENCE_ROOT: join(dir, 'evidence'),
         VERIFY_EMAIL: 'live-check@example.com',
         VERIFY_PASSWORD: 'secret',
+        ...env,
       },
     });
     const parsed = liveCheckReportSchema.parse(
@@ -241,5 +245,28 @@ describe('scripts/live-check-smoke.sh', () => {
         kind: 'infra',
       },
     ]);
+  });
+
+  it('marks a missing login secret as infra, for a person, and sends no login', async () => {
+    site = await liveSite();
+
+    const result = await smoke(site.url, { VERIFY_PASSWORD: '' });
+
+    assert.equal(result.status, 1);
+    assert.deepEqual(result.report.failures, [
+      {
+        title:
+          "The live check has the live-check user's login in its secrets again",
+        request: 'POST /api/auth/login',
+        expected: '201',
+        actual:
+          'VERIFY_EMAIL or VERIFY_PASSWORD is empty, so no login was sent',
+        kind: 'infra',
+      },
+    ]);
+    assert.deepEqual(
+      site.requests.filter((r) => r !== 'GET /api/health' && r !== 'GET /'),
+      [],
+    );
   });
 });
