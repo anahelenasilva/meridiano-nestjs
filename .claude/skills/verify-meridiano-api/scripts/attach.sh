@@ -7,7 +7,8 @@
 # Prints a VERIFY_RUN=... line, the same as launch.sh. login.sh, api.sh and
 # record.sh work on it. launch.sh, doctor.sh, sql.sh and cleanup.sh are for a
 # local instance and do not apply: there is no process to kill and no database
-# to read. SHA is the `commit` that GET /api/health reports.
+# to read. SHA is the `commit` that GET /api/health reports, or `unknown`
+# when the response holds none: it only names the run and its evidence.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/_common.sh"

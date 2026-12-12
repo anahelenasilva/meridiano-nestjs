@@ -60,7 +60,7 @@ Each `api.sh` and `sql.sh` call writes a numbered file to `~/Desktop/dev/.scratc
 | `ensure-user.sh` | create or repair the verify user |
 | `launch.sh [checkout]` | boot an instance, print `VERIFY_RUN=` |
 | `attach.sh <base-url>` | point the helpers at a running API such as the live site, print `VERIFY_RUN=`; only `login.sh`, `api.sh` and `record.sh` apply |
-| `login.sh` | cache the verify user's JWT |
+| `login.sh` | cache the verify user's JWT; `VERIFY_EMAIL` and `VERIFY_PASSWORD` in the environment replace `user.env` |
 | `doctor.sh` | read-only health check |
 | `api.sh` | one request plus evidence |
 | `sql.sh` | one read-only query plus evidence |
