@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { gitIn, runStep, stubGh, stubScript } from './test-helpers';
+import { gitIn, runStep, stubGhIssues, stubScript } from './test-helpers';
 
 describe('.github/workflows/live-check.yml, the check job', () => {
   let dir: string;
@@ -67,7 +67,7 @@ describe('.github/workflows/live-check.yml, the check job', () => {
   // call's --jq, so the step's own filters run. A call whose arguments
   // contain `failing` exits 1, as gh does when a command fails
   // (https://cli.github.com/manual/gh_help_exit-codes).
-  const stubGhPr = (
+  const stubGhMergedPr = (
     head: string,
     issues: { number: number; labels: string[]; body: string }[],
     failing?: string,
@@ -122,7 +122,7 @@ jq -r "$filter" '${data}'/"$file"
   const changeStep = (
     before: string,
     head: string,
-    stub: () => unknown = () => stubGh(dir),
+    stub: () => unknown = () => stubGhIssues(dir),
   ) => {
     stub();
     const result = runChangeStep(before, head);
@@ -161,7 +161,7 @@ jq -r "$filter" '${data}'/"$file"
     const { base, head } = pushRepo();
 
     const { output, change } = changeStep(base, head, () =>
-      stubGhPr(head, [
+      stubGhMergedPr(head, [
         {
           number: 5,
           labels: ['live-check'],
@@ -187,7 +187,7 @@ jq -r "$filter" '${data}'/"$file"
     const { base, head } = pushRepo();
 
     const { output } = changeStep(base, head, () =>
-      stubGhPr(head, [
+      stubGhMergedPr(head, [
         { number: 5, labels: [], body: '## Done when\n\n- [ ] x\n' },
       ]),
     );
@@ -197,7 +197,7 @@ jq -r "$filter" '${data}'/"$file"
 
   it('the change step fails when it cannot read the issues the PR closes, so the loop guard is never silently off', () => {
     const { base, head } = pushRepo();
-    stubGhPr(head, [], 'closingIssuesReferences');
+    stubGhMergedPr(head, [], 'closingIssuesReferences');
 
     const result = runChangeStep(base, head);
 
@@ -207,7 +207,7 @@ jq -r "$filter" '${data}'/"$file"
 
   it('the change step fails when it cannot read the commit messages of a direct push', () => {
     const { base, head } = pushRepo();
-    stubGh(dir);
+    stubGhIssues(dir);
     // A git that fails on `log` and runs the real git otherwise.
     writeFileSync(
       join(dir, 'bin', 'git'),

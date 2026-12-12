@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { liveCheckReportSchema } from '../.sandcastle/agent-workflows/live-check/report-schema';
-import { runStep, stepScript, stubGh } from './test-helpers';
+import { runStep, stepScript, stubGhIssues } from './test-helpers';
 
 describe('.github/workflows/live-check.yml, the file job', () => {
   let dir: string;
@@ -57,7 +57,7 @@ describe('.github/workflows/live-check.yml, the file job', () => {
   );
 
   it('the file job files an infra failure for a person and a code failure for the implementer', () => {
-    const calls = stubGh(dir);
+    const calls = stubGhIssues(dir);
 
     const result = fileStep({
       REPORT: report([
@@ -75,7 +75,7 @@ describe('.github/workflows/live-check.yml, the file job', () => {
   });
 
   it('the file job stops before filing when it cannot create the live-check label', () => {
-    const calls = stubGh(dir, [], true);
+    const calls = stubGhIssues(dir, [], true);
 
     const result = fileStep({ REPORT: report([briefings]) });
 
@@ -84,7 +84,7 @@ describe('.github/workflows/live-check.yml, the file job', () => {
   });
 
   it('the file job files nothing and records a pass when the report has no failures', () => {
-    const calls = stubGh(dir);
+    const calls = stubGhIssues(dir);
 
     const result = fileStep({ REPORT: report([]) });
 
@@ -94,7 +94,7 @@ describe('.github/workflows/live-check.yml, the file job', () => {
   });
 
   it('the file job files a broken-check issue when the verdict is fail but the report lists no failures', () => {
-    const calls = stubGh(dir);
+    const calls = stubGhIssues(dir);
 
     const result = fileStep({
       REPORT: JSON.stringify({ ...JSON.parse(report([])), verdict: 'fail' }),
@@ -112,7 +112,7 @@ describe('.github/workflows/live-check.yml, the file job', () => {
   });
 
   it('the file job blocks a failure after a merge that fixed a live-check issue, so a fix cannot loop', () => {
-    const calls = stubGh(dir);
+    const calls = stubGhIssues(dir);
 
     const result = fileStep({ LOOP: 'true', REPORT: report([briefings]) });
 
@@ -124,7 +124,7 @@ describe('.github/workflows/live-check.yml, the file job', () => {
   });
 
   it('the file job blocks a failure whose request holds >, which would end the hidden marker early', () => {
-    const calls = stubGh(dir);
+    const calls = stubGhIssues(dir);
 
     const result = fileStep({
       REPORT: report([failure('The page loads', 'GET /a-->b')]),
@@ -141,7 +141,7 @@ describe('.github/workflows/live-check.yml, the file job', () => {
   });
 
   it('the file job blocks a request holding < or a backtick, which a valid URL never holds raw', () => {
-    const calls = stubGh(dir);
+    const calls = stubGhIssues(dir);
 
     fileStep({
       REPORT: report([
@@ -155,7 +155,7 @@ describe('.github/workflows/live-check.yml, the file job', () => {
   });
 
   it('the file job writes expected and actual on one line with < escaped, so they cannot hide or add body text', () => {
-    stubGh(dir);
+    stubGhIssues(dir);
 
     fileStep({
       REPORT: report([
@@ -170,7 +170,7 @@ describe('.github/workflows/live-check.yml, the file job', () => {
   });
 
   it('the file job logs a verdict other than pass or fail as invalid, since the log is public', () => {
-    stubGh(dir);
+    stubGhIssues(dir);
 
     const result = fileStep({
       REPORT: JSON.stringify({
@@ -183,7 +183,7 @@ describe('.github/workflows/live-check.yml, the file job', () => {
   });
 
   it('the file job blocks every failure when one is outside the shape report-schema.ts allows', () => {
-    const calls = stubGh(dir);
+    const calls = stubGhIssues(dir);
 
     const result = fileStep({
       REPORT: report([briefings, { ...briefings, kind: 'code' }]),
@@ -196,7 +196,7 @@ describe('.github/workflows/live-check.yml, the file job', () => {
   });
 
   it('the file job comments on the open issue that carries the same request instead of filing again', () => {
-    const calls = stubGh(dir, [
+    const calls = stubGhIssues(dir, [
       { number: 7, body: 'Old.\n<!-- live-check: GET /api/other -->\n' },
       { number: 9, body: 'Old.\n<!-- live-check: GET /api/briefings -->\n' },
     ]);
@@ -208,7 +208,7 @@ describe('.github/workflows/live-check.yml, the file job', () => {
   });
 
   it('the file job files a deploy issue for a person when the site kept an older commit', () => {
-    const calls = stubGh(dir);
+    const calls = stubGhIssues(dir);
 
     const result = fileStep({ LIVE: '', WAIT: '1', REPORT: '' });
 
@@ -224,7 +224,7 @@ describe('.github/workflows/live-check.yml, the file job', () => {
   });
 
   it('the file job files a broken-check issue for a person and fails when the site never reported a commit', () => {
-    const calls = stubGh(dir);
+    const calls = stubGhIssues(dir);
 
     const result = fileStep({ LIVE: '', WAIT: '2', REPORT: '' });
 
@@ -240,7 +240,7 @@ describe('.github/workflows/live-check.yml, the file job', () => {
   });
 
   it('the file job files a broken-check issue, not a deploy issue, when git fetch kept failing', () => {
-    const calls = stubGh(dir);
+    const calls = stubGhIssues(dir);
 
     const result = fileStep({ LIVE: '', WAIT: '3', REPORT: '' });
 
@@ -255,7 +255,7 @@ describe('.github/workflows/live-check.yml, the file job', () => {
   });
 
   it('the file job files a broken-check issue naming the check result when the check job failed', () => {
-    const calls = stubGh(dir);
+    const calls = stubGhIssues(dir);
 
     const result = fileStep({ CHECK_RESULT: 'failure', PR: '42', REPORT: '' });
 
@@ -270,7 +270,7 @@ describe('.github/workflows/live-check.yml, the file job', () => {
   });
 
   it('the file job asks only for a passing live check on an infra issue, since no spec can fix it', () => {
-    stubGh(dir);
+    stubGhIssues(dir);
 
     fileStep({
       REPORT: report([
@@ -285,7 +285,7 @@ describe('.github/workflows/live-check.yml, the file job', () => {
   });
 
   it('the file job asks for a spec of the API route behind a page, since no spec can open a page', () => {
-    stubGh(dir);
+    stubGhIssues(dir);
 
     fileStep({
       REPORT: report([

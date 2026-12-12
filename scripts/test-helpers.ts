@@ -84,7 +84,7 @@ export const stubScript = (
 // `openIssues` and logs each `issue create` and `issue comment` it gets, one
 // line each. With `labelFails`, `label create` exits 1, as gh does when a
 // command fails (https://cli.github.com/manual/gh_help_exit-codes).
-export const stubGh = (
+export const stubGhIssues = (
   dir: string,
   openIssues: { number: number; body: string }[] = [],
   labelFails = false,
