@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { envWithoutGit } from './env-without-git';
-import { type FakeSite, runScript, startFakeSite } from './fake-live-site';
+import { type FakeSite, runScript, startFakeSite } from './test-helpers';
 
 const script = resolve(__dirname, 'live-check-wait.sh');
 

@@ -10,7 +10,7 @@ import {
   type FakeSite,
   runScript,
   startFakeSite,
-} from './fake-live-site';
+} from './test-helpers';
 
 const repoRoot = resolve(__dirname, '..');
 const script = join(repoRoot, 'scripts/live-check-smoke.sh');

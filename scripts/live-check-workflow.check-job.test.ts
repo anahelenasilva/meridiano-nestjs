@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { envWithoutGit } from './env-without-git';
-import { runStep, stubGh, stubScript } from './live-check-workflow-helpers';
+import { runStep, stubGh, stubScript } from './test-helpers';
 
 describe('.github/workflows/live-check.yml, the check job', () => {
   let dir: string;

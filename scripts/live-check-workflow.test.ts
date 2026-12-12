@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { liveCheckReportSchema } from '../.sandcastle/agent-workflows/live-check/report-schema';
-import { runStep, stepScript, stubGh } from './live-check-workflow-helpers';
+import { runStep, stepScript, stubGh } from './test-helpers';
 
 describe('.github/workflows/live-check.yml, the file job', () => {
   let dir: string;
