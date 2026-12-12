@@ -95,9 +95,6 @@ describe('ArticlesService', () => {
     });
   });
 
-  // The highest-value tests in this feature. If an archived article stops
-  // matching here, the RSS scraper treats it as new and re-ingests it on every
-  // subsequent run, silently and forever.
   describe('deduplication still sees archived articles', () => {
     it('articleExists applies no archive filter', async () => {
       mockDb.get.mockImplementationOnce((query, params, callback) => {
@@ -225,7 +222,6 @@ describe('ArticlesService', () => {
 
       await service.archiveArticle('a-1');
 
-      // COALESCE is what makes a second POST idempotent rather than a re-stamp.
       const [query] = mockDb.get.mock.calls[0];
       expect(query).toContain('COALESCE(archived_at');
     });

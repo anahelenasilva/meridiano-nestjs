@@ -36,8 +36,6 @@ describe('ArticlesService', () => {
     });
 
     it('spans the Meridiano Day before the current one', async () => {
-      // 22:00 on 2026-10-25 in Sao Paulo, already 2026-10-26 in UTC: the
-      // instant where the digest and preset=yesterday used to disagree (#333).
       jest.useFakeTimers().setSystemTime(new Date('2026-10-26T01:00:00Z'));
       mockDb.all.mockImplementationOnce((query, params, callback) => {
         callback(null, []);
@@ -314,6 +312,27 @@ describe('ArticlesService', () => {
       ]);
       expect(warnSpy).toHaveBeenCalledWith(
         expect.stringContaining('Mixed embedding dimensions'),
+      );
+    });
+  });
+
+  describe('getDistinctCategories', () => {
+    it('skips a row whose categories JSON does not parse and logs it', async () => {
+      const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+      mockDb.all.mockImplementationOnce((query, params, callback) => {
+        callback(null, [
+          { categories: 'not json' },
+          { categories: '["b","a"]' },
+        ]);
+      });
+
+      const categories = await service.getDistinctCategories();
+
+      expect(categories).toEqual(['a', 'b']);
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Skipping unparseable categories JSON not json',
+        ),
       );
     });
   });

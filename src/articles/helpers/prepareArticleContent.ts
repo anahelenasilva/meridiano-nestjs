@@ -1,38 +1,39 @@
+import { Logger } from '@nestjs/common';
 import { marked } from 'marked';
 
 import { DBArticle } from '../article.entity';
 
-// Type-safe wrapper for marked.parse
-const parseMarkdown = async (content: string): Promise<string> => {
-  const result = await marked.parse(content);
-  return typeof result === 'string' ? result : String(result);
+const logger = new Logger('prepareArticleContent');
+
+export type WithContentHtml<T> = T & {
+  processed_content_html: string | null;
+  content_html: string | null;
 };
 
-export async function prepareArticleContent(article: DBArticle) {
-  let processedContentHtml: string | null = null;
-  let contentHtml: string | null = null;
-
-  try {
-    if (article.processed_content) {
-      processedContentHtml = await parseMarkdown(article.processed_content);
-    }
-  } catch {
-    processedContentHtml = null;
+async function renderMarkdown(
+  article: DBArticle,
+  field: 'processed_content' | 'raw_content',
+): Promise<string | null> {
+  const content = article[field];
+  if (!content) {
+    return null;
   }
-
   try {
-    if (article.raw_content) {
-      contentHtml = await parseMarkdown(article.raw_content);
-    }
-  } catch {
-    contentHtml = null;
+    return await marked.parse(content);
+  } catch (error) {
+    logger.warn(
+      `Error rendering ${field} of article ${article.title} (${article.id}): ${(error as Error).message}`,
+    );
+    return null;
   }
+}
 
-  const response = {
+export async function prepareArticleContent<T extends DBArticle>(
+  article: T,
+): Promise<WithContentHtml<T>> {
+  return {
     ...article,
-    processed_content_html: processedContentHtml,
-    content_html: contentHtml,
+    processed_content_html: await renderMarkdown(article, 'processed_content'),
+    content_html: await renderMarkdown(article, 'raw_content'),
   };
-
-  return response;
 }

@@ -8,26 +8,22 @@ import { attachNotes, WithNote } from '../../notes/attach-notes';
 import { NotesReadService } from '../../notes/notes-read.service';
 import { Note } from '../../notes/note.entity';
 import { ProfilesService } from '../../profiles/profiles.service';
-import { ArticlePage, ArticlesService } from '../articles.service';
+import {
+  ArticleListRow,
+  ArticlePage,
+  ArticlesService,
+} from '../articles.service';
 import { ListArticlesResponseDto } from '../dto/list-articles-response.dto';
-import { prepareArticleContent } from '../helpers/prepareArticleContent';
+import {
+  prepareArticleContent,
+  WithContentHtml,
+} from '../helpers/prepareArticleContent';
 import { ArticleFilter } from '../helpers/article-filter';
 
 export interface ListArticlesRequest extends ArticleFilter, ArticlePage {}
 
-// has_audio is added after prepareArticleContent (whose declared parameter
-// type is DBArticle, not the has_audio-carrying read model) rather than
-// folded into its return type.
-interface PreparedArticle
-  extends Awaited<ReturnType<typeof prepareArticleContent>> {
-  has_audio: boolean;
-}
+type ListArticleItem = WithBookmark<WithNote<WithContentHtml<ArticleListRow>>>;
 
-type ListArticleItem = WithBookmark<WithNote<PreparedArticle>>;
-
-// Extends the DTO that publishes this response's OpenAPI schema, so a
-// field dropped from the assembly fails to compile instead of silently leaving
-// the schema the frontend generates its types from.
 export interface ListArticlesResponse extends ListArticlesResponseDto {
   articles: ListArticleItem[];
 }
@@ -42,9 +38,6 @@ export class ListArticlesQuery {
   ) {}
 
   async execute(
-    // Undefined on the api-key path (CLI/ops), which has no user. Notes and
-    // bookmark state are the only user-scoped parts of the response, so a
-    // missing user just means no note and not bookmarked.
     userId: string | undefined,
     request: ListArticlesRequest,
   ): Promise<ListArticlesResponse | null> {
@@ -84,14 +77,8 @@ export class ListArticlesQuery {
     );
     const totalPages = Math.ceil(totalArticles / perPage);
 
-    // Prepare articles with HTML content. prepareArticleContent's declared
-    // parameter type is DBArticle, so has_audio (present at runtime via the
-    // row spread) is re-attached explicitly to keep it in the static type too.
-    const preparedArticles: PreparedArticle[] = await Promise.all(
-      articles.map(async (article) => ({
-        ...(await prepareArticleContent(article)),
-        has_audio: article.has_audio,
-      })),
+    const preparedArticles = await Promise.all(
+      articles.map((article) => prepareArticleContent(article)),
     );
     const articleIds = preparedArticles.map((article) => article.id);
     const [notesBySourceId, bookmarkedArticleIds] = userId
