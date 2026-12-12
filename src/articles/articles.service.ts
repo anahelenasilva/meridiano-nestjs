@@ -24,15 +24,10 @@ interface CountRow {
   count: number;
 }
 
-// Row shape for listArticles only: has_audio comes from an EXISTS
-// subquery, not a real articles column, so it stays out of the shared
-// ArticleRow used by every other query in this service.
 interface ArticleListDbRow extends ArticleRow {
   has_audio: boolean;
 }
 
-// Per-query read model: has_audio is derived (EXISTS against audio_files),
-// not a schema column, so it lives here rather than on DBArticle.
 export interface ArticleListRow extends DBArticle {
   has_audio: boolean;
 }
@@ -136,7 +131,6 @@ export class ArticlesService {
     );
   }
 
-  // Newest first so a partial run still fixes the current briefing window.
   async getArticlesToReembed(): Promise<
     Array<{ id: string; processed_content: string }>
   > {
@@ -233,16 +227,6 @@ export class ArticlesService {
     );
   }
 
-  /**
-   * Partial in-place metadata correction. Builds a dynamic SET clause over only
-   * the keys present in `patch`, so an omitted field is never written. Returns
-   * the updated row via `RETURNING`, or null when no article matches `id`.
-   *
-   * `categories` is stored JSON-stringified (matching the column format) and is
-   * de-duplicated here; `[]` persists as the string "[]" (non-null), which keeps
-   * a manual category edit from being re-picked by the auto-categorisation job
-   * (it selects only rows where `categories IS NULL`).
-   */
   async updateArticle(
     articleId: string,
     patch: UpdateArticlePatch,
@@ -292,11 +276,6 @@ export class ArticlesService {
     return row ? mapArticleRow(row) : null;
   }
 
-  /**
-   * Idempotent: COALESCE keeps the first archive timestamp, so a repeated POST
-   * does not re-stamp the article and reorder it in the Archive view.
-   * Resolves null when no row matched, which the controller turns into a 404.
-   */
   async archiveArticle(articleId: string): Promise<DBArticle | null> {
     return this.setArchivedAt(
       articleId,
@@ -310,8 +289,6 @@ export class ArticlesService {
 
   private async setArchivedAt(
     articleId: string,
-    // The literal union keeps this raw-SQL-interpolation surface closed to
-    // user input at compile time, not just by convention.
     valueExpression: 'COALESCE(archived_at, CURRENT_TIMESTAMP)' | 'NULL',
   ): Promise<DBArticle | null> {
     const db = this.databaseService.getDbConnection();
@@ -328,10 +305,6 @@ export class ArticlesService {
     return row ? mapArticleRow(row) : null;
   }
 
-  /**
-   * Articles for a Curated Briefing, in the order given. Archived Articles are
-   * included: the user picked these ids by hand.
-   */
   async getArticlesByIds(ids: string[]): Promise<DBArticle[]> {
     if (!ids || ids.length === 0) {
       return [];
@@ -354,11 +327,6 @@ export class ArticlesService {
     return rows.map(mapArticleRow);
   }
 
-  /**
-   * The Standard Briefing candidate pool. Vectors from two embedding models
-   * coexist until `pnpm reembed` runs after a model switch (ADR-0010), so the
-   * pool keeps only the most common dimension and warns about the rest.
-   */
   async getArticlesForBriefing(
     lookbackHours: number,
     feedProfile: FeedProfile,
@@ -399,8 +367,6 @@ export class ArticlesService {
       return candidates;
     }
 
-    // A tie goes to the dimension of the highest-impact article, since the
-    // Map keeps the query's insertion order.
     const [majority] = [...countByDimension].reduce((best, entry) => {
       const [, count] = entry;
       const [, bestCount] = best;
@@ -485,8 +451,10 @@ export class ArticlesService {
               }
             });
           }
-        } catch {
-          // Skip invalid JSON
+        } catch (error) {
+          this.logger.warn(
+            `Skipping unparseable categories JSON ${row.categories}: ${(error as Error).message}`,
+          );
         }
       }
     });
@@ -517,10 +485,6 @@ export class ArticlesService {
     return rows.map((row) => row.feed_source);
   }
 
-  /**
-   * One page of the list plus the total for the whole filter. Both queries
-   * compile from the same filter, so the total always describes the rows.
-   */
   async listArticles(
     filter: ArticleFilter,
     page: ArticlePage = {},
@@ -569,8 +533,7 @@ export class ArticlesService {
       ),
     ]);
 
-    // Postgres returns EXISTS as a real boolean (see youtube_channels.enabled
-    // for the same driver behavior on a plain boolean column), so no coercion.
+    // node-postgres parses EXISTS to a boolean: https://github.com/brianc/node-pg-types
     return {
       articles: rows.map((row) => ({
         ...mapArticleRow(row),
@@ -662,8 +625,6 @@ export class ArticlesService {
   async getYesterdayArticlesByProfile(): Promise<DBArticle[]> {
     const db = this.databaseService.getDbConnection();
 
-    // The window is the filter's own `yesterday` preset, so the News Digest and
-    // GET /api/articles?preset=yesterday cannot drift apart (issue #333).
     const { where, params } = compileArticleFilter({
       feedProfile: FeedProfile.TECHNOLOGY,
       preset: 'yesterday',

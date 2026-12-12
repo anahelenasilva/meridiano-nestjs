@@ -18,42 +18,52 @@ export interface ArticleRow {
   archived_at?: string | null;
 }
 
-const ARTICLE_COLUMN_NAMES = [
-  'id',
-  'url',
-  'title',
-  'published_date',
-  'feed_source',
-  'feed_profile',
-  'raw_content',
-  'processed_content',
-  'impact_rating',
-  'image_url',
-  'categories',
-  'custom_prompt',
-  'created_at',
-  'archived_at',
-] as const satisfies readonly (keyof ArticleRow)[];
+type ArticleColumn = Exclude<keyof ArticleRow, 'embedding'>;
 
-/**
- * Column list for every read that returns an Article, so a new column is added
- * once instead of at each call site. Missing one is a silent null field, not a
- * compiler error or a failing test. Pass `alias` for joined queries, such as
- * bookmarks' `a`.
- */
+const ARTICLE_COLUMNS: Record<ArticleColumn, true> = {
+  id: true,
+  url: true,
+  title: true,
+  published_date: true,
+  feed_source: true,
+  feed_profile: true,
+  raw_content: true,
+  processed_content: true,
+  impact_rating: true,
+  image_url: true,
+  categories: true,
+  custom_prompt: true,
+  created_at: true,
+  archived_at: true,
+};
+
+const ARTICLE_COLUMN_NAMES = Object.keys(ARTICLE_COLUMNS) as ArticleColumn[];
+
 export function articleColumns(alias?: string): string {
   const prefix = alias ? `${alias}.` : '';
   return ARTICLE_COLUMN_NAMES.map((column) => `${prefix}${column}`).join(', ');
 }
 
-/** Pairs with articleColumns(): every Article read maps its row through here. */
+function parseCategories(
+  categories: string,
+  row: ArticleRow,
+): ArticleCategory[] {
+  try {
+    return JSON.parse(categories) as ArticleCategory[];
+  } catch (error) {
+    throw new Error(
+      `Error parsing categories of article ${row.title} (${row.id}): ${(error as Error).message}`,
+    );
+  }
+}
+
 export function mapArticleRow(row: ArticleRow): DBArticle {
   return {
     ...row,
     published_date: new Date(row.published_date),
     created_at: new Date(row.created_at),
     categories: row.categories
-      ? (JSON.parse(row.categories) as ArticleCategory[])
+      ? parseCategories(row.categories, row)
       : undefined,
     archived_at: row.archived_at ? new Date(row.archived_at) : null,
   };

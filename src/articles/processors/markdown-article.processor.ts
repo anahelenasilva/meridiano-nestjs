@@ -19,11 +19,6 @@ import { ArticleIngestionService } from '../ingestion/article-ingestion.service'
 import { parseMarkdownArticle } from '../helpers/parse-markdown';
 import { MarkdownUploadFailureNotifier } from './markdown-upload-failure.notifier';
 
-/**
- * Bull worker for uploaded markdown: download from S3 -> parse -> ingest (which
- * runs ADR-0003 Article Source extraction before save) -> run the saved Article
- * through the {@link ArticleProcessingPipelineService}.
- */
 @Injectable()
 export class MarkdownArticleProcessor implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(MarkdownArticleProcessor.name);
