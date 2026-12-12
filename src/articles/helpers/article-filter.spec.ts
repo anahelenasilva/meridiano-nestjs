@@ -1,10 +1,6 @@
 import { compileArticleFilter } from './article-filter';
 
-// SQL behavior of each filter field runs against real Postgres in
-// test/article-filter.e2e-spec.ts. This spec pins the date math: which
-// Meridiano Day a preset lands on, and the instants that day compiles to.
 describe('compileArticleFilter preset windows', () => {
-  // 22:00 on 2026-10-25 in Sao Paulo, already 2026-10-26 in UTC.
   const lateEvening = new Date('2026-10-26T01:00:00Z');
 
   it.each([
@@ -57,9 +53,6 @@ describe('compileArticleFilter preset windows', () => {
     ]);
   });
 
-  // jest-global-setup pins TZ to America/Sao_Paulo, the one zone where the old
-  // host-local date math agreed with the digest. Issue #333 is the disagreement
-  // off that zone, so the regression guard has to leave it.
   describe('with the host in another zone', () => {
     const hostTimeZone = process.env.TZ;
 

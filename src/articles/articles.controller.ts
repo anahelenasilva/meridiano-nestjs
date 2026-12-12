@@ -235,13 +235,9 @@ export class ArticlesController {
   })
   @ApiValidationErrorResponse()
   async listArticles(
-    // Optional: the JWT path sets a user, the api-key path (CLI/ops) does not.
-    // Articles are global either way; `user?.id` only gates note attachment.
     @CurrentUser() user: AuthenticatedUser | undefined,
     @Query() input: ListArticlesRequestDto,
   ) {
-    // Taken off the DTO by its wire name and resolved here, so the snake_case
-    // key never reaches the query alongside the ArchiveScope it parses into.
     const { archive_scope, ...filter } = input;
     const scope = parseArchiveScope(archive_scope);
 
@@ -257,8 +253,8 @@ export class ArticlesController {
     });
   }
 
-  // Declared before @Get(':id') so the literal path is matched first and the
-  // ':id' handler does not swallow a request for /lean.
+  // Nest matches routes in declaration order, so this stays above @Get(':id'):
+  // https://docs.nestjs.com/controllers#route-parameters
   @Get('lean')
   @ApiKeyAllowed()
   @ApiOperation({
@@ -323,8 +319,6 @@ export class ArticlesController {
     return { success: true };
   }
 
-  // Archive is a state transition, not an editorial field, so it gets its own
-  // sub-resource rather than joining PATCH :id.
   @Post(':id/archive')
   @ApiOperation({
     summary: 'Archive an article so it leaves every article view',

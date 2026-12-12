@@ -27,7 +27,7 @@ export interface DBArticle {
   feed_source: string;
   raw_content: string;
   processed_content?: string | null;
-  embedding?: string | null; // JSON string
+  embedding?: string | null;
   impact_rating?: number | null;
   feed_profile: string;
   image_url?: string | null;
@@ -37,7 +37,6 @@ export interface DBArticle {
   archived_at?: Date | null;
 }
 
-/** A Standard Briefing candidate: its embedding parsed, one dimension across the pool. */
 export interface BriefingCandidate extends Omit<DBArticle, 'embedding'> {
   embedding: number[];
 }

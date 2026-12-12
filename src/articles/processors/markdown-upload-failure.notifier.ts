@@ -4,11 +4,6 @@ import { Job } from 'bullmq';
 import { ConfigService } from '../../config/config.service';
 import { ProcessMarkdownArticleJobData } from '../services/article-jobs.service';
 
-/**
- * Emails the article failure address once a markdown upload job has failed
- * for good. The markdown worker passes `notify` to `createWorker` as
- * `onTerminalFailure`, so it never rejects.
- */
 @Injectable()
 export class MarkdownUploadFailureNotifier {
   private readonly logger = new Logger(MarkdownUploadFailureNotifier.name);
