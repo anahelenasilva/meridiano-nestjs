@@ -33,8 +33,8 @@ name: Live Check After A Merge
 #   - The merge never went live. The Pi rolled it back, and the reason is in
 #     `journalctl -u meridiano-deploy` on the Pi, which no agent can read. The
 #     issue gets `live-check` only, for Ana.
-#   - The check itself broke (the site never answered, `git fetch` failed,
-#     an agent error, a timeout). Same: `live-check` only.
+#   - The check itself broke (the site never reported a commit, `git fetch`
+#     failed, an agent error, a timeout). Same: `live-check` only.
 #   - A failure has `kind: infra`: no change to this repo fixes it, such as
 #     the separately deployed frontend or the login rate limit. That issue
 #     gets `live-check` only.
@@ -310,9 +310,11 @@ jobs:
           # Opens a `live-check` issue, or comments on the open one that
           # carries the same key. The key is a hidden marker in the body, so a
           # failure the agent words differently next time still lands on one
-          # issue. $1 key, $2 title, $3 body file, $4 extra label or empty.
+          # issue. `>` in the key is written `%3E`, so a request that holds `-->`
+          # (one the shape check blocked) cannot end the marker early.
+          # $1 key, $2 title, $3 body file, $4 extra label or empty.
           file_issue() {
-            local marker="<!-- live-check: $1 -->" existing
+            local marker="<!-- live-check: ${1//>/%3E} -->" existing
             printf '\n%s\n' "$marker" >> "$3"
             existing="$(gh issue list --state open --label live-check --limit 100 --json number,body \
               | jq -r --arg m "$marker" '[.[] | select(.body | contains($m)) | .number][0] // empty')"
@@ -337,17 +339,17 @@ jobs:
           fi
 
           # Every other way the check job can end without a report: the site
-          # never answered (WAIT=2: the tailnet or the site is down), `git fetch`
-          # kept failing (WAIT=3: the runner could not tell whether the live
-          # commit holds the merge), the agent or a step broke, or GitHub
-          # dropped an output that held a secret
+          # never reported a commit (WAIT=2), `git fetch` kept failing (WAIT=3:
+          # the runner could not tell whether the live commit holds the merge),
+          # the agent or a step broke, or GitHub dropped an output that held a
+          # secret
           # (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idoutputs).
           if [ "$CHECK_RESULT" != success ] || [ -z "$REPORT" ]; then
             reason="the check job ended as $CHECK_RESULT"
-            [ "$WAIT" = 2 ] && reason="the site never answered \`GET /api/health\`, so the tailnet or the site is down"
+            [ "$WAIT" = 2 ] && reason="\`GET /api/health\` never reported a commit: the tailnet or the site is down, or the build recorded no commit"
             [ "$WAIT" = 3 ] && reason="\`git fetch origin main\` kept failing, so it could not tell whether the live commit holds ${SHA:0:12}"
             printf '%s\n' \
-              "The live check after $change did not finish: $reason. Nothing on the live site was checked." \
+              "The live check after $change did not finish: $reason." \
               "" \
               "Run: $RUN_URL" > "$RUNNER_TEMP/body.md"
             file_issue "broken" "The live check runs to the end again" "$RUNNER_TEMP/body.md" ""
@@ -357,9 +359,9 @@ jobs:
 
           printf '%s' "$REPORT" > "$RUNNER_TEMP/report.json"
           count="$(jq '.failures | length' "$RUNNER_TEMP/report.json")"
-          # Only the count: the summary is the agent's text, and this log is
-          # public.
-          verdict="$(jq -r .verdict "$RUNNER_TEMP/report.json")"
+          # Only the verdict, checked against its two values, and the count:
+          # the rest is the agent's text, and this log is public.
+          verdict="$(jq -r 'if .verdict == "pass" or .verdict == "fail" then .verdict else "invalid" end' "$RUNNER_TEMP/report.json")"
           echo "Verdict: $verdict, $count failures"
           if [ "$count" -eq 0 ]; then
             echo "outcome=pass" >> "$GITHUB_OUTPUT"
@@ -395,7 +397,8 @@ jobs:
           # One compact JSON line per failure, each read once. The list is
           # assigned first so `set -e` stops on a jq error, as in the change
           # step. The loop reads it on fd 3, which keeps the loop's stdin free
-          # for the commands inside it.
+          # for the commands inside it
+          # (https://www.gnu.org/software/bash/manual/html_node/Redirections.html).
           outcome=implement
           failures="$(jq -c '.failures[]' "$RUNNER_TEMP/report.json")"
           while IFS= read -r failure <&3; do
@@ -408,7 +411,9 @@ jobs:
             [ "$kind" = infra ] && issue_label=""
             [ "$issue_label" = agent:implement ] || outcome=ana
             jq -r --arg change "$change" --arg sha "${SHA:0:12}" --arg run "$RUN_URL" '
-              . as $f
+              # Agent text on one line with `<` escaped, so it can neither open an
+              # HTML comment that hides the rest nor add its own sections.
+              map_values(if type == "string" then gsub("[\r\n]+"; " ") | gsub("<"; "&lt;") else . end) as $f
               | "The live check after \($change) (commit \($sha)) found this on the live site.\n\n"
               + "- **Request:** \($f.request)\n"
               + "- **Expected:** \($f.expected)\n"

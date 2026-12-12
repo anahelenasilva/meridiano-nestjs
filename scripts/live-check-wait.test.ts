@@ -121,7 +121,7 @@ describe('scripts/live-check-wait.sh', () => {
     );
     assert.equal(
       lines.at(-1),
-      `live-check-wait: ${site?.url}/api/health never answered in 2s`,
+      `live-check-wait: ${site?.url}/api/health never reported a commit in 2s`,
     );
   });
 
@@ -135,7 +135,7 @@ describe('scripts/live-check-wait.sh', () => {
     assert.equal(result.status, 2);
     assert.equal(
       lastLine(result.stderr),
-      `live-check-wait: ${url}/api/health never answered in 2s`,
+      `live-check-wait: ${url}/api/health never reported a commit in 2s`,
     );
   });
 });

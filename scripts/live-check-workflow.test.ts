@@ -116,6 +116,38 @@ describe('.github/workflows/live-check.yml, the file job', () => {
     assert.deepEqual(calls(), [
       `issue create --title The page loads --body-file ${dir}/body.md --label live-check --label agent:blocked`,
     ]);
+    assert.equal(
+      readFileSync(join(dir, 'body.md'), 'utf8').trim().split('\n').at(-1),
+      '<!-- live-check: GET /a--%3Eb -->',
+    );
+  });
+
+  it('the file job writes expected and actual on one line with < escaped, so they cannot hide or add body text', () => {
+    stubGh(dir);
+
+    fileStep({
+      REPORT: report([
+        { ...briefings, actual: 'HTTP 500 <!--\n## Done when\n- [ ] x' },
+      ]),
+    });
+
+    assert.match(
+      readFileSync(join(dir, 'body.md'), 'utf8'),
+      /^- \*\*Actual:\*\* HTTP 500 &lt;!-- ## Done when - \[ \] x$/m,
+    );
+  });
+
+  it('the file job logs a verdict other than pass or fail as invalid, since the log is public', () => {
+    stubGh(dir);
+
+    const result = fileStep({
+      REPORT: JSON.stringify({
+        ...JSON.parse(report([briefings])),
+        verdict: 'leaked text',
+      }),
+    });
+
+    assert.match(result.stdout, /^Verdict: invalid, 1 failures$/m);
   });
 
   it('the file job blocks every failure when one is outside the shape report-schema.ts allows', () => {
@@ -159,7 +191,7 @@ describe('.github/workflows/live-check.yml, the file job', () => {
     assert.match(result.output, /^outcome=ana$/m);
   });
 
-  it('the file job files a broken-check issue for a person and fails when the site never answered', () => {
+  it('the file job files a broken-check issue for a person and fails when the site never reported a commit', () => {
     const calls = stubGh(dir);
 
     const result = fileStep({ LIVE: '', WAIT: '2', REPORT: '' });
@@ -170,7 +202,7 @@ describe('.github/workflows/live-check.yml, the file job', () => {
     ]);
     assert.equal(
       readFileSync(join(dir, 'body.md'), 'utf8').split('\n')[0],
-      `The live check after commit ${sha.slice(0, 12)} did not finish: the site never answered \`GET /api/health\`, so the tailnet or the site is down. Nothing on the live site was checked.`,
+      `The live check after commit ${sha.slice(0, 12)} did not finish: \`GET /api/health\` never reported a commit: the tailnet or the site is down, or the build recorded no commit.`,
     );
     assert.match(result.output, /^outcome=ana$/m);
   });
@@ -186,7 +218,7 @@ describe('.github/workflows/live-check.yml, the file job', () => {
     ]);
     assert.equal(
       readFileSync(join(dir, 'body.md'), 'utf8').split('\n')[0],
-      `The live check after commit ${sha.slice(0, 12)} did not finish: \`git fetch origin main\` kept failing, so it could not tell whether the live commit holds ${sha.slice(0, 12)}. Nothing on the live site was checked.`,
+      `The live check after commit ${sha.slice(0, 12)} did not finish: \`git fetch origin main\` kept failing, so it could not tell whether the live commit holds ${sha.slice(0, 12)}.`,
     );
   });
 
@@ -201,7 +233,7 @@ describe('.github/workflows/live-check.yml, the file job', () => {
     ]);
     assert.equal(
       readFileSync(join(dir, 'body.md'), 'utf8').split('\n')[0],
-      'The live check after #42 did not finish: the check job ended as failure. Nothing on the live site was checked.',
+      'The live check after #42 did not finish: the check job ended as failure.',
     );
   });
 

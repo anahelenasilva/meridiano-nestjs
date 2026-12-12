@@ -54,7 +54,11 @@ export const runStep = (
     },
     encoding: 'utf8',
   });
-  return { status: result.status, output: readFileSync(output, 'utf8') };
+  return {
+    status: result.status,
+    output: readFileSync(output, 'utf8'),
+    stdout: result.stdout,
+  };
 };
 
 // A stand-in for scripts/<name> that prints `stdout` and exits `code`.

@@ -8,11 +8,12 @@
 # older one is never live on its own: a live commit that has <sha> as an
 # ancestor counts. Polls GET /api/health every LIVE_CHECK_POLL_SECONDS (30) for
 # at most LIVE_CHECK_WAIT_SECONDS (1200). Prints the live commit and exits 0. It
-# exits 1 at the limit when the site answered with an older commit (the deploy
-# failed and the Pi rolled back, deploy/deploy.sh), exits 2 when the site
-# never answered at all (the tailnet or the site is down, not the deploy), or
-# exits 3 when the last live commit was unknown here and `git fetch` failed, so
-# whether it holds <sha> cannot be told (a CI problem, not the deploy).
+# exits 1 at the limit when the site answered with a commit that does not hold
+# <sha> (the deploy failed and the Pi rolled back, deploy/deploy.sh), exits 2
+# when the site never reported a commit (the tailnet or the site is down, or
+# the build recorded none, not the deploy), or exits 3 when the last live
+# commit was unknown here and `git fetch` failed, so whether it holds <sha>
+# cannot be told (a CI problem, not the deploy).
 set -euo pipefail
 
 sha="${1:?usage: live-check-wait.sh <sha> <base-url>}"
@@ -47,7 +48,7 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
 done
 
 if [ -z "$last" ]; then
-  echo "live-check-wait: $base_url/api/health never answered in ${limit}s" >&2
+  echo "live-check-wait: $base_url/api/health never reported a commit in ${limit}s" >&2
   exit 2
 fi
 if [ -n "$fetch_failed" ]; then
