@@ -126,20 +126,25 @@ jq -r "$filter" '${data}'/"$file"
     chmodSync(join(dir, 'bin', 'gh'), 0o755);
   };
 
-  // The change step after a push from `before` to `head`, in `dir`, with
-  // `stub` standing in for `gh`.
+  // Runs the change step on a push from `before` to `head`, in `dir`, with
+  // the `gh` already in `dir`/bin.
+  const runChangeStep = (before: string, head: string) =>
+    runStep(dir, 'Read the change', {
+      PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
+      GH_REPO: 'o/r',
+      BEFORE: before,
+      SHA: head,
+    });
+
+  // The change step after a push from `before` to `head`, with `stub`
+  // standing in for `gh`, and the files it wrote.
   const changeStep = (
     before: string,
     head: string,
     stub: () => unknown = () => stubGh(dir),
   ) => {
     stub();
-    const result = runStep(dir, 'Read the change', {
-      PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
-      GH_REPO: 'o/r',
-      BEFORE: before,
-      SHA: head,
-    });
+    const result = runChangeStep(before, head);
     assert.equal(result.status, 0);
     return {
       output: result.output,
@@ -213,12 +218,7 @@ jq -r "$filter" '${data}'/"$file"
     const { base, head } = pushRepo();
     stubGhPr(head, [], 'closingIssuesReferences');
 
-    const result = runStep(dir, 'Read the change', {
-      PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
-      GH_REPO: 'o/r',
-      BEFORE: base,
-      SHA: head,
-    });
+    const result = runChangeStep(base, head);
 
     assert.notEqual(result.status, 0);
     assert.doesNotMatch(result.output, /^loop=/m);
@@ -234,12 +234,7 @@ jq -r "$filter" '${data}'/"$file"
     );
     chmodSync(join(dir, 'bin', 'git'), 0o755);
 
-    const result = runStep(dir, 'Read the change', {
-      PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
-      GH_REPO: 'o/r',
-      BEFORE: base,
-      SHA: head,
-    });
+    const result = runChangeStep(base, head);
 
     assert.notEqual(result.status, 0);
     assert.doesNotMatch(result.output, /^loop=/m);
