@@ -84,7 +84,8 @@ describe('.github/workflows/live-check.yml, the check job', () => {
   // `issues`.
   // It answers each call from the JSON GitHub would send and applies the
   // call's --jq, so the step's own filters run. A call whose arguments
-  // contain `failing` exits 1, as gh does when GitHub errors.
+  // contain `failing` exits 1, as gh does when a command fails
+  // (https://cli.github.com/manual/gh_help_exit-codes).
   const stubGhPr = (
     head: string,
     issues: { number: number; labels: string[]; body: string }[],

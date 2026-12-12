@@ -72,8 +72,8 @@ export const stubScript = (
 
 // A stand-in for `gh`, in `dir`/bin, that answers `issue list` with
 // `openIssues` and logs each `issue create` and `issue comment` it gets, one
-// line each. With `labelFails`, `label create` exits 1, as gh does on a bad
-// token.
+// line each. With `labelFails`, `label create` exits 1, as gh does when a
+// command fails (https://cli.github.com/manual/gh_help_exit-codes).
 export const stubGh = (
   dir: string,
   openIssues: { number: number; body: string }[] = [],
