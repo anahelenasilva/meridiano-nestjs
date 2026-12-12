@@ -33,9 +33,10 @@ write_report() {
 
 # attach.sh exits 1 when GET /api/health gives no answer. Under `set -e` that
 # would end this script with no report, and the file job would file a broken
-# check instead of the failure.
+# check instead of the failure. A site or tailnet that is down is infra, as
+# when live-check-wait.sh never gets a commit, so it goes to a person.
 if ! attach_out="$("$helpers/attach.sh" "$base_url")"; then
-  fail "The live site's API answers GET /api/health again" "GET /api/health" "200" "no answer"
+  fail "The live site's API answers GET /api/health again" "GET /api/health" "200" "no answer" infra
   write_report "Smoke check: GET /api/health gave no answer, so nothing else was checked."
   exit 1
 fi

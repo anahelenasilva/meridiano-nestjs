@@ -173,7 +173,7 @@ describe('scripts/live-check-smoke.sh', () => {
     ]);
   });
 
-  it('files the health route and still writes the report when GET /api/health gives no answer', async () => {
+  it('files the health route as infra, for a person, and still writes the report when GET /api/health gives no answer', async () => {
     site = await liveSite((request) =>
       request === 'GET /api/health' ? { status: 0 } : undefined,
     );
@@ -196,6 +196,7 @@ describe('scripts/live-check-smoke.sh', () => {
           request: 'GET /api/health',
           expected: '200',
           actual: 'no answer',
+          kind: 'infra',
         },
       ],
     });
