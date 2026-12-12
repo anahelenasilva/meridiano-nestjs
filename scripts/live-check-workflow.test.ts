@@ -122,6 +122,20 @@ describe('.github/workflows/live-check.yml, the file job', () => {
     );
   });
 
+  it('the file job blocks a request holding < or a backtick, which a valid URL never holds raw', () => {
+    const calls = stubGh(dir);
+
+    fileStep({
+      REPORT: report([
+        failure('The page loads', 'GET /a<b'),
+        failure('The page loads', 'GET /a`b'),
+      ]),
+    });
+
+    const blocked = `issue create --title The page loads --body-file ${dir}/body.md --label live-check --label agent:blocked`;
+    assert.deepEqual(calls(), [blocked, blocked]);
+  });
+
   it('the file job writes expected and actual on one line with < escaped, so they cannot hide or add body text', () => {
     stubGh(dir);
 
@@ -293,6 +307,8 @@ describe('.github/workflows/live-check.yml, the file job', () => {
       { ...ok, request: 'GET /api/a\u0085b' },
       { ...ok, request: 'GET /api/a-->b' },
       { ...ok, request: 'GET /api/a--b' },
+      { ...ok, request: 'GET /api/a<b' },
+      { ...ok, request: 'GET /api/a`b' },
       { ...ok, title: 'x'.repeat(120) },
       { ...ok, title: 'x'.repeat(121) },
       { ...ok, title: '' },

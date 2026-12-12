@@ -311,7 +311,8 @@ jobs:
           # carries the same key. The key is a hidden marker in the body, so a
           # failure the agent words differently next time still lands on one
           # issue. `>` in the key is written `%3E`, so a request that holds `-->`
-          # (one the shape check blocked) cannot end the marker early.
+          # (one the shape check blocked) cannot end the marker early
+          # (https://html.spec.whatwg.org/multipage/syntax.html#comments).
           # $1 key, $2 title, $3 body file, $4 extra label or empty.
           file_issue() {
             local marker="<!-- live-check: ${1//>/%3E} -->" existing
@@ -386,7 +387,7 @@ jobs:
                 ((keys - ["kind"]) == ["actual", "expected", "request", "title"])
                 and (.kind == null or .kind == "infra")
                 and all(.[]; type == "string")
-                and (.request | test("\\A((GET|POST|PUT|PATCH|DELETE|HEAD) |page )/[!-=?-~]*\\z"))
+                and (.request | test("\\A((GET|POST|PUT|PATCH|DELETE|HEAD) |page )/[!-;=?-_a-~]*\\z"))
                 and (.title | units) >= 1 and (.title | units) <= 120
                 and (.expected | units) >= 1 and (.expected | units) <= 500
                 and (.actual | units) >= 1 and (.actual | units) <= 500)' "$RUNNER_TEMP/report.json" >/dev/null; then
@@ -412,7 +413,9 @@ jobs:
             [ "$issue_label" = agent:implement ] || outcome=ana
             jq -r --arg change "$change" --arg sha "${SHA:0:12}" --arg run "$RUN_URL" '
               # Agent text on one line with `<` escaped, so it can neither open an
-              # HTML comment that hides the rest nor add its own sections.
+              # HTML comment that hides the rest
+              # (https://html.spec.whatwg.org/multipage/syntax.html#comments)
+              # nor add its own sections.
               map_values(if type == "string" then gsub("[\r\n]+"; " ") | gsub("<"; "&lt;") else . end) as $f
               | "The live check after \($change) (commit \($sha)) found this on the live site.\n\n"
               + "- **Request:** \($f.request)\n"

@@ -77,10 +77,10 @@ every piece of data the site returned (titles, text, names, counts, ids) out.
    each skip with its reason, and whether you opened the frontend. Each
    failure becomes a public issue the implementer builds from. Its `request`
    is the method and the percent-encoded path (`GET /api/briefings`) or
-   `page /briefings`: the report takes only printable ASCII with no space and
-   no `>` there. Its `actual` is the status and the error message, with no
-   response data. Set `kind` to `infra` when no change to this repository can fix the failure:
-   the frontend's own code or deploy, a rate limit, the network. A person
+   `page /briefings`: the report takes only printable ASCII there, with no
+   space, `<`, `>` or backtick. Its `actual` is the status and the error
+   message, with no response data. Set `kind` to `infra` when no change to
+   this repository can fix the failure: the frontend's own code or deploy, a rate limit, the network. A person
    picks those up instead of the implementer.
 
 Leave the repository's files as they are: this run checks, it changes nothing.

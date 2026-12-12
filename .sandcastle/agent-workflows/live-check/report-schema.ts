@@ -34,11 +34,17 @@ export const liveCheckReportSchema = z
             .min(1)
             // Printable ASCII after the slash, not \S, so this regex and the
             // file job's jq check in live-check.yml need no shared definition
-            // of whitespace to accept the same requests. No `>`: the file job
-            // puts the request in an HTML comment, which `-->` would end.
-            .regex(/^(?:(?:GET|POST|PUT|PATCH|DELETE|HEAD) |page )\/[!-=?-~]*$/)
+            // of whitespace to accept the same requests. No `<`, `>` or
+            // backtick, which a valid URL never holds raw
+            // (https://www.rfc-editor.org/rfc/rfc3986#section-2): the file job
+            // puts the request in an HTML comment, which `-->` ends
+            // (https://html.spec.whatwg.org/multipage/syntax.html#comments),
+            // and in markdown code spans.
+            .regex(
+              /^(?:(?:GET|POST|PUT|PATCH|DELETE|HEAD) |page )\/[!-;=?-_a-~]*$/,
+            )
             .describe(
-              'The method and the percent-encoded path (`GET /api/briefings`), or `page <path>` for a browser page (`page /briefings`). Write `>` as `%3E`.',
+              'The method and the percent-encoded path (`GET /api/briefings`), or `page <path>` for a browser page (`page /briefings`). Write `<`, `>` and the backtick percent-encoded.',
             ),
           expected: z
             .string()
