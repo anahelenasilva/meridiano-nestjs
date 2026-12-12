@@ -1,4 +1,10 @@
-import { DatabaseService, execute, queryAll, SqlParams } from '@libs/database';
+import {
+  DatabaseConnection,
+  DatabaseService,
+  execute,
+  queryAll,
+  SqlParams,
+} from '@libs/database';
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { Category, CategoryRow, mapCategoryRow } from '../categories/category';
 
@@ -8,6 +14,8 @@ export class ChannelCategoriesService {
 
   async getCategoriesForChannel(channelId: string): Promise<Category[]> {
     const rows = await this.loadRows<CategoryRow>(
+      this.databaseService.getDbConnection(),
+      `channel ${channelId}`,
       `
         SELECT c.id, c.name, c.color, c.created_at, c.updated_at
         FROM channel_categories cc
@@ -29,6 +37,8 @@ export class ChannelCategoriesService {
     }
 
     const rows = await this.loadRows<CategoryRow & { channel_id: string }>(
+      this.databaseService.getDbConnection(),
+      `${channelIds.length} channels`,
       `
         SELECT cc.channel_id, c.id, c.name, c.color, c.created_at, c.updated_at
         FROM channel_categories cc
@@ -49,33 +59,48 @@ export class ChannelCategoriesService {
     return byChannel;
   }
 
-  // Replace-the-whole-set: diffs the submitted ids against the channel's
-  // current assignments so the result is exactly what was submitted. Runs as
-  // separate, non-transactional queries (DatabaseConnection has no
-  // begin/commit) — matches this codebase's existing multi-step-write
-  // convention (e.g. createChannel's insert-then-select), not a new gap.
   async replaceChannelCategories(
     channelId: string,
     categoryIds: string[],
   ): Promise<void> {
-    const currentIds = await this.getCurrentCategoryIds(channelId);
-    const currentSet = new Set(currentIds);
-    const nextSet = new Set(categoryIds);
+    await this.databaseService
+      .transaction(async (db) => {
+        const currentIds = await this.getCurrentCategoryIds(db, channelId);
+        const currentSet = new Set(currentIds);
+        const nextSet = new Set(categoryIds);
 
-    const toRemove = currentIds.filter((id) => !nextSet.has(id));
-    const toAdd = categoryIds.filter((id) => !currentSet.has(id));
+        const toRemove = currentIds.filter((id) => !nextSet.has(id));
+        const toAdd = categoryIds.filter((id) => !currentSet.has(id));
 
-    if (toRemove.length > 0) {
-      await this.removeAssignments(channelId, toRemove);
-    }
+        if (toRemove.length > 0) {
+          await this.removeAssignments(db, channelId, toRemove);
+        }
 
-    if (toAdd.length > 0) {
-      await this.addAssignments(channelId, toAdd);
-    }
+        if (toAdd.length > 0) {
+          await this.addAssignments(db, channelId, toAdd);
+        }
+      })
+      .catch((err: unknown) => {
+        if (err instanceof InternalServerErrorException) {
+          throw err;
+        }
+        console.error(
+          `Error replacing categories of channel ${channelId}:`,
+          err,
+        );
+        throw new InternalServerErrorException(
+          'Failed to update channel categories',
+        );
+      });
   }
 
-  private async getCurrentCategoryIds(channelId: string): Promise<string[]> {
+  private async getCurrentCategoryIds(
+    db: DatabaseConnection,
+    channelId: string,
+  ): Promise<string[]> {
     const rows = await this.loadRows<{ category_id: string }>(
+      db,
+      `channel ${channelId}`,
       'SELECT category_id FROM channel_categories WHERE channel_id = ?',
       [channelId],
     );
@@ -84,16 +109,20 @@ export class ChannelCategoriesService {
   }
 
   private async removeAssignments(
+    db: DatabaseConnection,
     channelId: string,
     categoryIds: string[],
   ): Promise<void> {
     await this.writeAssignments(
+      db,
+      channelId,
       'DELETE FROM channel_categories WHERE channel_id = ? AND category_id = ANY(?)',
       [channelId, categoryIds],
     );
   }
 
   private async addAssignments(
+    db: DatabaseConnection,
     channelId: string,
     categoryIds: string[],
   ): Promise<void> {
@@ -101,6 +130,8 @@ export class ChannelCategoriesService {
     const params = categoryIds.flatMap((categoryId) => [channelId, categoryId]);
 
     await this.writeAssignments(
+      db,
+      channelId,
       `
         INSERT INTO channel_categories (channel_id, category_id)
         VALUES ${placeholders}
@@ -110,11 +141,16 @@ export class ChannelCategoriesService {
     );
   }
 
-  private async loadRows<T>(sql: string, params: SqlParams): Promise<T[]> {
-    const db = this.databaseService.getDbConnection();
+  private async loadRows<T>(
+    db: DatabaseConnection,
+    subject: string,
+    sql: string,
+    params: SqlParams,
+  ): Promise<T[]> {
     try {
       return await queryAll<T>(db, sql, params);
-    } catch {
+    } catch (err) {
+      console.error(`Error loading categories of ${subject}:`, err);
       throw new InternalServerErrorException(
         'Failed to load channel categories',
       );
@@ -122,13 +158,15 @@ export class ChannelCategoriesService {
   }
 
   private async writeAssignments(
+    db: DatabaseConnection,
+    channelId: string,
     sql: string,
     params: SqlParams,
   ): Promise<void> {
-    const db = this.databaseService.getDbConnection();
     try {
       await execute(db, sql, params);
-    } catch {
+    } catch (err) {
+      console.error(`Error writing categories of channel ${channelId}:`, err);
       throw new InternalServerErrorException(
         'Failed to update channel categories',
       );

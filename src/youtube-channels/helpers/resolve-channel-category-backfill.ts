@@ -1,27 +1,10 @@
-/**
- * Backfill resolver for seed-time channel -> starter-category associations.
- *
- * The explicit mapping is keyed by the external YouTube channel id (not the
- * internal UUID), since that is the only stable identifier available ahead of
- * time. A mapped channel absent from the local `youtube_channels` table is
- * skipped rather than erroring, so the same migration works unmodified across
- * environments that only have a subset of the known channels. An unmatched
- * category name is different: the starter categories are seeded by an earlier
- * migration and always exist, so a mismatch means a typo in this file's own
- * mapping, not an environment difference. That is reported back rather than
- * silently dropped, mirroring `resolveChannelIds`'s orphan-reporting.
- */
-
 export interface ChannelCategoryMapping {
-  /** External YouTube channel id (youtube_channels.channel_id). */
   channelId: string;
   categoryNames: string[];
 }
 
 export interface ChannelRow {
-  /** Internal channel UUID (youtube_channels.id). */
   id: string;
-  /** External YouTube channel id (youtube_channels.channel_id). */
   channelId: string;
 }
 
@@ -31,14 +14,12 @@ export interface CategoryRow {
 }
 
 export interface ChannelCategoryPair {
-  /** Internal channel UUID. */
   channelId: string;
   categoryId: string;
 }
 
 export interface ChannelCategoryBackfillResolution {
   pairs: ChannelCategoryPair[];
-  /** Category names in the mapping that matched no known category. */
   unmatchedCategoryNames: string[];
 }
 

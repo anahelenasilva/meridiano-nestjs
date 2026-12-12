@@ -43,8 +43,6 @@ class ShortIdPipe implements PipeTransform<string, string> {
   }
 }
 
-// Hermes calls every route with the Meridiano API key: it polls for pending
-// articles, saves each classification, and records Ana's typed approval.
 @Controller('api/article-actions')
 @ApiAuthErrorResponse()
 export class ArticleActionsController {
