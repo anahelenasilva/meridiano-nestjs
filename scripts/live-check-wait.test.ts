@@ -89,12 +89,12 @@ describe('scripts/live-check-wait.sh', () => {
     );
   });
 
-  it('exits 1 when the site runs a commit this checkout cannot fetch', async () => {
+  it('exits 3 when the site runs a commit this checkout cannot fetch', async () => {
     const unknown = 'f'.repeat(40);
 
     const result = await wait(merged, await serving(unknown));
 
-    assert.equal(result.status, 1);
+    assert.equal(result.status, 3);
     // The throwaway repo has no origin, so the fetch fails.
     assert.ok(
       result.stderr
@@ -106,7 +106,7 @@ describe('scripts/live-check-wait.sh', () => {
     );
     assert.equal(
       lastLine(result.stderr),
-      `live-check-wait: commit ${merged} was not live after 2s; the site last ran '${unknown}'`,
+      `live-check-wait: git fetch origin main kept failing for 2s, so it is unknown whether '${unknown}' holds commit ${merged}`,
     );
   });
 

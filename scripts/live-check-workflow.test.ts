@@ -162,6 +162,21 @@ describe('.github/workflows/live-check.yml, the file job', () => {
     assert.match(result.output, /^outcome=ana$/m);
   });
 
+  it('the file job files a broken-check issue, not a deploy issue, when git fetch kept failing', () => {
+    const calls = stubGh(dir);
+
+    const result = fileStep({ LIVE: '', WAIT: '3', REPORT: '' });
+
+    assert.equal(result.status, 1);
+    assert.deepEqual(calls(), [
+      `issue create --title The live check runs to the end again --body-file ${dir}/body.md --label live-check`,
+    ]);
+    assert.equal(
+      readFileSync(join(dir, 'body.md'), 'utf8').split('\n')[0],
+      `The live check after commit ${sha.slice(0, 12)} did not finish: \`git fetch origin main\` kept failing, so it could not tell whether the live commit holds ${sha.slice(0, 12)}. Nothing on the live site was checked.`,
+    );
+  });
+
   it('the file job files a broken-check issue naming the check result when the check job failed', () => {
     const calls = stubGh(dir);
 

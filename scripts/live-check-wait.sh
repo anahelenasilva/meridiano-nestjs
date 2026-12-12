@@ -9,8 +9,10 @@
 # ancestor counts. Polls GET /api/health every LIVE_CHECK_POLL_SECONDS (30) for
 # at most LIVE_CHECK_WAIT_SECONDS (1200). Prints the live commit and exits 0. It
 # exits 1 at the limit when the site answered with an older commit (the deploy
-# failed and the Pi rolled back, deploy/deploy.sh), or exits 2 when the site
-# never answered at all (the tailnet or the site is down, not the deploy).
+# failed and the Pi rolled back, deploy/deploy.sh), exits 2 when the site
+# never answered at all (the tailnet or the site is down, not the deploy), or
+# exits 3 when the last live commit was unknown here and `git fetch` failed, so
+# whether it holds <sha> cannot be told (a CI problem, not the deploy).
 set -euo pipefail
 
 sha="${1:?usage: live-check-wait.sh <sha> <base-url>}"
@@ -23,15 +25,18 @@ contains_sha() {
   local live="$1"
   [ "$live" = "$sha" ] && return 0
   git cat-file -e "$live^{commit}" 2>/dev/null || git fetch --quiet origin main ||
-    { echo "live-check-wait: git fetch origin main failed, so commit $live is unknown" >&2; return 1; }
+    { echo "live-check-wait: git fetch origin main failed, so commit $live is unknown" >&2; fetch_failed=1; return 1; }
   git merge-base --is-ancestor "$sha" "$live" 2>/dev/null
 }
 
 last=''
+# Set by contains_sha when the fetch for the last live commit failed.
+fetch_failed=''
 while [ "$(date +%s)" -lt "$deadline" ]; do
   live="$(curl -fsS --max-time 10 "$base_url/api/health" 2>/dev/null | jq -r '.commit // empty' 2>/dev/null || true)"
   if [ -n "$live" ]; then
     last="$live"
+    fetch_failed=''
     if contains_sha "$live"; then
       echo "$live"
       exit 0
@@ -44,6 +49,10 @@ done
 if [ -z "$last" ]; then
   echo "live-check-wait: $base_url/api/health never answered in ${limit}s" >&2
   exit 2
+fi
+if [ -n "$fetch_failed" ]; then
+  echo "live-check-wait: git fetch origin main kept failing for ${limit}s, so it is unknown whether '$last' holds commit $sha" >&2
+  exit 3
 fi
 echo "live-check-wait: commit $sha was not live after ${limit}s; the site last ran '$last'" >&2
 exit 1

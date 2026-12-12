@@ -33,8 +33,8 @@ name: Live Check After A Merge
 #   - The merge never went live. The Pi rolled it back, and the reason is in
 #     `journalctl -u meridiano-deploy` on the Pi, which no agent can read. The
 #     issue gets `live-check` only, for Ana.
-#   - The check itself broke (the site never answered, an agent error, a
-#     timeout). Same: `live-check` only.
+#   - The check itself broke (the site never answered, `git fetch` failed,
+#     an agent error, a timeout). Same: `live-check` only.
 #   - A failure has `kind: infra`: no change to this repo fixes it, such as
 #     the separately deployed frontend or the login rate limit. That issue
 #     gets `live-check` only.
@@ -185,7 +185,7 @@ jobs:
       - name: Wait for the deploy
         id: wait
         # `code` is scripts/live-check-wait.sh's exit code. The script's header
-        # says what 1 and 2 mean.
+        # says what 1, 2 and 3 mean.
         # An unconfigured `run:` step is `bash -e`, so `|| code=$?` keeps a
         # nonzero exit from ending the step before it writes its outputs
         # (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#defaultsrunshell).
@@ -337,12 +337,15 @@ jobs:
           fi
 
           # Every other way the check job can end without a report: the site
-          # never answered (WAIT=2: the tailnet or the site is down), the
-          # agent or a step broke, or GitHub dropped an output that held a
-          # secret (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idoutputs).
+          # never answered (WAIT=2: the tailnet or the site is down), `git fetch`
+          # kept failing (WAIT=3: the runner could not tell whether the live
+          # commit holds the merge), the agent or a step broke, or GitHub
+          # dropped an output that held a secret
+          # (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idoutputs).
           if [ "$CHECK_RESULT" != success ] || [ -z "$REPORT" ]; then
             reason="the check job ended as $CHECK_RESULT"
             [ "$WAIT" = 2 ] && reason="the site never answered \`GET /api/health\`, so the tailnet or the site is down"
+            [ "$WAIT" = 3 ] && reason="\`git fetch origin main\` kept failing, so it could not tell whether the live commit holds ${SHA:0:12}"
             printf '%s\n' \
               "The live check after $change did not finish: $reason. Nothing on the live site was checked." \
               "" \
