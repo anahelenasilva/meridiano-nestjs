@@ -93,6 +93,24 @@ describe('.github/workflows/live-check.yml, the file job', () => {
     assert.match(result.output, /^outcome=pass$/m);
   });
 
+  it('the file job files a broken-check issue when the verdict is fail but the report lists no failures', () => {
+    const calls = stubGh(dir);
+
+    const result = fileStep({
+      REPORT: JSON.stringify({ ...JSON.parse(report([])), verdict: 'fail' }),
+    });
+
+    assert.equal(result.status, 1);
+    assert.deepEqual(calls(), [
+      `issue create --title The live check runs to the end again --body-file ${dir}/body.md --label live-check`,
+    ]);
+    assert.equal(
+      readFileSync(join(dir, 'body.md'), 'utf8').split('\n')[0],
+      `The live check after commit ${sha.slice(0, 12)} did not finish: the report's verdict is fail but it lists no failures.`,
+    );
+    assert.match(result.output, /^outcome=ana$/m);
+  });
+
   it('the file job blocks a failure after a merge that fixed a live-check issue, so a fix cannot loop', () => {
     const calls = stubGh(dir);
 

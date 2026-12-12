@@ -34,9 +34,11 @@ name: Live Check After A Merge
 #     `journalctl -u meridiano-deploy` on the Pi, which no agent can read. The
 #     issue gets `live-check` only, for Ana.
 #   - The check itself broke (the site never reported a commit, `git fetch`
-#     failed, an agent error, a timeout). Same: `live-check` only.
+#     failed, an agent error, a timeout, a verdict other than pass with no
+#     failures). Same: `live-check` only.
 #   - A failure has `kind: infra`: no change to this repo fixes it, such as
-#     the separately deployed frontend or the login rate limit. That issue
+#     the separately deployed frontend, the login rate limit, or a login the
+#     API refused with 401 (most likely a wrong secret). That issue
 #     gets `live-check` only.
 #   - The merged PR closed an issue that a live check filed. A failure then
 #     gets `agent:blocked` instead of `agent:implement`, so a fix that does not
@@ -345,17 +347,23 @@ jobs:
           # the agent or a step broke, or GitHub dropped an output that held a
           # secret
           # (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idoutputs).
-          if [ "$CHECK_RESULT" != success ] || [ -z "$REPORT" ]; then
-            reason="the check job ended as $CHECK_RESULT"
-            [ "$WAIT" = 2 ] && reason="\`GET /api/health\` never reported a commit: the tailnet or the site is down, or the build recorded no commit"
-            [ "$WAIT" = 3 ] && reason="\`git fetch origin main\` kept failing, so it could not tell whether the live commit holds ${SHA:0:12}"
+          # Files the broken-check issue for a person and fails the step. $1 is
+          # why the check did not finish.
+          file_broken() {
             printf '%s\n' \
-              "The live check after $change did not finish: $reason." \
+              "The live check after $change did not finish: $1." \
               "" \
               "Run: $RUN_URL" > "$RUNNER_TEMP/body.md"
             file_issue "broken" "The live check runs to the end again" "$RUNNER_TEMP/body.md" ""
             echo "outcome=ana" >> "$GITHUB_OUTPUT"
             exit 1
+          }
+
+          if [ "$CHECK_RESULT" != success ] || [ -z "$REPORT" ]; then
+            reason="the check job ended as $CHECK_RESULT"
+            [ "$WAIT" = 2 ] && reason="\`GET /api/health\` never reported a commit: the tailnet or the site is down, or the build recorded no commit"
+            [ "$WAIT" = 3 ] && reason="\`git fetch origin main\` kept failing, so it could not tell whether the live commit holds ${SHA:0:12}"
+            file_broken "$reason"
           fi
 
           printf '%s' "$REPORT" > "$RUNNER_TEMP/report.json"
@@ -365,6 +373,9 @@ jobs:
           verdict="$(jq -r 'if .verdict == "pass" or .verdict == "fail" then .verdict else "invalid" end' "$RUNNER_TEMP/report.json")"
           echo "Verdict: $verdict, $count failures"
           if [ "$count" -eq 0 ]; then
+            # A verdict other than pass with nothing to file means the report
+            # is wrong, so it is not counted as a pass.
+            [ "$verdict" = pass ] || file_broken "the report's verdict is $verdict but it lists no failures"
             echo "outcome=pass" >> "$GITHUB_OUTPUT"
             exit 0
           fi
