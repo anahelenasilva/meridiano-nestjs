@@ -52,6 +52,7 @@ if (!text || text.trim().length === 0) { ... }
 
 ## Removing Code
 - Removing a code path also removes the types, union members and fields only that path produced. Example: PR #465 removed the polling mode from `AudioJobService.enqueueAudioJob`, and its first draft left `'completed' | 'failed'` in `JobInfo.status`.
+- Deleting a test for removed code keeps each assertion it made about code that stays: move it into a test of the kept code. Example: PR #512 deleted the `getChannelVideos` test that alone pinned the `lang` and `location` `YouTubeService.getClient` passes to Innertube.
 
 ## Single Source of Truth
 - A config, script or doc that needs a list another file owns (ignore patterns, tsconfig paths, script names, folder sets) reads it from that file at run time or links to it.
