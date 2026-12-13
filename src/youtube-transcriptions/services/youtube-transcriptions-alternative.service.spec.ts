@@ -113,7 +113,7 @@ describe('YoutubeTranscriptionsAlternativeService', () => {
     ['https://www.youtube.com/watch?v=BZxHviFY_YY&t=10', 'BZxHviFY_YY'],
     ['https://youtu.be/BZxHviFY_YY', 'BZxHviFY_YY'],
     ['  BZxHviFY_YY  ', 'BZxHviFY_YY'],
-  ])('fetches the video id out of %p', async (input, id) => {
+  ])('passes the video id parsed from %p to the library', async (input, id) => {
     const fetchTranscript = libraryReturns([]);
 
     await service.fetchTranscript(input);
