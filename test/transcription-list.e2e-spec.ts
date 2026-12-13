@@ -1,9 +1,3 @@
-/**
- * YoutubeTranscriptionsService.listTranscriptions against a real Postgres
- * database. Uses the full AppModule for a live DatabaseService. Every query
- * filters by a seeded channel, so pre-existing local rows never enter the
- * result; cleanup deletes only the seeded rows.
- */
 import { DatabaseConnection, DatabaseService, SqlParams } from '@libs/database';
 import { randomUUID } from 'crypto';
 import { INestApplication } from '@nestjs/common';

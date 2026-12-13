@@ -40,7 +40,6 @@ export class GetArticleByIdQuery {
 
     const relatedArticles = await this.service.getRelatedArticles(articleId, 5);
 
-    // Prepare article and related articles with HTML content
     const preparedArticle = await prepareArticleContent(article);
     const preparedRelatedArticles = await Promise.all(
       relatedArticles.map((article) => prepareArticleContent(article)),
@@ -82,8 +81,6 @@ export class GetArticleByIdQuery {
       }
     }
 
-    // Embed the owner's active private note on the primary Article only.
-    // related_articles are intentionally left note-free (issue #122).
     const activeNote = await this.notesReadService.getActiveNote(
       userId,
       'article',

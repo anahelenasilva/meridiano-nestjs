@@ -1,5 +1,6 @@
 import { AudioJobService } from '@libs/audio';
 import { MARKDOWN_ARTICLE_PROCESSING_QUEUE } from '@libs/queue';
+import { closeWorker } from '@libs/queue/close-worker';
 import { createWorker } from '@libs/queue/create-worker';
 import { S3Service } from '@libs/s3';
 import {
@@ -18,11 +19,6 @@ import { ArticleIngestionService } from '../ingestion/article-ingestion.service'
 import { parseMarkdownArticle } from '../helpers/parse-markdown';
 import { MarkdownUploadFailureNotifier } from './markdown-upload-failure.notifier';
 
-/**
- * Bull worker for uploaded markdown: download from S3 -> parse -> ingest (which
- * runs ADR-0003 Article Source extraction before save) -> run the saved Article
- * through the {@link ArticleProcessingPipelineService}.
- */
 @Injectable()
 export class MarkdownArticleProcessor implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(MarkdownArticleProcessor.name);
@@ -127,7 +123,7 @@ export class MarkdownArticleProcessor implements OnModuleInit, OnModuleDestroy {
 
   async onModuleDestroy() {
     if (this.worker) {
-      await this.worker.close();
+      await closeWorker(this.worker);
       console.log('Markdown article processor worker closed');
     }
   }

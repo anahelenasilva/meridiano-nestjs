@@ -27,9 +27,16 @@ import {
 
 const MIN_CONFIDENCE = 0.7;
 const VAGUE_TASK_TITLE = /^\s*(read|look into|check out)\b/i;
-// index.md and log.md are maintained by the wiki's own tooling, and `..` would
-// let a proposal write outside wiki/.
-const WIKI_TARGET = /^wiki\/(?!index\.md$|log\.md$)(?!.*\.\.).+\.md$/;
+const WIKI_PAGE_PATH = /^wiki\/.+\.md$/;
+const WIKI_TOOLING_PAGES = new Set(['wiki/index.md', 'wiki/log.md']);
+
+function isSafeWikiPagePath(target: string): boolean {
+  return (
+    WIKI_PAGE_PATH.test(target) &&
+    !target.includes('..') &&
+    !WIKI_TOOLING_PAGES.has(target)
+  );
+}
 
 const ACTION_COLUMNS = `
   aa.id, aa.article_id, a.title, a.url, aa.disposition, aa.confidence,
@@ -37,9 +44,7 @@ const ACTION_COLUMNS = `
   aa.error, aa.created_at, aa.updated_at
 `;
 
-// Wraps an INSERT or UPDATE ... RETURNING * so the write and the article join
-// happen in one statement.
-function returningAction(writeSql: string): string {
+function writeAndJoinArticle(writeSql: string): string {
   return `
     WITH saved AS (${writeSql} RETURNING *)
     SELECT ${ACTION_COLUMNS}
@@ -48,12 +53,11 @@ function returningAction(writeSql: string): string {
   `;
 }
 
-// Each target lists the statuses one UPDATE may move it from, so two callers
-// racing on the same row cannot both win. A stale `executing` row is a crashed
-// run, which the next executor may reclaim.
-const TRANSITION_FROM: Record<TransitionTarget, string> = {
+const CRASHED_EXECUTING_RUN = `(status = 'executing' AND updated_at < CURRENT_TIMESTAMP - INTERVAL '10 minutes')`;
+
+const ALLOWED_FROM_STATUSES: Record<TransitionTarget, string> = {
   dismissed: `status IN ('proposed', 'failed', 'dismissed')`,
-  executing: `(status IN ('proposed', 'failed') OR (status = 'executing' AND updated_at < CURRENT_TIMESTAMP - INTERVAL '10 minutes'))`,
+  executing: `(status IN ('proposed', 'failed') OR ${CRASHED_EXECUTING_RUN})`,
   executed: `status = 'executing'`,
   failed: `status = 'executing'`,
 };
@@ -71,7 +75,7 @@ function transitionAssignments(
   }
 }
 
-interface ClassifiedAction {
+interface ResolvedOutcome {
   disposition: Disposition;
   status: Extract<ActionStatus, 'reference' | 'proposed'>;
   proposal: ActionProposal | null;
@@ -96,10 +100,28 @@ function requireField(
   }
 }
 
-// The structured outcome contract from the article-to-action spec. A low
-// confidence call falls back to reference_only, except verify_claim, where
-// doubt is the reason to propose it.
-function classify(input: SaveArticleActionDto): ClassifiedAction {
+function isTooUnsureToPropose(input: SaveArticleActionDto): boolean {
+  return (
+    input.confidence < MIN_CONFIDENCE && input.disposition !== 'verify_claim'
+  );
+}
+
+function withOmittedFieldsAsNull(
+  proposal: NonNullable<SaveArticleActionDto['proposal']>,
+): ActionProposal {
+  return {
+    title: proposal.title,
+    details: proposal.details,
+    definition_of_done: proposal.definition_of_done ?? null,
+    source_claim: proposal.source_claim ?? null,
+    timebox_minutes: proposal.timebox_minutes ?? null,
+    success_signal: proposal.success_signal ?? null,
+    target: proposal.target ?? null,
+    wiki_bullet: proposal.wiki_bullet ?? null,
+  };
+}
+
+function resolveOutcome(input: SaveArticleActionDto): ResolvedOutcome {
   const { disposition } = input;
 
   if (disposition === 'reference_only') {
@@ -114,7 +136,7 @@ function classify(input: SaveArticleActionDto): ClassifiedAction {
     };
   }
 
-  if (input.confidence < MIN_CONFIDENCE && disposition !== 'verify_claim') {
+  if (isTooUnsureToPropose(input)) {
     return {
       disposition: 'reference_only',
       status: 'reference',
@@ -126,18 +148,7 @@ function classify(input: SaveArticleActionDto): ClassifiedAction {
   if (input.proposal === null || input.proposal === undefined) {
     throw new BadRequestException(`${disposition} requires a proposal`);
   }
-  // Omitted optional fields arrive as undefined; store them as null so every
-  // reader of the JSONB sees the full ActionProposal shape.
-  const proposal: ActionProposal = {
-    title: input.proposal.title,
-    details: input.proposal.details,
-    definition_of_done: input.proposal.definition_of_done ?? null,
-    source_claim: input.proposal.source_claim ?? null,
-    timebox_minutes: input.proposal.timebox_minutes ?? null,
-    success_signal: input.proposal.success_signal ?? null,
-    target: input.proposal.target ?? null,
-    wiki_bullet: input.proposal.wiki_bullet ?? null,
-  };
+  const proposal = withOmittedFieldsAsNull(input.proposal);
   requireField(disposition, 'title', proposal.title);
 
   switch (disposition) {
@@ -165,7 +176,7 @@ function classify(input: SaveArticleActionDto): ClassifiedAction {
       requireField(disposition, 'source_claim', proposal.source_claim);
       break;
     case 'connect_to_note':
-      if (!proposal.target || !WIKI_TARGET.test(proposal.target)) {
+      if (!proposal.target || !isSafeWikiPagePath(proposal.target)) {
         throw new BadRequestException(
           'connect_to_note requires proposal.target as wiki/<page>.md, not wiki/index.md or wiki/log.md',
         );
@@ -181,11 +192,6 @@ function classify(input: SaveArticleActionDto): ClassifiedAction {
 export class ArticleActionsService {
   constructor(private readonly databaseService: DatabaseService) {}
 
-  /**
-   * The oldest processed Manual article created on or after the Meridiano Day
-   * `since` that has no action yet. Hermes polls this, so an article a run
-   * missed comes back on the next one.
-   */
   async findPending(since: string): Promise<PendingArticle | null> {
     let start: Date;
     try {
@@ -239,7 +245,6 @@ export class ArticleActionsService {
     }
   }
 
-  /** Replaces a proposal Ana asked to change before she approves it. */
   async revise(
     shortId: string,
     input: SaveArticleActionDto,
@@ -271,18 +276,15 @@ export class ArticleActionsService {
     );
   }
 
-  // `writeSql` takes the classified fields in this order, article_id last so
-  // an UPDATE can match on it. `noRowError` is what a write that touched no
-  // row means to the caller.
   private async save(
     writeSql: string,
     input: SaveArticleActionDto,
     noRowError: () => Error,
   ): Promise<ArticleAction> {
-    const action = classify(input);
+    const action = resolveOutcome(input);
     const row = await queryOne<ArticleActionRow>(
       this.databaseService.getDbConnection(),
-      returningAction(writeSql),
+      writeAndJoinArticle(writeSql),
       [
         action.disposition,
         input.confidence,
@@ -299,7 +301,6 @@ export class ArticleActionsService {
     return mapRowToArticleAction(row);
   }
 
-  /** Resolves the short id Ana types in Discord: the article id's first 8 hex chars. */
   async getByShortId(shortId: string): Promise<ArticleAction> {
     const rows = await queryAll<ArticleActionRow>(
       this.databaseService.getDbConnection(),
@@ -336,11 +337,10 @@ export class ArticleActionsService {
     }
 
     const current = await this.getByShortId(shortId);
-    // Repeating a finished transition is a retry, not a conflict.
-    if (
+    const isRetryOfFinishedTransition =
       current.status === input.status &&
-      (input.status === 'dismissed' || input.status === 'executed')
-    ) {
+      (input.status === 'dismissed' || input.status === 'executed');
+    if (isRetryOfFinishedTransition) {
       return current;
     }
 
@@ -348,10 +348,10 @@ export class ArticleActionsService {
 
     const row = await queryOne<ArticleActionRow>(
       this.databaseService.getDbConnection(),
-      returningAction(`
+      writeAndJoinArticle(`
         UPDATE article_actions
         SET status = ?${assignments}, updated_at = CURRENT_TIMESTAMP
-        WHERE article_id = ? AND ${TRANSITION_FROM[input.status]}
+        WHERE article_id = ? AND ${ALLOWED_FROM_STATUSES[input.status]}
       `),
       [input.status, ...params, current.article_id],
     );

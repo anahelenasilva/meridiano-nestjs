@@ -57,8 +57,18 @@ describe('ChannelCategoriesService', () => {
       },
     );
 
+  const silenceConsoleError = () =>
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+  let transactionOutcome: Promise<unknown> | undefined;
+
   beforeEach(() => {
+    transactionOutcome = undefined;
     mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
+    mockDatabaseService.transaction.mockImplementation((work) => {
+      transactionOutcome = work(mockDb as never);
+      return transactionOutcome as never;
+    });
     service = new ChannelCategoriesService(mockDatabaseService);
   });
 
@@ -74,11 +84,16 @@ describe('ChannelCategoriesService', () => {
       expect(params).toEqual(['ch-1']);
     });
 
-    it('rejects a read failure with an InternalServerErrorException', async () => {
+    it('logs and rejects a read failure with an InternalServerErrorException', async () => {
       allFails();
+      const consoleError = silenceConsoleError();
 
       await expect(service.getCategoriesForChannel('ch-1')).rejects.toEqual(
         new InternalServerErrorException('Failed to load channel categories'),
+      );
+      expect(consoleError).toHaveBeenCalledWith(
+        'Error loading categories of channel ch-1:',
+        new Error('connection lost'),
       );
     });
   });
@@ -111,11 +126,18 @@ describe('ChannelCategoriesService', () => {
       expect(params).toEqual([['ch-1', 'ch-2']]);
     });
 
-    it('rejects a read failure with an InternalServerErrorException', async () => {
+    it('logs and rejects a read failure with an InternalServerErrorException', async () => {
       allFails();
+      const consoleError = silenceConsoleError();
 
-      await expect(service.getCategoriesForChannels(['ch-1'])).rejects.toEqual(
+      await expect(
+        service.getCategoriesForChannels(['ch-1', 'ch-2']),
+      ).rejects.toEqual(
         new InternalServerErrorException('Failed to load channel categories'),
+      );
+      expect(consoleError).toHaveBeenCalledWith(
+        'Error loading categories of 2 channels:',
+        new Error('connection lost'),
       );
     });
   });
@@ -167,35 +189,106 @@ describe('ChannelCategoriesService', () => {
       expect(mockDb.run).not.toHaveBeenCalled();
     });
 
-    it('rejects a failed read of the current set with an InternalServerErrorException', async () => {
+    it('logs and rejects a failed read of the current set with an InternalServerErrorException', async () => {
       allFails();
+      const consoleError = silenceConsoleError();
 
       await expect(
         service.replaceChannelCategories('ch-1', ['add']),
       ).rejects.toEqual(
         new InternalServerErrorException('Failed to load channel categories'),
       );
+      expect(consoleError).toHaveBeenCalledTimes(1);
+      expect(consoleError).toHaveBeenCalledWith(
+        'Error loading categories of channel ch-1:',
+        new Error('connection lost'),
+      );
     });
 
-    it('rejects a failed removal with an InternalServerErrorException', async () => {
+    it('logs and rejects a failed removal with an InternalServerErrorException', async () => {
       allReturns([{ category_id: 'drop' }]);
       runFails();
+      const consoleError = silenceConsoleError();
 
       await expect(
         service.replaceChannelCategories('ch-1', []),
       ).rejects.toEqual(
         new InternalServerErrorException('Failed to update channel categories'),
       );
+      expect(consoleError).toHaveBeenCalledTimes(1);
+      expect(consoleError).toHaveBeenCalledWith(
+        'Error writing categories of channel ch-1:',
+        new Error('connection lost'),
+      );
     });
 
     it('rejects a failed insert with an InternalServerErrorException', async () => {
       allReturns([]);
       runFails();
+      silenceConsoleError();
 
       await expect(
         service.replaceChannelCategories('ch-1', ['add']),
       ).rejects.toEqual(
         new InternalServerErrorException('Failed to update channel categories'),
+      );
+    });
+
+    it('runs the read, the delete and the insert in one transaction', async () => {
+      allReturns([{ category_id: 'drop' }]);
+      runSucceeds();
+
+      await service.replaceChannelCategories('ch-1', ['add']);
+
+      expect(mockDatabaseService.transaction).toHaveBeenCalledTimes(1);
+      expect(mockDatabaseService.getDbConnection).not.toHaveBeenCalled();
+      expect(mockDb.all).toHaveBeenCalledTimes(1);
+      expect(mockDb.run).toHaveBeenCalledTimes(2);
+    });
+
+    it('rejects the transaction when the insert fails after the delete', async () => {
+      allReturns([{ category_id: 'old' }]);
+      silenceConsoleError();
+      mockDb.run
+        .mockImplementationOnce(
+          (_sql: string, _params: unknown[], callback: RunCallback) => {
+            callback.call({ changes: 1 }, null);
+          },
+        )
+        .mockImplementationOnce(
+          (_sql: string, _params: unknown[], callback: RunCallback) => {
+            callback.call({}, new Error('insert failed'));
+          },
+        );
+
+      await expect(
+        service.replaceChannelCategories('ch-1', ['new']),
+      ).rejects.toEqual(
+        new InternalServerErrorException('Failed to update channel categories'),
+      );
+
+      const [, deleteParams] = mockDb.run.mock.calls[0];
+      expect(deleteParams).toEqual(['ch-1', ['old']]);
+      const [, insertParams] = mockDb.run.mock.calls[1];
+      expect(insertParams).toEqual(['ch-1', 'new']);
+      await expect(transactionOutcome).rejects.toEqual(
+        new InternalServerErrorException('Failed to update channel categories'),
+      );
+    });
+
+    it('logs and rejects with an InternalServerErrorException when the transaction itself fails', async () => {
+      const failure = new Error('commit failed');
+      mockDatabaseService.transaction.mockRejectedValue(failure);
+      const consoleError = silenceConsoleError();
+
+      await expect(
+        service.replaceChannelCategories('ch-1', ['add']),
+      ).rejects.toEqual(
+        new InternalServerErrorException('Failed to update channel categories'),
+      );
+      expect(consoleError).toHaveBeenCalledWith(
+        'Error replacing categories of channel ch-1:',
+        failure,
       );
     });
   });

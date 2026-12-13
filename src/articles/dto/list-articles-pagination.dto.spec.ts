@@ -1,11 +1,3 @@
-/**
- * The page/perPage contract of both article listing DTOs (issue #331).
- *
- * plainToInstance plus validate is what the global ValidationPipe
- * (`src/main.ts:17-21`) does to a query string, so these cover the coercion and
- * the bounds under `pnpm test`, which CI runs. The HTTP-level proof lives in
- * `test/articles-pagination.e2e-spec.ts`, which CI does not run.
- */
 import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -23,7 +15,6 @@ const DTOS: [string, new () => PaginationDto][] = [
   ['ListArticlesLeanRequestDto', ListArticlesLeanRequestDto],
 ];
 
-// Mirrors how the pipe is constructed in src/main.ts.
 const validateQuery = (
   dto: new () => PaginationDto,
   query: Record<string, string>,

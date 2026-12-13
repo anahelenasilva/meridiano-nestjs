@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { marked } from 'marked';
 
 import { DBArticle } from '../article.entity';
@@ -41,12 +42,25 @@ describe('prepareArticleContent', () => {
     expect(result.processed_content_html).toBeNull();
   });
 
+  it('keeps fields the input carries beyond DBArticle', async () => {
+    const result = await prepareArticleContent({
+      ...makeArticle(),
+      has_audio: true,
+    });
+
+    expect(result.has_audio).toBe(true);
+  });
+
   it('returns null HTML instead of throwing when markdown parsing fails', async () => {
     jest.spyOn(marked, 'parse').mockRejectedValue(new Error('parse failed'));
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
 
     const result = await prepareArticleContent(makeArticle());
 
     expect(result.content_html).toBeNull();
     expect(result.processed_content_html).toBeNull();
+    expect(warnSpy).toHaveBeenCalledWith(
+      'Error rendering raw_content of article Test (article-1): parse failed',
+    );
   });
 });

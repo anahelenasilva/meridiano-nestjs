@@ -1,10 +1,3 @@
-/**
- * ArticleFilter against a real Postgres database, through
- * ArticlesService.listArticles. Uses the real-connection harness from
- * articles-list-has-audio.e2e-spec.ts: the full AppModule for a live
- * DatabaseService, with seeded rows scoped by a unique marker in every title
- * so pre-existing local data never enters the result.
- */
 import { DatabaseConnection, DatabaseService, SqlParams } from '@libs/database';
 import { randomUUID } from 'crypto';
 import { INestApplication } from '@nestjs/common';
@@ -39,8 +32,6 @@ describe('ArticleFilter (e2e, real Postgres)', () => {
   const oldBusiness = randomUUID();
   const archivedTech = randomUUID();
 
-  // Scoped away from `marker` so the two rows that straddle a Meridiano Day
-  // boundary stay out of the counts the other tests assert.
   const boundaryMarker = `ArticleBoundaryE2E-${randomUUID()}`;
   const lateEvening = randomUUID();
   const afterMidnight = randomUUID();
@@ -77,7 +68,6 @@ describe('ArticleFilter (e2e, real Postgres)', () => {
       archivedAt: daysAgo(1),
     },
     {
-      // 23:30 on 2026-03-10 in Sao Paulo, already the 11th in UTC.
       id: lateEvening,
       titleMarker: boundaryMarker,
       profile: 'technology',
@@ -88,7 +78,6 @@ describe('ArticleFilter (e2e, real Postgres)', () => {
       archivedAt: null,
     },
     {
-      // 00:30 on 2026-03-11 in Sao Paulo, an hour later.
       id: afterMidnight,
       titleMarker: boundaryMarker,
       profile: 'technology',

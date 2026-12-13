@@ -3,8 +3,15 @@ import {
   ProcessTranscriptionSummaryJobData,
   YOUTUBE_TRANSCRIPTION_SUMMARY_QUEUE,
 } from '@libs/queue';
+import { closeWorker } from '@libs/queue/close-worker';
 import { createWorker } from '@libs/queue/create-worker';
-import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { Job, Queue, Worker } from 'bullmq';
 import { AiService } from '../../ai/ai.service';
 import { ConfigService } from '../../config/config.service';
@@ -13,7 +20,9 @@ import { TranscriptChunkingService } from '../services/transcript-chunking.servi
 import { YoutubeTranscriptionsService } from '../services/youtube-transcriptions.service';
 
 @Injectable()
-export class YoutubeTranscriptionProcessor implements OnModuleInit {
+export class YoutubeTranscriptionProcessor
+  implements OnModuleInit, OnModuleDestroy
+{
   private worker: Worker;
   private readonly logger = new Logger(YoutubeTranscriptionProcessor.name);
 
@@ -161,7 +170,7 @@ export class YoutubeTranscriptionProcessor implements OnModuleInit {
 
   async onModuleDestroy() {
     if (this.worker) {
-      await this.worker.close();
+      await closeWorker(this.worker);
     }
   }
 }

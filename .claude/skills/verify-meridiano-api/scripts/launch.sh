@@ -41,10 +41,7 @@ if [ -n "$pending" ] && [ "${VERIFY_ALLOW_MIGRATIONS:-}" != 1 ]; then
 fi
 
 sha="$(git -C "$checkout" rev-parse --short HEAD)"
-run_id="$(date +%Y%m%d-%H%M%S)-$sha"
-run="$STATE_ROOT/$run_id"
-evidence="$EVIDENCE_ROOT/$run_id"
-mkdir -p "$run" "$evidence"
+new_run "$sha"
 port="$(node -e "const s=require('net').createServer().listen(0,()=>{process.stdout.write(String(s.address().port));s.close()})")"
 log="$run/server.log"
 

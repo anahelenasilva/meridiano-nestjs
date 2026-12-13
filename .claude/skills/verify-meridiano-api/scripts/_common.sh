@@ -6,14 +6,25 @@ REDIS_DB=9
 REDIS_MARKER='verify-meridiano-api:owner'
 PG_CONTAINER='meridiano-postgres-local'
 
-# Loads $VERIFY_RUN/env (CHECKOUT, PORT, BASE_URL, PID, LOG, EVIDENCE, SHA).
+# Loads $VERIFY_RUN/env: CHECKOUT, BASE_URL, EVIDENCE and SHA, plus PORT, PID
+# and LOG for a run launch.sh started.
 load_run() {
   if [ -z "${VERIFY_RUN:-}" ] || [ ! -f "$VERIFY_RUN/env" ]; then
-    echo "VERIFY_RUN is unset or has no env file. Prefix the command with the VERIFY_RUN=... line launch.sh printed." >&2
+    echo "VERIFY_RUN is unset or has no env file. Prefix the command with the VERIFY_RUN=... line launch.sh or attach.sh printed." >&2
     exit 2
   fi
   # shellcheck disable=SC1091
   . "$VERIFY_RUN/env"
+}
+
+# Creates the state and evidence dirs of a new run whose id ends in $1, and
+# sets $run and $evidence to them.
+new_run() {
+  local run_id
+  run_id="$(date +%Y%m%d-%H%M%S)-$1"
+  run="$STATE_ROOT/$run_id"
+  evidence="$EVIDENCE_ROOT/$run_id"
+  mkdir -p "$run" "$evidence"
 }
 
 # Prints the next numbered evidence path for label $1, e.g. 007-notes-save.txt.

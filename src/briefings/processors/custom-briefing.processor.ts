@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Job, Queue, Worker } from 'bullmq';
 import { CUSTOM_BRIEFING_GENERATION_QUEUE } from '@libs/queue';
+import { closeWorker } from '@libs/queue/close-worker';
 import { createWorker } from '@libs/queue/create-worker';
 import { ConfigService } from '../../config/config.service';
 import { BriefingGenerationService } from '../services/briefing-generation.service';
@@ -65,7 +66,7 @@ export class CustomBriefingProcessor implements OnModuleInit, OnModuleDestroy {
 
   async onModuleDestroy() {
     if (this.worker) {
-      await this.worker.close();
+      await closeWorker(this.worker);
     }
   }
 }

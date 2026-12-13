@@ -159,7 +159,6 @@ describe('ArticlesService', () => {
       expect(query).not.toContain('feed_profile = ?');
       expect(query).not.toContain('published_date = ?');
       expect(query).not.toContain('categories = ?');
-      // title value first, article id last (WHERE)
       expect(params).toEqual(['New title', articleId]);
     });
 

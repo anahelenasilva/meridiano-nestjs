@@ -130,8 +130,6 @@ export class YoutubeChannelsService {
       );
     });
 
-    // Separate .catch so a read failure after a successful insert is not
-    // reported as a failed create.
     const row = await queryOne<ChannelRow>(
       db,
       `SELECT ${CHANNEL_COLUMNS} FROM youtube_channels WHERE channel_id = ?`,

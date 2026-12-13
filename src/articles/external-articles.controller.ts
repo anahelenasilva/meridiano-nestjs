@@ -36,7 +36,8 @@ import { ArticleJobsService } from './services/article-jobs.service';
 
 @Controller('api/articles/external')
 @Public()
-// Rate limiting runs first so requests the token guard rejects still count.
+// Nest runs guards in order, so a request the token guard rejects still counts
+// against the rate limit: https://docs.nestjs.com/guards#binding-guards
 @UseGuards(ExternalRateLimitGuard, ExternalTokenGuard)
 export class ExternalArticlesController {
   private readonly logger = new Logger(ExternalArticlesController.name);

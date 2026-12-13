@@ -1,11 +1,3 @@
-/**
- * E2E tests for POST and DELETE /api/articles/:id/archive.
- *
- * Same seam as article-metadata-update.e2e-spec.ts: the controller runs against
- * a mocked ArticlesService, because e2e has no real Postgres. Idempotence is
- * asserted at the HTTP boundary (a second call still succeeds and the timestamp
- * does not move); the COALESCE that guarantees it is covered by the unit test.
- */
 import { AudioJobService } from '@libs/audio';
 import { QueueService } from '@libs/queue';
 import { S3Service } from '@libs/s3';

@@ -1,4 +1,5 @@
 import { NEWS_DIGEST_JOB, NEWS_DIGEST_QUEUE } from '@libs/queue';
+import { closeWorker } from '@libs/queue/close-worker';
 import { createWorker } from '@libs/queue/create-worker';
 import {
   Inject,
@@ -47,6 +48,8 @@ export class NewsDigestProcessor implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleDestroy(): Promise<void> {
-    await this.worker?.close();
+    if (this.worker) {
+      await closeWorker(this.worker);
+    }
   }
 }
