@@ -19,24 +19,6 @@ export interface SimpleBriefResult {
   error?: string;
 }
 
-export interface RecentBriefingResult {
-  id: string;
-  content: string;
-  articleCount: number;
-  createdAt: Date;
-}
-
-export interface GetBriefingTrendsResult {
-  totalBriefings: number;
-  avgArticlesPerBrief: number;
-  briefingsPerDay: Array<BriefingsPerDay>;
-}
-
-export interface BriefingsPerDay {
-  date: string;
-  count: number;
-}
-
 export interface GenerateBriefResult {
   success: boolean;
   briefingId?: string;

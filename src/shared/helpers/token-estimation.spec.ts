@@ -1,7 +1,6 @@
 import {
   estimateTokenCount,
   estimateChatTokens,
-  estimateEmbeddingTokens,
   truncateToChatTokens,
 } from './token-estimation';
 
@@ -122,23 +121,6 @@ describe('estimateChatTokens', () => {
   });
 });
 
-describe('estimateEmbeddingTokens', () => {
-  it('uses charsPerToken of 2.5', () => {
-    const text = 'abcdefghij';
-    expect(estimateEmbeddingTokens(text)).toBe(4);
-  });
-
-  it('returns 0 for empty string', () => {
-    expect(estimateEmbeddingTokens('')).toBe(0);
-  });
-
-  it('handles typical embedding text', () => {
-    const text = 'This is a longer piece of text for embedding.';
-    const result = estimateEmbeddingTokens(text);
-    expect(result).toBeGreaterThan(0);
-  });
-});
-
 describe('truncateToChatTokens', () => {
   const sentences = Array.from(
     { length: 200 },
@@ -164,5 +146,29 @@ describe('truncateToChatTokens', () => {
 
     expect(captions.startsWith(result)).toBe(true);
     expect(captions.charAt(result.length)).toBe(' ');
+  });
+
+  it('returns text exactly at the cap unchanged, even with a late sentence end', () => {
+    const text = 'Some words here and more. End';
+
+    expect(truncateToChatTokens(text, estimateChatTokens(text))).toBe(text);
+  });
+
+  it('cuts text with no sentence or word boundary at the target length', () => {
+    expect(truncateToChatTokens('a'.repeat(100), 10)).toBe('a'.repeat(40));
+  });
+
+  it('cuts at a word boundary when the sentence end sits exactly at 80% of the target length', () => {
+    const text = `${'a'.repeat(32)}. bbb ${'b'.repeat(62)}`;
+
+    expect(truncateToChatTokens(text, 10)).toBe(`${'a'.repeat(32)}. bbb`);
+  });
+
+  it('keeps the full target length when the last word end sits exactly at 80% of it', () => {
+    const text = `${'a'.repeat(32)} ${'b'.repeat(67)}`;
+
+    expect(truncateToChatTokens(text, 10)).toBe(
+      `${'a'.repeat(32)} ${'b'.repeat(7)}`,
+    );
   });
 });
