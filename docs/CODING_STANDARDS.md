@@ -33,7 +33,7 @@ The judgement rules no tool can check. The mechanical rules run in PR checks: `p
 - Spec files for one unit share their fakes and fixtures through a `test-helpers.ts` next to them, like `src/articles/test-helpers.ts`. A split that `scripts/check-staged-file-size.sh` forces moves the shared setup there, and the helper counts as a spec file for any "spec files only" ticket item.
 
 ## Comments
-Comment **why**, not **what**: the code already says what it does. Skip comments that restate code (`// increment counter`) or a doc block that echoes the type or signature. Keep only non-obvious context: rationale, constraints, tradeoffs, warnings, issue links. Prefer a better name over a comment. If deleting a comment loses no info, delete it.
+Keep a comment only when it describes something we cannot change: how a library, vendor API, protocol or tool behaves. A rule or warning about our own code goes in a test named for the behaviour it pins (`lets the request through when Redis fails`), and its reason goes in the commit message or the issue. Prefer a better name over a comment.
 
 A comment that says how a tool or library behaves links the source that shows it: the docs page, or the file under `node_modules`.
 
