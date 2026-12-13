@@ -20,7 +20,7 @@ export class UsersService {
 
     const row = await queryOne<UserRow>(
       db,
-      `SELECT id, email, username, created_at FROM users WHERE id = ?`,
+      `SELECT id, email, username, is_email_verified, created_at FROM users WHERE id = ?`,
       [id],
     ).catch((err: unknown) => {
       console.error('Error fetching user by id:', err);

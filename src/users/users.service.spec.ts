@@ -41,7 +41,7 @@ describe('UsersService', () => {
       await service.getUserById('user-1');
 
       expect(mockDb.get).toHaveBeenCalledWith(
-        'SELECT id, email, username, created_at FROM users WHERE id = ?',
+        'SELECT id, email, username, is_email_verified, created_at FROM users WHERE id = ?',
         ['user-1'],
         expect.any(Function),
       );
