@@ -1,6 +1,18 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { FeedProfile } from '../shared/types/feed';
+import { Config } from './config.entity';
 import { ConfigService } from './config.service';
+import {
+  articleSummaryPrompt,
+  briefSynthesisPrompt,
+  categoryClassificationPrompt,
+  clusterAnalysisPrompt,
+  customBriefingPrompt,
+  impactRatingPrompt,
+  transcriptionAnalysisPrompt,
+  transcriptionClassificationPrompt,
+  transcriptionSummaryPrompt,
+} from './prompts';
 
 describe('ConfigService', () => {
   let service: ConfigService;
@@ -111,50 +123,6 @@ describe('ConfigService', () => {
       expect(result).not.toContain('{article_content}');
     });
 
-    it('fills the cluster analysis prompt with profile and summaries', () => {
-      const result = service.getClusterAnalysisPrompt(
-        FeedProfile.TECHNOLOGY,
-        'CLUSTER SUMMARIES',
-      );
-
-      expect(result).toContain('technology');
-      expect(result).toContain('CLUSTER SUMMARIES');
-      expect(result).not.toContain('{feed_profile}');
-      expect(result).not.toContain('{cluster_summaries_text}');
-    });
-
-    it('fills a custom cluster analysis prompt instead of the default', () => {
-      expect(
-        service.getClusterAnalysisPrompt(
-          FeedProfile.SCIENCE,
-          'SUMMARIES',
-          'Custom {feed_profile}: {cluster_summaries_text}',
-        ),
-      ).toBe('Custom science: SUMMARIES');
-    });
-
-    it('fills the brief synthesis prompt with profile and analyses', () => {
-      const result = service.getBriefSynthesisPrompt(
-        FeedProfile.BUSINESS,
-        'CLUSTER ANALYSES',
-      );
-
-      expect(result).toContain('business');
-      expect(result).toContain('CLUSTER ANALYSES');
-      expect(result).not.toContain('{feed_profile}');
-      expect(result).not.toContain('{cluster_analyses_text}');
-    });
-
-    it('fills a custom brief synthesis prompt instead of the default', () => {
-      expect(
-        service.getBriefSynthesisPrompt(
-          FeedProfile.HEALTH,
-          'ANALYSES',
-          'Custom {feed_profile}: {cluster_analyses_text}',
-        ),
-      ).toBe('Custom health: ANALYSES');
-    });
-
     it('fills the custom briefing prompt with profile and summaries', () => {
       const result = service.getCustomBriefPrompt(
         FeedProfile.POLITICS,
@@ -175,6 +143,55 @@ describe('ConfigService', () => {
           'Custom {feed_profile}: {summaries_text}',
         ),
       ).toBe('Custom default: SUMMARIES');
+    });
+  });
+
+  describe('getPrompt', () => {
+    it.each<[keyof Config['prompts'], string]>([
+      ['articleSummary', articleSummaryPrompt],
+      ['impactRating', impactRatingPrompt],
+      ['categoryClassification', categoryClassificationPrompt],
+      ['clusterAnalysis', clusterAnalysisPrompt],
+      ['briefSynthesis', briefSynthesisPrompt],
+      ['customBriefing', customBriefingPrompt],
+      ['transcriptionSummary', transcriptionSummaryPrompt],
+      ['transcriptionClassification', transcriptionClassificationPrompt],
+      ['transcriptionAnalysis', transcriptionAnalysisPrompt],
+    ])('returns the %s prompt', (promptType, prompt) => {
+      expect(service.getPrompt(promptType)).toBe(prompt);
+    });
+
+    it('returns a cluster analysis prompt that formatPrompt fills with profile and summaries', () => {
+      const result = service.formatPrompt(
+        service.getPrompt('clusterAnalysis'),
+        {
+          feed_profile: FeedProfile.TECHNOLOGY,
+          cluster_summaries_text: 'CLUSTER SUMMARIES',
+        },
+      );
+
+      expect(result).toBe(
+        clusterAnalysisPrompt
+          .replaceAll('{feed_profile}', 'technology')
+          .replaceAll('{cluster_summaries_text}', 'CLUSTER SUMMARIES'),
+      );
+      expect(result).not.toContain('{feed_profile}');
+      expect(result).not.toContain('{cluster_summaries_text}');
+    });
+
+    it('returns a brief synthesis prompt that formatPrompt fills with profile and analyses', () => {
+      const result = service.formatPrompt(service.getPrompt('briefSynthesis'), {
+        feed_profile: FeedProfile.BUSINESS,
+        cluster_analyses_text: 'CLUSTER ANALYSES',
+      });
+
+      expect(result).toBe(
+        briefSynthesisPrompt
+          .replaceAll('{feed_profile}', 'business')
+          .replaceAll('{cluster_analyses_text}', 'CLUSTER ANALYSES'),
+      );
+      expect(result).not.toContain('{feed_profile}');
+      expect(result).not.toContain('{cluster_analyses_text}');
     });
   });
 

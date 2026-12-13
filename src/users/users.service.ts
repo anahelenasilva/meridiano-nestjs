@@ -20,7 +20,7 @@ export class UsersService {
 
     const row = await queryOne<UserRow>(
       db,
-      `SELECT id, email, username, created_at FROM users WHERE id = ?`,
+      `SELECT id, email, username, is_email_verified, created_at FROM users WHERE id = ?`,
       [id],
     ).catch((err: unknown) => {
       console.error('Error fetching user by id:', err);
@@ -69,31 +69,6 @@ export class UsersService {
       username: row.username,
       isEmailVerified: row.is_email_verified,
       ...(includePassword && row.password ? { password: row.password } : {}),
-      created_at: new Date(row.created_at),
-    };
-  }
-
-  async getUserByUsername(username: string): Promise<User | null> {
-    const db = this.databaseService.getDbConnection();
-
-    const row = await queryOne<UserRow>(
-      db,
-      `SELECT id, email, username, created_at FROM users WHERE username = ?`,
-      [username],
-    ).catch((err: unknown) => {
-      console.error('Error fetching user by username:', err);
-      throw new InternalServerErrorException('Failed to fetch user');
-    });
-
-    if (!row) {
-      return null;
-    }
-
-    return {
-      id: row.id,
-      email: row.email,
-      username: row.username,
-      isEmailVerified: row.is_email_verified,
       created_at: new Date(row.created_at),
     };
   }
