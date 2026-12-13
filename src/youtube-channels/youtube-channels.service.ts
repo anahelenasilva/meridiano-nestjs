@@ -56,16 +56,6 @@ export class YoutubeChannelsService {
     return rows.map(mapChannelRow);
   }
 
-  async getEnabledChannels(): Promise<YoutubeChannel[]> {
-    const db = this.databaseService.getDbConnection();
-    const rows = await queryAll<ChannelRow>(
-      db,
-      `SELECT ${CHANNEL_COLUMNS} FROM youtube_channels WHERE enabled = true ORDER BY name`,
-      [],
-    );
-    return rows.map(mapChannelRow);
-  }
-
   async getChannelById(id: string): Promise<YoutubeChannel | null> {
     const db = this.databaseService.getDbConnection();
     const row = await queryOne<ChannelRow>(

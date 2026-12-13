@@ -210,19 +210,6 @@ export class YoutubeTranscriptionsService {
     };
   }
 
-  async getTranscriptionByVideoUrl(
-    videoUrl: string,
-  ): Promise<YoutubeTranscription | null> {
-    const row = await queryOne<YoutubeTranscription>(
-      this.databaseService.getDbConnection(),
-      `SELECT ${TRANSCRIPTION_COLUMNS} ${TRANSCRIPTION_FROM_JOIN}
-         WHERE yt.video_url = ?`,
-      [videoUrl],
-    );
-
-    return row || null;
-  }
-
   async getDistinctChannels(): Promise<{ id: string; name: string }[]> {
     const rows = await queryAll<{ channel_id: string; channel_name: string }>(
       this.databaseService.getDbConnection(),

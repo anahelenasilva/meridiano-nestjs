@@ -1,34 +1,13 @@
-import { Innertube, YTNodes } from 'youtubei.js/web';
-import { ChannelConfig } from '../../shared/types/channel';
+import { Innertube } from 'youtubei.js/web';
 import { YouTubeService } from './youtube.service';
 
 const NOW = new Date(2024, 4, 31, 22, 30);
-const ONE_HOUR_AGO = new Date(2024, 4, 31, 21, 30).toISOString();
-
-const channelConfig: ChannelConfig = {
-  databaseId: 'db-1',
-  channelId: 'UC123',
-  channelName: 'Channel',
-  channelDescription: 'About the channel',
-  maxVideos: 10,
-};
-
 const channel = {
   id: 'UC123',
   databaseId: 'db-1',
   name: 'Channel',
   description: 'About the channel',
 };
-
-const video = (videoId: string, overrides: object = {}) =>
-  Object.assign(new YTNodes.Video({}), {
-    video_id: videoId,
-    title: { text: `Title ${videoId}` },
-    published: { text: '1 hour ago' },
-    description: `About ${videoId}`,
-    thumbnails: [{ url: `https://img/${videoId}.jpg` }],
-    ...overrides,
-  });
 
 describe('YouTubeService', () => {
   beforeEach(() => {
@@ -39,137 +18,6 @@ describe('YouTubeService', () => {
 
   afterEach(() => {
     jest.useRealTimers();
-  });
-
-  describe('getChannelVideos', () => {
-    const channelReturns = (videos: unknown[]) =>
-      jest.spyOn(Innertube, 'create').mockResolvedValue({
-        getChannel: jest.fn().mockResolvedValue({
-          getVideos: jest.fn().mockResolvedValue({ videos }),
-        }),
-      } as never);
-
-    it('builds VideoMetadata for each Video node', async () => {
-      channelReturns([video('abc')]);
-
-      await expect(
-        new YouTubeService().getChannelVideos(channelConfig),
-      ).resolves.toEqual([
-        {
-          channel,
-          videoId: 'abc',
-          title: 'Title abc',
-          url: 'https://www.youtube.com/watch?v=abc',
-          publishedAt: ONE_HOUR_AGO,
-          description: 'About abc',
-          thumbnailUrl: 'https://img/abc.jpg',
-        },
-      ]);
-    });
-
-    it('skips non-Video nodes without counting them toward maxVideos', async () => {
-      channelReturns([
-        new YTNodes.ReelItem({}),
-        video('abc'),
-        new YTNodes.ShortsLockupView({}),
-        video('def'),
-      ]);
-
-      const videos = await new YouTubeService().getChannelVideos({
-        ...channelConfig,
-        maxVideos: 2,
-      });
-
-      expect(videos.map((v) => v.videoId)).toEqual(['abc', 'def']);
-    });
-
-    it('returns an empty list when the channel has only non-Video nodes', async () => {
-      channelReturns([
-        new YTNodes.ReelItem({}),
-        new YTNodes.ShortsLockupView({}),
-      ]);
-
-      await expect(
-        new YouTubeService().getChannelVideos(channelConfig),
-      ).resolves.toEqual([]);
-    });
-
-    it('asks Innertube for English results from the US', async () => {
-      const create = channelReturns([]);
-
-      await new YouTubeService().getChannelVideos(channelConfig);
-
-      expect(create).toHaveBeenCalledWith(
-        expect.objectContaining({ lang: 'en', location: 'US' }),
-      );
-    });
-
-    it('stops at maxVideos', async () => {
-      channelReturns([video('abc'), video('def'), video('ghi')]);
-
-      const videos = await new YouTubeService().getChannelVideos({
-        ...channelConfig,
-        maxVideos: 2,
-      });
-
-      expect(videos.map((v) => v.videoId)).toEqual(['abc', 'def']);
-    });
-
-    it("falls back to 'No title' for a video with no title text", async () => {
-      channelReturns([video('abc', { title: {} })]);
-
-      const [first] = await new YouTubeService().getChannelVideos(
-        channelConfig,
-      );
-
-      expect(first.title).toBe('No title');
-    });
-
-    it("gives an undated video publishedAt 'Unknown' and keeps going", async () => {
-      channelReturns([video('abc', { published: undefined }), video('def')]);
-
-      const videos = await new YouTubeService().getChannelVideos(channelConfig);
-
-      expect(videos.map((v) => [v.videoId, v.publishedAt])).toEqual([
-        ['abc', 'Unknown'],
-        ['def', ONE_HOUR_AGO],
-      ]);
-    });
-
-    it('leaves thumbnailUrl undefined for a video with no thumbnails', async () => {
-      channelReturns([video('abc', { thumbnails: [] })]);
-
-      const [first] = await new YouTubeService().getChannelVideos(
-        channelConfig,
-      );
-
-      expect(first).toStrictEqual(
-        expect.objectContaining({ thumbnailUrl: undefined }),
-      );
-    });
-
-    it('throws when Innertube.create resolves no client', async () => {
-      jest.spyOn(Innertube, 'create').mockResolvedValue(null as never);
-
-      await expect(
-        new YouTubeService().getChannelVideos(channelConfig),
-      ).rejects.toThrow(new Error('Failed to initialize YouTube client'));
-    });
-
-    it('rethrows when the channel fetch fails', async () => {
-      const failure = new Error('Channel not found');
-      jest.spyOn(Innertube, 'create').mockResolvedValue({
-        getChannel: jest.fn().mockRejectedValue(failure),
-      } as never);
-
-      await expect(
-        new YouTubeService().getChannelVideos(channelConfig),
-      ).rejects.toBe(failure);
-      expect(console.error).toHaveBeenCalledWith(
-        'Error fetching videos from channel Channel (UC123):',
-        failure,
-      );
-    });
   });
 
   describe('getVideoMetadata', () => {
@@ -248,7 +96,7 @@ describe('YouTubeService', () => {
   });
 
   describe('Innertube client', () => {
-    it('creates one client with a local session and no player script, and reuses it', async () => {
+    it('creates one client with a local session, English US results and no player script, and reuses it', async () => {
       const getInfo = jest.fn().mockResolvedValue({ basic_info: {} });
       const create = jest
         .spyOn(Innertube, 'create')
@@ -262,6 +110,8 @@ describe('YouTubeService', () => {
       expect(create).toHaveBeenCalledWith(
         expect.objectContaining({
           generate_session_locally: true,
+          lang: 'en',
+          location: 'US',
           retrieve_player: false,
         }),
       );

@@ -4,14 +4,12 @@ import { mock, mockReset } from 'jest-mock-extended';
 import { DatabaseService, PG_UNIQUE_VIOLATION } from '@libs/database';
 import { QueueService } from '@libs/queue/queue.service';
 import { INestApplication } from '@nestjs/common';
-import { ChannelConfig } from '../../shared/types/channel';
-import { VideoMetadata, VideoWithTranscript } from '../../shared/types/video';
-import { YoutubeChannel } from '../../youtube-channels/youtube-channel';
+import { VideoWithTranscript } from '../../shared/types/video';
+import { buildChannel } from '../../youtube-channels/test-helpers';
 import { YoutubeChannelsService } from '../../youtube-channels/youtube-channels.service';
 import { StorageService } from './storage.service';
 import { TranscriptFetcherService } from './transcript-fetcher.service';
 import { YoutubeTranscriptionsExtractionService } from './youtube-transcriptions-extraction.service';
-import { YoutubeTranscriptionsService } from './youtube-transcriptions.service';
 import { YouTubeService } from './youtube.service';
 
 describe('YoutubeTranscriptionsExtractionService', () => {
@@ -24,7 +22,6 @@ describe('YoutubeTranscriptionsExtractionService', () => {
   const mockDatabaseService = mock<DatabaseService>();
   const mockQueueService = mock<QueueService>();
   const mockYoutubeChannelsService = mock<YoutubeChannelsService>();
-  const mockYoutubeTranscriptionsService = mock<YoutubeTranscriptionsService>();
 
   beforeAll(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -54,10 +51,6 @@ describe('YoutubeTranscriptionsExtractionService', () => {
           provide: YoutubeChannelsService,
           useValue: mockYoutubeChannelsService,
         },
-        {
-          provide: YoutubeTranscriptionsService,
-          useValue: mockYoutubeTranscriptionsService,
-        },
       ],
     }).compile();
 
@@ -76,282 +69,54 @@ describe('YoutubeTranscriptionsExtractionService', () => {
     mockReset(mockDatabaseService);
     mockReset(mockQueueService);
     mockReset(mockYoutubeChannelsService);
-    mockReset(mockYoutubeTranscriptionsService);
   });
 
   afterAll(async () => {
     await app.close();
   });
 
-  describe('extractChannelTranscripts', () => {
-    it('should extract transcripts from a channel successfully', async () => {
-      const mockChannel: YoutubeChannel = {
-        id: '123',
-        channelId: 'UC123',
-        name: 'Test Channel',
-        description: 'Test Description',
-        maxVideos: 2,
-        enabled: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        url: 'https://youtube.com/channel/UC123',
-      };
-
-      const mockChannelConfig: ChannelConfig = {
-        channelId: 'UC123',
-        channelName: 'Test Channel',
-        channelDescription: 'Test Description',
-        maxVideos: 2,
-        databaseId: '123',
-      };
-
-      const mockVideos: VideoMetadata[] = [
-        {
-          channel: {
-            id: 'UC123',
-            databaseId: '123',
-            name: 'Test Channel',
-            description: 'Test Description',
-          },
-          videoId: 'video1',
-          title: 'Video 1',
-          url: 'https://youtube.com/watch?v=video1',
-          publishedAt: '2025-01-01',
-        },
-        {
-          channel: {
-            id: 'UC123',
-            databaseId: '123',
-            name: 'Test Channel',
-            description: 'Test Description',
-          },
-          videoId: 'video2',
-          title: 'Video 2',
-          url: 'https://youtube.com/watch?v=video2',
-          publishedAt: '2025-01-02',
-        },
-      ];
-
-      const mockTranscript = [
-        { text: 'Hello', duration: 1000, offset: 0 },
-        { text: 'World', duration: 1000, offset: 1000 },
-      ];
-
-      mockYouTubeService.getChannelVideos.mockResolvedValue(mockVideos);
-      mockTranscriptFetcher.fetch.mockResolvedValue({
-        method: 'alternative',
-        transcript: mockTranscript,
-        transcriptText: 'Hello World',
-      });
-      mockStorageService.saveTranscript.mockResolvedValue(undefined);
-      mockYoutubeChannelsService.getChannelById.mockResolvedValue(mockChannel);
-
-      await service.extractChannelTranscripts(mockChannelConfig);
-
-      expect(mockYouTubeService.getChannelVideos).toHaveBeenNthCalledWith(
-        1,
-        mockChannelConfig,
-      );
-      expect(mockTranscriptFetcher.fetch).toHaveBeenCalledTimes(2);
-      expect(mockStorageService.saveTranscript).toHaveBeenCalledTimes(2);
-    });
-
-    it('should throw error when no transcripts are successfully extracted', async () => {
-      const mockChannelConfig: ChannelConfig = {
-        channelId: 'UC123',
-        databaseId: '123',
-        channelName: 'Test Channel',
-        channelDescription: 'Test Description',
-        maxVideos: 2,
-      };
-
-      const mockVideos: VideoMetadata[] = [
-        {
-          channel: {
-            id: 'UC123',
-            databaseId: '123',
-            name: 'Test Channel',
-            description: 'Test Description',
-          },
-          videoId: 'video1',
-          title: 'Video 1',
-          url: 'https://youtube.com/watch?v=video1',
-          publishedAt: '2025-01-01',
-        },
-      ];
-
-      mockYouTubeService.getChannelVideos.mockResolvedValue(mockVideos);
-      mockTranscriptFetcher.fetch.mockRejectedValue(
-        new Error('Transcript not available'),
-      );
-
-      await expect(
-        service.extractChannelTranscripts(mockChannelConfig),
-      ).rejects.toThrow(
-        new Error(
-          'Failed to extract any transcripts from channel Test Channel (1 video(s) failed)',
-        ),
-      );
-    });
-
-    it('should continue processing when some videos fail', async () => {
-      const mockChannelConfig: ChannelConfig = {
-        channelId: 'UC123',
-        channelName: 'Test Channel',
-        channelDescription: 'Test Description',
-        maxVideos: 2,
-        databaseId: '123',
-      };
-
-      const mockVideos: VideoMetadata[] = [
-        {
-          channel: {
-            id: 'UC123',
-            databaseId: '123',
-            name: 'Test Channel',
-            description: 'Test Description',
-          },
-          videoId: 'video1',
-          title: 'Video 1',
-          url: 'https://youtube.com/watch?v=video1',
-          publishedAt: '2025-01-01',
-        },
-        {
-          channel: {
-            id: 'UC123',
-            databaseId: '123',
-            name: 'Test Channel',
-            description: 'Test Description',
-          },
-          videoId: 'video`2',
-          title: 'Video 2',
-          url: 'https://youtube.com/watch?v=video2',
-          publishedAt: '2025-01-02',
-        },
-      ];
-
-      const mockTranscript = [{ text: 'Hello', duration: 1000, offset: 0 }];
-
-      mockYouTubeService.getChannelVideos.mockResolvedValue(mockVideos);
-      mockTranscriptFetcher.fetch
-        .mockRejectedValueOnce(new Error('Transcript not available'))
-        .mockResolvedValueOnce({
-          method: 'alternative',
-          transcript: mockTranscript,
-          transcriptText: 'Hello',
-        });
-      mockStorageService.saveTranscript.mockResolvedValue(undefined);
-
-      await service.extractChannelTranscripts(mockChannelConfig);
-
-      expect(mockTranscriptFetcher.fetch).toHaveBeenCalledTimes(2);
-      expect(mockStorageService.saveTranscript).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('extractAll', () => {
-    it('should extract transcripts from all channels', async () => {
-      const mockChannels = [
-        {
-          channelId: 'UC123',
-          databaseId: '123',
-          channelName: 'Channel 1',
-          channelDescription: 'Test Description',
-          maxVideos: 1,
-        },
-        {
-          channelId: 'UC456',
-          databaseId: '456',
-          channelName: 'Channel 2',
-          channelDescription: 'Test Description',
-          maxVideos: 1,
-        },
-      ];
-
-      const mockVideos: VideoMetadata[] = [
-        {
-          channel: {
-            id: 'UC123',
-            databaseId: '123',
-            name: 'Test Channel',
-            description: 'Test Description',
-          },
-          videoId: 'video1',
-          title: 'Video 1',
-          url: 'https://youtube.com/watch?v=video1',
-          publishedAt: '2025-01-01',
-        },
-      ];
-
-      const mockTranscript = [{ text: 'Hello', duration: 1000, offset: 0 }];
-
-      mockYouTubeService.getChannelVideos.mockResolvedValue(mockVideos);
-      mockTranscriptFetcher.fetch.mockResolvedValue({
-        method: 'alternative',
-        transcript: mockTranscript,
-        transcriptText: 'Hello',
-      });
-      mockStorageService.saveTranscript.mockResolvedValue(undefined);
-
-      const result = await service.extractAll(mockChannels);
-
-      expect(result).toEqual({ succeeded: 2, failed: 0 });
-      expect(mockYouTubeService.getChannelVideos).toHaveBeenCalledTimes(2);
-    });
-
-    it('should continue when some channels fail', async () => {
-      const mockChannels: ChannelConfig[] = [
-        {
-          channelId: 'UC123',
-          databaseId: '123',
-          channelName: 'Channel 1',
-          channelDescription: 'Test Description',
-          maxVideos: 1,
-        },
-        {
-          channelId: 'UC456',
-          databaseId: '456',
-          channelName: 'Channel 2',
-          channelDescription: 'Test Description',
-          maxVideos: 1,
-        },
-      ];
-
-      mockYouTubeService.getChannelVideos
-        .mockRejectedValueOnce(new Error('Channel not found'))
-        .mockResolvedValueOnce([
-          {
-            channel: {
-              id: 'UC123',
-              databaseId: '123',
-              name: 'Test Channel',
-              description: 'Test Description',
-            },
-            videoId: 'video1',
-            title: 'Video 1',
-            url: 'https://youtube.com/watch?v=video1',
-            publishedAt: '2025-01-01',
-          },
-        ]);
-
-      mockTranscriptFetcher.fetch.mockResolvedValue({
-        method: 'alternative',
-        transcript: [{ text: 'Hello', duration: 1000, offset: 0 }],
-        transcriptText: 'Hello',
-      });
-      mockStorageService.saveTranscript.mockResolvedValue(undefined);
-
-      const result = await service.extractAll(mockChannels);
-
-      expect(result).toEqual({ succeeded: 1, failed: 1 });
-      expect(mockYouTubeService.getChannelVideos).toHaveBeenCalledTimes(2);
-      expect(mockStorageService.saveTranscript).toHaveBeenCalledTimes(1);
-    });
-  });
-
   describe('processSingleVideoUrl', () => {
+    const channelDbId = 'c23fe6f0-ae5c-409d-910a-2581c7232359';
+    const videoUrl = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+    const enabledChannel = buildChannel({
+      id: channelDbId,
+      name: 'Test Channel',
+      description: null,
+      maxVideos: 1,
+    });
+    const metadata = {
+      channel: {
+        id: 'UC123',
+        databaseId: channelDbId,
+        name: 'Test Channel',
+        description: '',
+      },
+      videoId: 'dQw4w9WgXcQ',
+      title: 'Video 1',
+      url: videoUrl,
+      publishedAt: '2025-01-01',
+    };
+    const transcript = [{ text: 'Hello', duration: 1000, offset: 0 }];
+
+    let errorSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      errorSpy = jest
+        .spyOn(service['logger'], 'error')
+        .mockImplementation(() => undefined);
+      jest.spyOn(service['logger'], 'log').mockImplementation(() => undefined);
+      mockYoutubeChannelsService.getChannelById.mockResolvedValue(
+        enabledChannel,
+      );
+      mockYouTubeService.getVideoMetadata.mockResolvedValue(metadata);
+      mockTranscriptFetcher.fetch.mockResolvedValue({
+        method: 'alternative',
+        transcript,
+        transcriptText: 'Hello',
+      });
+    });
+
     it('resolves the channel by its database uuid, not the youtube channelId', async () => {
-      const channelDbId = 'c23fe6f0-ae5c-409d-910a-2581c7232359';
       mockYoutubeChannelsService.getChannelById.mockResolvedValue(null);
 
       await expect(
@@ -368,39 +133,10 @@ describe('YoutubeTranscriptionsExtractionService', () => {
     });
 
     it('fetches the transcript through the proxy and enqueues its summary', async () => {
-      const channelDbId = 'c23fe6f0-ae5c-409d-910a-2581c7232359';
-      mockYoutubeChannelsService.getChannelById.mockResolvedValue({
-        id: channelDbId,
-        channelId: 'UC123',
-        name: 'Test Channel',
-        description: 'Test Description',
-        maxVideos: 1,
-        enabled: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        url: 'https://youtube.com/channel/UC123',
-      });
-      mockYouTubeService.getVideoMetadata.mockResolvedValue({
-        channel: {
-          id: 'UC123',
-          databaseId: channelDbId,
-          name: 'Test Channel',
-          description: 'Test Description',
-        },
-        videoId: 'dQw4w9WgXcQ',
-        title: 'Video 1',
-        url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-        publishedAt: '2025-01-01',
-      });
-      mockTranscriptFetcher.fetch.mockResolvedValue({
-        method: 'innertube',
-        transcript: [{ text: 'Hello', duration: 1000, offset: 0 }],
-        transcriptText: 'Hello',
-      });
       jest.spyOn(service, 'addTranscription').mockResolvedValue('t-1');
 
       const id = await service.processSingleVideoUrl(
-        'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        videoUrl,
         channelDbId,
         'http://proxy:8080',
       );
@@ -415,6 +151,121 @@ describe('YoutubeTranscriptionsExtractionService', () => {
         'Video 1',
         undefined,
         channelDbId,
+      );
+    });
+
+    it('rejects a disabled channel before fetching anything', async () => {
+      mockYoutubeChannelsService.getChannelById.mockResolvedValue({
+        ...enabledChannel,
+        enabled: false,
+      });
+
+      await expect(
+        service.processSingleVideoUrl(videoUrl, channelDbId),
+      ).rejects.toThrow(
+        new Error('Channel c23fe6f0-ae5c-409d-910a-2581c7232359 is disabled'),
+      );
+      expect(mockYouTubeService.getVideoMetadata).not.toHaveBeenCalled();
+    });
+
+    it('rejects a URL it cannot read a video id from', async () => {
+      await expect(
+        service.processSingleVideoUrl(
+          'https://www.youtube.com/@channel',
+          channelDbId,
+        ),
+      ).rejects.toThrow(
+        new Error('Invalid YouTube URL or unable to extract video ID'),
+      );
+      expect(mockYouTubeService.getVideoMetadata).not.toHaveBeenCalled();
+    });
+
+    it('asks for metadata with the channel fields and an empty description for a null one', async () => {
+      jest.spyOn(service, 'addTranscription').mockResolvedValue('t-1');
+
+      await service.processSingleVideoUrl(videoUrl, channelDbId);
+
+      expect(mockYouTubeService.getVideoMetadata).toHaveBeenCalledWith(
+        'dQw4w9WgXcQ',
+        'UC123',
+        'Test Channel',
+        '',
+        channelDbId,
+      );
+    });
+
+    it('saves the transcript to storage under the channel database id', async () => {
+      jest.spyOn(service, 'addTranscription').mockResolvedValue('t-1');
+
+      await service.processSingleVideoUrl(videoUrl, channelDbId);
+
+      expect(mockStorageService.saveTranscript).toHaveBeenCalledWith(
+        channelDbId,
+        { ...metadata, transcript, transcriptText: 'Hello' },
+      );
+    });
+
+    it('passes customPrompt to addTranscription and generateAudio to the summary job', async () => {
+      const add = jest
+        .spyOn(service, 'addTranscription')
+        .mockResolvedValue('t-1');
+
+      await service.processSingleVideoUrl(
+        videoUrl,
+        channelDbId,
+        undefined,
+        'Be brief',
+        true,
+      );
+
+      expect(add).toHaveBeenCalledWith(
+        { ...metadata, transcript, transcriptText: 'Hello' },
+        undefined,
+        'Be brief',
+      );
+      expect(mockQueueService.addTranscriptionSummaryJob).toHaveBeenCalledWith(
+        't-1',
+        'Hello',
+        'Video 1',
+        true,
+        channelDbId,
+      );
+    });
+
+    it('resolves null and enqueues nothing when the video is already stored', async () => {
+      jest.spyOn(service, 'addTranscription').mockResolvedValue(null);
+
+      await expect(
+        service.processSingleVideoUrl(videoUrl, channelDbId),
+      ).resolves.toBeNull();
+      expect(
+        mockQueueService.addTranscriptionSummaryJob,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('logs the video URL and channel id and rethrows when the transcript fetch fails', async () => {
+      const failure = new Error('Transcript not available');
+      mockTranscriptFetcher.fetch.mockRejectedValue(failure);
+
+      await expect(
+        service.processSingleVideoUrl(videoUrl, channelDbId),
+      ).rejects.toBe(failure);
+      expect(errorSpy).toHaveBeenCalledWith(
+        `Error processing video ${videoUrl} for channel ${channelDbId}: Transcript not available`,
+        failure.stack,
+      );
+      expect(mockStorageService.saveTranscript).not.toHaveBeenCalled();
+    });
+
+    it('logs a non-Error rejection as a string with no stack', async () => {
+      mockTranscriptFetcher.fetch.mockRejectedValue('rate limited');
+
+      await expect(
+        service.processSingleVideoUrl(videoUrl, channelDbId),
+      ).rejects.toBe('rate limited');
+      expect(errorSpy).toHaveBeenCalledWith(
+        `Error processing video ${videoUrl} for channel ${channelDbId}: rate limited`,
+        undefined,
       );
     });
   });
@@ -450,10 +301,6 @@ describe('YoutubeTranscriptionsExtractionService', () => {
 
     const uniqueError = (message: string, code?: string) =>
       Object.assign(new Error(message), { code });
-
-    beforeEach(() => {
-      jest.restoreAllMocks();
-    });
 
     afterEach(() => {
       jest.useRealTimers();

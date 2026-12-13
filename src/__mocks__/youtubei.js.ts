@@ -19,20 +19,11 @@ const nodeClass = (type: string) =>
 export const YTNodes = {
   TranscriptSegment: nodeClass('TranscriptSegment'),
   TranscriptSectionHeader: nodeClass('TranscriptSectionHeader'),
-  Video: nodeClass('Video'),
-  ReelItem: nodeClass('ReelItem'),
-  ShortsLockupView: nodeClass('ShortsLockupView'),
 };
 
 export class Innertube {
   static create() {
     return Promise.resolve(new Innertube());
-  }
-
-  getChannel(_channelId: string) {
-    return Promise.resolve({
-      getVideos: () => Promise.resolve({ videos: [] }),
-    });
   }
 
   getInfo(_videoId: string) {
