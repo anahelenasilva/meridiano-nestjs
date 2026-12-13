@@ -1,23 +1,4 @@
-import { ImpactRating } from '../shared/types/ai';
 import { FeedProfile } from '../shared/types/feed';
-
-export interface ArticleSummary {
-  id: string;
-  title: string;
-  content: string;
-  summary: string;
-  impactRating: ImpactRating;
-  timestamp: Date;
-  feedProfile: FeedProfile;
-}
-
-export interface NewsCluster {
-  id: string;
-  articles: ArticleSummary[];
-  analysis: string;
-  significance: number;
-  topics: string[];
-}
 
 export interface DBArticle {
   id: string;
