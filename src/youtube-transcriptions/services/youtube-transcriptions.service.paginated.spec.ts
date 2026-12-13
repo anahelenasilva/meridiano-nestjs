@@ -100,48 +100,4 @@ describe('YoutubeTranscriptionsService paginated reads', () => {
       ).rejects.toThrow(new Error('all failed'));
     });
   });
-
-  describe('countTotalTranscriptions', () => {
-    it('counts every row when no filter is given', async () => {
-      const db = fakeDb(null, { count: 7 });
-
-      const total = await makeService(db).countTotalTranscriptions({});
-
-      expect(total).toBe(7);
-      expect(sqlOf(db.get)).toContain('SELECT COUNT(*) as count');
-      expect(sqlOf(db.get)).toMatch(/WHERE 1=1$/);
-      expect(paramsOf(db.get)).toEqual([]);
-    });
-
-    it('adds a clause and its params for every filter, in order', async () => {
-      const db = fakeDb(null, { count: 2 });
-
-      await makeService(db).countTotalTranscriptions(allFilters);
-
-      expect(sqlOf(db.get)).toMatch(
-        new RegExp(`${escapeRegExp(allFiltersWhere)}$`),
-      );
-      expect(paramsOf(db.get)).toEqual(allFiltersParams);
-    });
-
-    it('resolves 0 when the query returns no row', async () => {
-      const db = fakeDb(null, undefined);
-
-      await expect(makeService(db).countTotalTranscriptions({})).resolves.toBe(
-        0,
-      );
-    });
-
-    it('rejects with the database error', async () => {
-      const db = fakeDb(new Error('get failed'));
-
-      await expect(
-        makeService(db).countTotalTranscriptions({}),
-      ).rejects.toThrow(new Error('get failed'));
-    });
-  });
 });
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}

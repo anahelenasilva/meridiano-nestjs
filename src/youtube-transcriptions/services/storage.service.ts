@@ -83,12 +83,4 @@ export class StorageService {
       );
     }
   }
-
-  async saveTranscripts(channelId: string, videosData: VideoWithTranscript[]) {
-    await this.ensureOutputDirectory();
-
-    for (const videoData of videosData) {
-      await this.saveTranscript(channelId, videoData);
-    }
-  }
 }
