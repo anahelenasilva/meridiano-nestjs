@@ -12,17 +12,6 @@ export type PromptVariables = {
   summaries_text?: string;
 };
 
-export interface EmbeddingResponse {
-  data: Array<{
-    embedding: number[];
-  }>;
-}
-
-export interface ChatMessage {
-  role: 'system' | 'user' | 'assistant';
-  content: string;
-}
-
 export interface ProcessingStats {
   feedProfile: string;
   articlesProcessed: number;
