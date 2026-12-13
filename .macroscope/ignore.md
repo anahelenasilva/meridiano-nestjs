@@ -28,5 +28,3 @@ _bmad-output/**
 .sandcastle/**
 .codex/**
 .claude/**
-tasks/**
-prompts/**
