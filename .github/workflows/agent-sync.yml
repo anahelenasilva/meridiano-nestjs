@@ -9,6 +9,10 @@ name: Agent - Merge Main Into Open Pull Requests
 #   `agent:in-progress` or `agent:review`, since a run is on it or about to
 #   be, and one labelled `agent:blocked`, which waits on a person.
 #
+#   Also once a day, and by hand from the Actions tab on main. A PR skipped
+#   for one of those labels, or unblocked by a person, is otherwise behind
+#   until the next merge.
+#
 # WHAT IT DOES, ONE JOB PER PR, ALL AT ONCE
 #   It merges main into the branch. A clean merge is pushed as it is.
 #   A conflict goes to an agent, .sandcastle/agent-workflows/resolve/, which
@@ -32,10 +36,17 @@ name: Agent - Merge Main Into Open Pull Requests
 #     already exists, same path and content, on another branch (see the
 #     `workflow` scope in GitHub's "Scopes for OAuth apps").
 #   secrets.CLAUDE_CODE_OAUTH_TOKEN - the agent's auth token.
+#   secrets.BOARD_TOKEN - as the other factory workflows.
 
 on:
   push:
     branches: [main]
+  # Not on the hour, since GitHub delays scheduled runs most at the start of
+  # every hour
+  # (https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read # the checkout
@@ -47,6 +58,11 @@ concurrency:
 
 jobs:
   list:
+    # github.sha is the commit every job merges. A schedule run sets it to
+    # main's last commit, but a manual run sets it to the branch picked in the
+    # Actions tab
+    # (https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch).
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       prs: ${{ steps.list.outputs.prs }}
@@ -316,7 +332,24 @@ jobs:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}
         run: |
           gh pr edit "$PR_NUMBER" --add-label "agent:blocked" || true
-          gh pr comment "$PR_NUMBER" --body "Merging main (\`${MAIN_SHA::7}\`) into this branch failed, so it is still behind main. See the [logs](${RUN_URL}). Remove \`agent:blocked\` and the next merge to main tries again." || true
+          gh pr comment "$PR_NUMBER" --body "Merging main (\`${MAIN_SHA::7}\`) into this branch failed, so it is still behind main. See the [logs](${RUN_URL}). Remove \`agent:blocked\` and the next merge to main or the daily run tries again." || true
+
+      - name: Post to the factory board
+        # One line on Vercel Board's meridiano/factory channel when the PR is
+        # blocked, labelled needs=ana. A clean sync posts nothing. See README,
+        # Software factory. It runs from the runner's temp dir, so nothing in
+        # the checkout reaches the install that holds BOARD_TOKEN. Board is
+        # experimental, so it never turns a run red.
+        if: failure()
+        continue-on-error: true
+        working-directory: ${{ runner.temp }}
+        env:
+          BOARD_TOKEN: ${{ secrets.BOARD_TOKEN }}
+        run: |
+          npx --yes vercel@66.6.0 board post meridiano/factory \
+            "sync PR #${PR_NUMBER}: blocked. https://github.com/${GH_REPO}/pull/${PR_NUMBER}" \
+            --as factory-sync --label "pr=${PR_NUMBER}" --label status=blocked --label needs=ana \
+            --idempotency-key "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-sync-${PR_NUMBER}"
 
       - name: Always remove in-progress
         if: always()
