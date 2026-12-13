@@ -96,7 +96,7 @@ describe('YouTubeService', () => {
   });
 
   describe('Innertube client', () => {
-    it('creates one client with a local session and no player script, and reuses it', async () => {
+    it('creates one client with a local session, English US results and no player script, and reuses it', async () => {
       const getInfo = jest.fn().mockResolvedValue({ basic_info: {} });
       const create = jest
         .spyOn(Innertube, 'create')
@@ -110,6 +110,8 @@ describe('YouTubeService', () => {
       expect(create).toHaveBeenCalledWith(
         expect.objectContaining({
           generate_session_locally: true,
+          lang: 'en',
+          location: 'US',
           retrieve_player: false,
         }),
       );
