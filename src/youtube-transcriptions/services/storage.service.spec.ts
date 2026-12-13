@@ -86,12 +86,14 @@ describe('StorageService', () => {
       mockQueueService.addTranscriptBackupJob.mockRejectedValue(
         new Error('redis down'),
       );
-      const errorSpy = jest.spyOn(Logger.prototype, 'error');
+      const errorSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
 
       await service.saveTranscript(channelId, videoData);
 
       expect(errorSpy).toHaveBeenCalledWith(
-        `Failed to enqueue transcript backup for ${savedPath}:`,
+        `Failed to enqueue transcript backup for file ${savedPath}:`,
         'redis down',
       );
     });
@@ -137,7 +139,7 @@ describe('StorageService', () => {
         writeError,
       );
       expect(console.error).toHaveBeenCalledWith(
-        'Error saving transcript for video vid-1:',
+        'Error saving transcript for video Test Video (vid-1):',
         writeError,
       );
       expect(mockQueueService.addTranscriptBackupJob).not.toHaveBeenCalled();
