@@ -1,9 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
-import { Config } from './config.entity';
 import { ConfigService } from './config.service';
-
-const configsOf = (service: ConfigService): Config =>
-  (service as unknown as { CONFIGS: Config }).CONFIGS;
+import { configsOf } from './test-helpers';
 
 describe('ConfigService models', () => {
   let service: ConfigService;
