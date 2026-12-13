@@ -109,7 +109,7 @@ export class YoutubeTranscriptionsExtractionService {
       const errorMessage =
         error instanceof Error ? error.message : String(error);
       this.logger.error(
-        `Error processing video URL ${videoUrl} [channelId=${channelDbId}]: ${errorMessage}`,
+        `Error processing video ${videoUrl} for channel ${channelDbId}: ${errorMessage}`,
         error instanceof Error ? error.stack : undefined,
       );
       throw error;

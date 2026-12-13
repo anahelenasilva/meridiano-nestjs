@@ -279,7 +279,7 @@ describe('YoutubeTranscriptionsExtractionService', () => {
       ).not.toHaveBeenCalled();
     });
 
-    it('logs the URL and channel and rethrows when the transcript fetch fails', async () => {
+    it('logs the video URL and channel id and rethrows when the transcript fetch fails', async () => {
       const failure = new Error('Transcript not available');
       mockTranscriptFetcher.fetch.mockRejectedValue(failure);
 
@@ -287,7 +287,7 @@ describe('YoutubeTranscriptionsExtractionService', () => {
         service.processSingleVideoUrl(videoUrl, channelDbId),
       ).rejects.toBe(failure);
       expect(errorSpy).toHaveBeenCalledWith(
-        `Error processing video URL ${videoUrl} [channelId=${channelDbId}]: Transcript not available`,
+        `Error processing video ${videoUrl} for channel ${channelDbId}: Transcript not available`,
         failure.stack,
       );
       expect(mockStorageService.saveTranscript).not.toHaveBeenCalled();
@@ -300,7 +300,7 @@ describe('YoutubeTranscriptionsExtractionService', () => {
         service.processSingleVideoUrl(videoUrl, channelDbId),
       ).rejects.toBe('rate limited');
       expect(errorSpy).toHaveBeenCalledWith(
-        `Error processing video URL ${videoUrl} [channelId=${channelDbId}]: rate limited`,
+        `Error processing video ${videoUrl} for channel ${channelDbId}: rate limited`,
         undefined,
       );
     });
