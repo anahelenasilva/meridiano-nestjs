@@ -144,6 +144,169 @@ describe('YoutubeTranscriptionsExtractionService', () => {
     });
   });
 
+  describe('processSingleVideoUrl paths', () => {
+    const channelDbId = 'c23fe6f0-ae5c-409d-910a-2581c7232359';
+    const videoUrl = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+    const enabledChannel = {
+      id: channelDbId,
+      channelId: 'UC123',
+      name: 'Test Channel',
+      description: null,
+      maxVideos: 1,
+      enabled: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      url: 'https://youtube.com/channel/UC123',
+    };
+    const metadata = {
+      channel: {
+        id: 'UC123',
+        databaseId: channelDbId,
+        name: 'Test Channel',
+        description: '',
+      },
+      videoId: 'dQw4w9WgXcQ',
+      title: 'Video 1',
+      url: videoUrl,
+      publishedAt: '2025-01-01',
+    };
+    const transcript = [{ text: 'Hello', duration: 1000, offset: 0 }];
+
+    let errorSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      jest.restoreAllMocks();
+      errorSpy = jest
+        .spyOn(service['logger'], 'error')
+        .mockImplementation(() => undefined);
+      jest.spyOn(service['logger'], 'log').mockImplementation(() => undefined);
+      mockYoutubeChannelsService.getChannelById.mockResolvedValue(
+        enabledChannel,
+      );
+      mockYouTubeService.getVideoMetadata.mockResolvedValue(metadata);
+      mockTranscriptFetcher.fetch.mockResolvedValue({
+        method: 'alternative',
+        transcript,
+        transcriptText: 'Hello',
+      });
+    });
+
+    it('rejects a disabled channel before fetching anything', async () => {
+      mockYoutubeChannelsService.getChannelById.mockResolvedValue({
+        ...enabledChannel,
+        enabled: false,
+      });
+
+      await expect(
+        service.processSingleVideoUrl(videoUrl, channelDbId),
+      ).rejects.toThrow(
+        new Error('Channel c23fe6f0-ae5c-409d-910a-2581c7232359 is disabled'),
+      );
+      expect(mockYouTubeService.getVideoMetadata).not.toHaveBeenCalled();
+    });
+
+    it('rejects a URL it cannot read a video id from', async () => {
+      await expect(
+        service.processSingleVideoUrl(
+          'https://www.youtube.com/@channel',
+          channelDbId,
+        ),
+      ).rejects.toThrow(
+        new Error('Invalid YouTube URL or unable to extract video ID'),
+      );
+      expect(mockYouTubeService.getVideoMetadata).not.toHaveBeenCalled();
+    });
+
+    it('asks for metadata with the channel fields and an empty description for a null one', async () => {
+      jest.spyOn(service, 'addTranscription').mockResolvedValue('t-1');
+
+      await service.processSingleVideoUrl(videoUrl, channelDbId);
+
+      expect(mockYouTubeService.getVideoMetadata).toHaveBeenCalledWith(
+        'dQw4w9WgXcQ',
+        'UC123',
+        'Test Channel',
+        '',
+        channelDbId,
+      );
+    });
+
+    it('saves the transcript to storage under the channel database id', async () => {
+      jest.spyOn(service, 'addTranscription').mockResolvedValue('t-1');
+
+      await service.processSingleVideoUrl(videoUrl, channelDbId);
+
+      expect(mockStorageService.saveTranscript).toHaveBeenCalledWith(
+        channelDbId,
+        { ...metadata, transcript, transcriptText: 'Hello' },
+      );
+    });
+
+    it('passes customPrompt to addTranscription and generateAudio to the summary job', async () => {
+      const add = jest
+        .spyOn(service, 'addTranscription')
+        .mockResolvedValue('t-1');
+
+      await service.processSingleVideoUrl(
+        videoUrl,
+        channelDbId,
+        undefined,
+        'Be brief',
+        true,
+      );
+
+      expect(add).toHaveBeenCalledWith(
+        { ...metadata, transcript, transcriptText: 'Hello' },
+        undefined,
+        'Be brief',
+      );
+      expect(mockQueueService.addTranscriptionSummaryJob).toHaveBeenCalledWith(
+        't-1',
+        'Hello',
+        'Video 1',
+        true,
+        channelDbId,
+      );
+    });
+
+    it('resolves null and enqueues nothing when the video is already stored', async () => {
+      jest.spyOn(service, 'addTranscription').mockResolvedValue(null);
+
+      await expect(
+        service.processSingleVideoUrl(videoUrl, channelDbId),
+      ).resolves.toBeNull();
+      expect(
+        mockQueueService.addTranscriptionSummaryJob,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('logs the URL and channel and rethrows when the transcript fetch fails', async () => {
+      const failure = new Error('Transcript not available');
+      mockTranscriptFetcher.fetch.mockRejectedValue(failure);
+
+      await expect(
+        service.processSingleVideoUrl(videoUrl, channelDbId),
+      ).rejects.toBe(failure);
+      expect(errorSpy).toHaveBeenCalledWith(
+        `Error processing video URL ${videoUrl} [channelId=${channelDbId}]: Transcript not available`,
+        failure.stack,
+      );
+      expect(mockStorageService.saveTranscript).not.toHaveBeenCalled();
+    });
+
+    it('logs a non-Error rejection as a string with no stack', async () => {
+      mockTranscriptFetcher.fetch.mockRejectedValue('rate limited');
+
+      await expect(
+        service.processSingleVideoUrl(videoUrl, channelDbId),
+      ).rejects.toBe('rate limited');
+      expect(errorSpy).toHaveBeenCalledWith(
+        `Error processing video URL ${videoUrl} [channelId=${channelDbId}]: rate limited`,
+        undefined,
+      );
+    });
+  });
+
   describe('addTranscription', () => {
     type RowCallback = (err: Error | null, row?: unknown) => void;
 
