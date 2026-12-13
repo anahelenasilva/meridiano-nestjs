@@ -34,7 +34,6 @@ describe('StorageService', () => {
 
   afterEach(() => {
     jest.useRealTimers();
-    jest.restoreAllMocks();
   });
 
   describe('saveTranscript', () => {

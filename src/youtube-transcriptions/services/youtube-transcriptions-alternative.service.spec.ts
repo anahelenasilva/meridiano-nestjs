@@ -109,8 +109,6 @@ describe('YoutubeTranscriptionsAlternativeService', () => {
       .spyOn(YoutubeTranscript, 'fetchTranscript')
       .mockResolvedValue(entries as never);
 
-  afterEach(() => jest.restoreAllMocks());
-
   it.each([
     ['https://www.youtube.com/watch?v=BZxHviFY_YY&t=10', 'BZxHviFY_YY'],
     ['https://youtu.be/BZxHviFY_YY', 'BZxHviFY_YY'],
