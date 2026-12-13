@@ -1,4 +1,5 @@
 import { BackupTranscriptJobData, TRANSCRIPT_BACKUP_QUEUE } from '@libs/queue';
+import { closeWorker } from '@libs/queue/close-worker';
 import { createWorker } from '@libs/queue/create-worker';
 import { S3Service } from '@libs/s3';
 import {
@@ -79,7 +80,7 @@ export class TranscriptBackupProcessor
 
   async onModuleDestroy() {
     if (this.worker) {
-      await this.worker.close();
+      await closeWorker(this.worker);
     }
   }
 }

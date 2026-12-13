@@ -1,13 +1,3 @@
-/**
- * E2e for GET /api/audio/jobs. Boots the full AppModule and mints a JWT the
- * same way audio-library.e2e-spec.ts / auth.e2e-spec.ts do.
- *
- * Queue state (waiting/active/delayed/failed jobs) is not deterministically
- * seedable here without reaching into Redis internals, so this spec proves
- * auth (401 without a token) and the response shape (authed 200, `{ jobs: [...] }`).
- * The BullMQ state-to-reported-state mapping is covered deterministically in
- * audio-job.service.spec.ts against a mocked queue.
- */
 import { randomUUID } from 'crypto';
 import { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';

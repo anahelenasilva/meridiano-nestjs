@@ -1,18 +1,3 @@
-/**
- * E2E for the transcriptions list HTTP contract after the channels FK refactor.
- *
- * The raw SQL consolidation (DISTINCT over the internal id + join) lives in the
- * service and cannot be exercised without a database, so it is covered by the
- * `resolveChannelIds` unit test and the migration. These tests mock the service
- * at its post-backfill shape and assert only the controller boundary contract:
- * that the endpoint faithfully surfaces `channelId`/`channelName` and the merged
- * `available_channels` the service returns, without regrouping or reshaping them.
- *
- * The category-editing tests (issue #209) additionally wire in the real
- * YouTube channels controller/command so a PUT against the assignment endpoint
- * and a subsequent GET against the transcriptions list share the same
- * ChannelCategoriesService mock, proving an edit is reflected on the list.
- */
 import {
   INestApplication,
   NotFoundException,
@@ -203,8 +188,6 @@ describe('YouTube Transcriptions list (e2e)', () => {
   });
 
   it('surfaces a single channelId and available_channels entry when the service reports a consolidated channel', async () => {
-    // Post-backfill: both videos of the previously split "Augusto Galego"
-    // channel now resolve to the same internal id.
     mockService.getAllTranscriptions.mockResolvedValue([
       buildTranscription({
         id: 'transcription-1',
@@ -262,8 +245,6 @@ describe('YouTube Transcriptions list (e2e)', () => {
   });
 
   it('reflects a category edit made through the assignment endpoint on the transcriptions list', async () => {
-    // In-memory store standing in for the channel_categories join table, shared
-    // by both the PUT (write) and GET (read) mocks below.
     const categoriesByChannel = new Map<string, Category[]>();
 
     mockService.getAllTranscriptions.mockResolvedValue([buildTranscription()]);
@@ -429,9 +410,9 @@ describe('YouTube Transcriptions list (e2e)', () => {
       });
     });
 
-    // Pins the route declaration order: `transcriptions/jobs/:jobId` has to be
-    // declared before `transcriptions/:id`, or the composite job id would hit
-    // that route's ParseUUIDPipe and 400 instead of reaching the handler.
+    // Express matches routes in declaration order, so `jobs/:jobId` must be
+    // declared before `:id`, whose ParseUUIDPipe would 400 this id
+    // (https://expressjs.com/en/guide/routing.html).
     it('routes a composite job id to the dismiss handler', async () => {
       const jobId = `${augustoInternalId}__abc123`;
       dismissIngestJobCommand.execute.mockResolvedValue({ dismissed: true });

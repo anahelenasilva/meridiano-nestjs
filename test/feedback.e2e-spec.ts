@@ -1,9 +1,3 @@
-/**
- * E2E for `POST /api/feedback`. The real JWT guard, rate limit guards,
- * controller, FeedbackService and GithubIssuesClient run; only `fetch` (GitHub),
- * the users lookup and Redis are stubbed. AuthController sits in the same app so
- * the spec can prove feedback and login keep separate rate limit buckets.
- */
 import { RateLimitGuard, RateLimitService } from '@libs/rate-limit';
 import { InMemoryRedis } from '@libs/rate-limit/in-memory-redis.fake';
 import { RedisService } from '@libs/redis';

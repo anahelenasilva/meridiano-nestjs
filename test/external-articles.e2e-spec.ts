@@ -1,8 +1,3 @@
-/**
- * E2E Tests for External Articles API Contract
- *
- * Scope: API contract, authentication, validation, feature flag, response structure.
- */
 import { RateLimitService } from '@libs/rate-limit';
 import { InMemoryRedis } from '@libs/rate-limit/in-memory-redis.fake';
 import { RedisService } from '@libs/redis';
@@ -30,7 +25,6 @@ describe('External Articles Integration Tests', () => {
   const TEST_ARTICLE_ID = 'article-uuid-123';
   const TEST_JOB_ID = 'job-uuid-456';
 
-  // Test configuration
   const originalEnv = process.env;
 
   beforeAll(async () => {
@@ -40,12 +34,10 @@ describe('External Articles Integration Tests', () => {
       EXTERNAL_ARTICLE_SUBMISSION_ENABLED: 'true',
     };
 
-    // Create mock services
     mockScraperService = mock<ScraperService>();
     mockArticleJobsService = mock<ArticleJobsService>();
     mockConfigService = mock<ConfigService>();
 
-    // Setup default mock behavior
     mockConfigService.getAppConfig.mockReturnValue({
       defaultFeedProfile: FeedProfile.DEFAULT,
       maxArticlesForScrapping: 100,
@@ -90,7 +82,6 @@ describe('External Articles Integration Tests', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     redis.clear();
-    // Reset default mock behavior
     mockConfigService.getExternalApiTokens.mockReturnValue([VALID_TOKEN]);
   });
 
@@ -290,7 +281,6 @@ describe('External Articles Integration Tests', () => {
         expect(response.body).toHaveProperty('jobId', TEST_JOB_ID);
         expect(response.body).toHaveProperty('message');
 
-        // Verify services were called (customPrompt undefined when not provided - backward compat)
         expect(mockScraperService.scrapeSingleArticle).toHaveBeenCalledWith(
           TEST_URL,
           FeedProfile.TECHNOLOGY,
@@ -306,7 +296,7 @@ describe('External Articles Integration Tests', () => {
       });
 
       it('should return 409 when article already exists', async () => {
-        mockScraperService.scrapeSingleArticle.mockResolvedValue(null); // Article exists
+        mockScraperService.scrapeSingleArticle.mockResolvedValue(null);
 
         const response = await request(app.getHttpServer())
           .post('/api/articles/external')

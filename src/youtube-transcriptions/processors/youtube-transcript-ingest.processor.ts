@@ -2,6 +2,7 @@ import {
   IngestTranscriptJobData,
   YOUTUBE_TRANSCRIPT_INGEST_QUEUE,
 } from '@libs/queue';
+import { closeWorker } from '@libs/queue/close-worker';
 import { createWorker } from '@libs/queue/create-worker';
 import {
   Inject,
@@ -38,7 +39,7 @@ export class YoutubeTranscriptIngestProcessor
 
   async onModuleDestroy() {
     if (this.worker) {
-      await this.worker.close();
+      await closeWorker(this.worker);
     }
   }
 

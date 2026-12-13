@@ -1,24 +1,3 @@
-/**
- * Seeded e2e for GET /api/youtube/transcriptions against a real Postgres
- * database, proving the has_audio EXISTS subquery added to
- * YoutubeTranscriptionsService.getAllTranscriptions round-trips correctly.
- * Everything else about the route (notes attachment, available_channels,
- * response shape) already has coverage elsewhere; this spec only needs to
- * prove the audio_files correlation behaves.
- *
- * Bootstraps the full AppModule like audio-library.e2e-spec.ts and
- * articles-list-has-audio.e2e-spec.ts, since that is the only way to reach a
- * real DatabaseService/DB connection and the real JwtAuthGuard. A user and
- * JWT are minted the same way: JWT_SECRET is set on process.env before the
- * module compiles, then JwtService.sign({ sub, email }).
- *
- * The transcriptions list is unpaginated and unfiltered (no searchTerm), so
- * unlike the articles spec this test cannot scope the response server-side.
- * Instead it looks up its own two seeded rows by id out of whatever the list
- * returns, and cleans up only the rows it inserted (channel, transcriptions,
- * audio_files, user), matching Task 1's narrow-cleanup approach to keep the
- * parallel-worker race over the shared audio_files table minimal.
- */
 import { DatabaseConnection, DatabaseService, SqlParams } from '@libs/database';
 import { randomUUID } from 'crypto';
 import { INestApplication } from '@nestjs/common';
