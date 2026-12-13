@@ -141,6 +141,11 @@
           }
         },
         "required": [
+          "content_html",
+          "processed_content_html",
+          "has_audio",
+          "note",
+          "is_bookmarked",
           "id",
           "url",
           "title",
@@ -148,12 +153,7 @@
           "feed_source",
           "feed_profile",
           "raw_content",
-          "content_html",
-          "processed_content_html",
-          "created_at",
-          "has_audio",
-          "note",
-          "is_bookmarked"
+          "created_at"
         ],
         "type": "object"
       },
