@@ -35,6 +35,9 @@ describe('extractVideoId', () => {
     ['a channel URL', 'https://www.youtube.com/@channel'],
     ['a youtube.com path that is not a video', 'https://www.youtube.com/v'],
     ['another host', 'https://vimeo.com/watch?v=dQw4w9WgXcQ'],
+    ['a shorts URL', 'https://www.youtube.com/shorts/dQw4w9WgXcQ'],
+    ['an embed path on another host', 'https://vimeo.com/embed/dQw4w9WgXcQ'],
+    ['a /v/ path on another host', 'https://vimeo.com/v/dQw4w9WgXcQ'],
     ['a look-alike host', 'https://notyoutube.com/watch?v=dQw4w9WgXcQ'],
   ])('returns null for %s', (_label, url) => {
     expect(extractVideoId(url)).toBeNull();
