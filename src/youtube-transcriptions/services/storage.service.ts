@@ -54,7 +54,7 @@ export class StorageService {
       await this.enqueueBackup(filePath, channelId);
     } catch (error) {
       console.error(
-        `Error saving transcript for video ${videoData.videoId}:`,
+        `Error saving transcript for video ${videoData.title} (${videoData.videoId}):`,
         error,
       );
       throw error;
@@ -78,17 +78,9 @@ export class StorageService {
       await this.queueService.addTranscriptBackupJob({ filePath, channelId });
     } catch (error) {
       this.logger.error(
-        `Failed to enqueue transcript backup for ${filePath}:`,
+        `Failed to enqueue transcript backup for file ${filePath}:`,
         error instanceof Error ? error.message : String(error),
       );
-    }
-  }
-
-  async saveTranscripts(channelId: string, videosData: VideoWithTranscript[]) {
-    await this.ensureOutputDirectory();
-
-    for (const videoData of videosData) {
-      await this.saveTranscript(channelId, videoData);
     }
   }
 }
