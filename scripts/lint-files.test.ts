@@ -65,6 +65,7 @@ describe('scripts/lint-files.sh', () => {
 
   // An empty pattern file makes `grep -v -f` match nothing, so every file
   // must still come through when nothing is deleted.
+  // https://www.gnu.org/software/grep/manual/grep.html#Matching-Control
   it('lists every .ts file when no tracked file is deleted', () => {
     writeFileSync(join(repo, 'kept.ts'), '');
     git('add', 'kept.ts');

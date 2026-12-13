@@ -34,7 +34,6 @@ describe('attachNotes', () => {
         updated_at: new Date('2026-05-17T12:05:00.000Z'),
       },
     });
-    // user_id and source_* are intentionally not exposed on the response note.
     expect(result[0].note).not.toHaveProperty('user_id');
     expect(result[0].note).not.toHaveProperty('source_id');
   });

@@ -46,7 +46,8 @@ describe('createWorker', () => {
   });
 
   // BullMQ merges options over its defaults, so an explicit undefined would
-  // replace its default of 1 and make the Worker constructor throw.
+  // replace its default of 1 and make the Worker constructor throw
+  // (bullmq@5.66.0 dist/cjs/classes/worker.js:35 and :212).
   it('runs one job at a time when concurrency is omitted', () => {
     createWorker(queue, handler, { logger });
 

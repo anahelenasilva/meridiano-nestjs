@@ -144,7 +144,6 @@ export const travelFeedConfig: FeedConfiguration = {
   profile: FeedProfile.TRAVEL,
   rssFeeds: travelRSSFeeds,
   prompts: travelPrompts,
-  // Most travel sources post weekly or monthly, so they rarely reach the global 5 articles in 24 hours.
   briefing: {
     lookbackHours: 720,
     minArticles: 3,

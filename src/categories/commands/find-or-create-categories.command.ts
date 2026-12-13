@@ -19,8 +19,6 @@ function dedupeCaseInsensitive(names: string[]): string[] {
 export class FindOrCreateCategoriesCommand {
   constructor(private readonly categoriesService: CategoriesService) {}
 
-  // Runs sequentially so each creation re-reads used colors from the DB,
-  // avoiding two brand-new categories in the same batch getting the same color.
   async execute(names: string[]): Promise<Category[]> {
     const uniqueNames = dedupeCaseInsensitive(
       names.map((name) => name.trim()).filter((name) => name.length > 0),

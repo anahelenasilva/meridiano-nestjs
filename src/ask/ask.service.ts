@@ -14,7 +14,6 @@ import { ANSWERER, type Answerer, type AnswerInput } from './answerer';
 import { CHAT_MODEL_IDS, type ValidChatModel } from '../config/config.entity';
 import type { AskModelDto, AskRequestDto, AskResponseDto } from './dto/ask.dto';
 
-// Matches the cap transcript structure extraction uses (issue #390).
 const MAX_SOURCE_TOKENS = 50_000;
 
 const CHAT_MODEL_LABELS: Record<ValidChatModel, string> = {

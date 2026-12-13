@@ -65,6 +65,7 @@ describe('scripts/check-commit-message.sh', () => {
 
   // A PR title becomes the squash commit on main as-is, so git's own
   // messages are no excuse there.
+  // https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-squashing-for-pull-requests
   it("rejects git's own messages with --pr-title", () => {
     const file = join(dir, 'pr-title.txt');
     writeFileSync(file, 'fixup! feat(feeds): add Dark Reading\n');
@@ -77,6 +78,8 @@ describe('scripts/check-commit-message.sh', () => {
 
   // Git runs commit-msg before it strips comments, so a commit.template
   // can put them above the subject.
+  // https://github.com/git/git/blob/v2.47.0/builtin/commit.c#L1099-L1101
+  // https://github.com/git/git/blob/v2.47.0/builtin/commit.c#L1821
   it('checks the first line that is not blank or a # comment', () => {
     assert.equal(check('# template\n\nfix(feeds): x\n').status, 0);
     assert.equal(check('# template\n\nnot conventional\n').status, 1);

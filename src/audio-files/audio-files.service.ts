@@ -29,10 +29,6 @@ interface AudioFileRow {
   created_at: string;
 }
 
-/**
- * One row of the audio library: an audio file joined back to the Article or
- * YouTube Transcription it was generated from.
- */
 export interface AudioLibraryEntry {
   audio_id: string;
   source_type: 'article' | 'transcription';
@@ -61,14 +57,6 @@ interface AudioLibraryRow {
   published_at: string | null;
 }
 
-/**
- * Audio rows are not deleted with their source, so every library read joins
- * back to Articles / YouTube Transcriptions and drops orphaned audio.
- *
- * youtube_transcriptions no longer carries its own channel_name (migration
- * AddChannelFkToTranscriptions dropped it in favor of a channel_id FK), so the
- * transcription's label comes from a further join to youtube_channels.
- */
 const AUDIO_LIBRARY_JOIN = `
   FROM audio_files af
   LEFT JOIN articles a
@@ -120,10 +108,6 @@ export class AudioFilesService {
     }
   }
 
-  /**
-   * Returns the number of rows deleted so callers can tell whether a record
-   * actually existed for the source.
-   */
   async deleteAudioFileBySource(
     sourceType: 'article' | 'transcription',
     sourceId: string,
@@ -159,10 +143,6 @@ export class AudioFilesService {
     };
   }
 
-  /**
-   * Reads the unified audio library, newest generated audio first.
-   * `id` breaks ties so pagination stays stable across pages.
-   */
   async listAudioLibrary(
     limit: number,
     offset: number,

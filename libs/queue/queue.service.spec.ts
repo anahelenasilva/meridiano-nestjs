@@ -161,8 +161,8 @@ describe('QueueService', () => {
       );
     });
 
-    // BullMQ rejects a custom job id containing `:`, and these tests mock the
-    // queue, so nothing else here would catch the separator regressing.
+    // BullMQ rejects a custom job id containing `:`
+    // (bullmq@5.66.0 dist/cjs/classes/job.js:989).
     it('builds a job id BullMQ accepts as a custom id', async () => {
       mockIngestQueue.add.mockResolvedValue({ id: 'ignored' } as never);
 

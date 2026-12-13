@@ -61,9 +61,9 @@ export class SaveNoteDto {
   content: string;
 }
 
-// Unlike a save, blank content has no meaning for an append, so it is rejected.
 // class-validator drops a parent's decorators on a property the subclass
 // decorates again, so `content` restates every rule from SaveNoteDto.
+// (class-validator@0.14.3 cjs/metadata/MetadataStorage.js:128-131)
 export class AppendNoteDto extends SaveNoteDto {
   @IsDefined({ message: 'content is required' })
   @IsString({ message: 'content must be a string' })

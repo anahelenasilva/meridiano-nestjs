@@ -59,8 +59,6 @@ describe('BriefingGenerationService', () => {
     clusterer = module.get<ArticleClusterer>(ArticleClusterer);
   });
 
-  // Briefing and processing config with a minimum of 2 articles, so tests
-  // control the pool size and the requested k.
   function givenClustersQtd(clustersQtd: number) {
     mockConfigService.getBriefingConfig.mockReturnValue({
       feedProfile: FeedProfile.DEFAULT,

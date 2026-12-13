@@ -1,4 +1,5 @@
 // WebVTT cue text must escape these; direction marks carry nothing readable.
+// https://www.w3.org/TR/webvtt1/#cue-text
 const CHARACTER_REFERENCES = new Map([
   ['&amp;', '&'],
   ['&lt;', '<'],
@@ -9,9 +10,9 @@ const CHARACTER_REFERENCES = new Map([
 ]);
 
 /**
- * Flattens a WebVTT transcript into one line of spoken text. Only lines after a
- * cue's timing line are speech; the header, NOTE, STYLE and REGION blocks have
- * no timing line, so they drop out.
+ * Only lines after a cue's timing line are speech; the header, NOTE, STYLE and
+ * REGION blocks have no timing line, so they drop out.
+ * https://www.w3.org/TR/webvtt1/#webvtt-cue-block
  */
 export function vttToText(vtt: string): string {
   return vtt

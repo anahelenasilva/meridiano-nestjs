@@ -37,10 +37,6 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     return super.canActivate(context);
   }
 
-  /**
-   * A missing or wrong `x-api-key`, or an unset `MERIDIANO_API_KEY`, falls
-   * through to the JWT check: missing config is never an open door.
-   */
   private hasValidApiKey(context: ExecutionContext): boolean {
     const credential = StaticCredential.from(
       this.configService.getMeridianoApiKey(),

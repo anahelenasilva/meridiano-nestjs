@@ -5,6 +5,7 @@ import { ApiAuthErrorResponse } from '../shared/swagger/api-error-response.decor
 import { ListAudioLibraryQuery } from './queries/list-audio-library.query';
 // Type-only under isolatedModules + emitDecoratorMetadata: a decorated @Query()
 // signature type must not be a runtime import (nest build / generate:openapi).
+// (typescript@5.9.3 lib/typescript.js:9389, error TS1272)
 import type { ListAudioLibraryRequest } from './queries/list-audio-library.query';
 
 @Controller('api/audio')
@@ -27,6 +28,7 @@ export class AudioController {
 
   // Declared before any future @Get(':id') so 'jobs' is never captured as a
   // route param.
+  // https://docs.nestjs.com/controllers#route-parameters
   @Get('jobs')
   @ApiOperation({
     summary:

@@ -58,7 +58,6 @@ Details:
         `Failure notification email sent to ${emailConfig.to} for article ${article.id} (${step}).`,
       );
     } catch (emailError) {
-      // A failing notifier must not mask the original processing failure.
       this.logger.error(
         `Failed to send failure-notification email for article ${article.id}:`,
         emailError instanceof Error ? emailError.message : String(emailError),

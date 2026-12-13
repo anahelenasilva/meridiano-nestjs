@@ -9,7 +9,6 @@ export interface RateLimitConfig {
 export interface RateLimitResult {
   allowed: boolean;
   remaining: number;
-  /** Epoch milliseconds when the current window ends. */
   resetAt: number;
 }
 
@@ -19,7 +18,6 @@ export class RateLimitService {
 
   constructor(private readonly redisService: RedisService) {}
 
-  /** Counts one request against `key` and reports whether it fits in the current window. */
   async consume(
     key: string,
     config: RateLimitConfig,
@@ -42,6 +40,8 @@ export class RateLimitService {
   // One round trip. SET ... NX opens the window only on the first request and
   // INCR keeps the TTL, so the window never slides. Works on Redis < 7, unlike
   // PEXPIRE ... NX.
+  // https://redis.io/docs/latest/commands/set/
+  // https://redis.io/docs/latest/commands/expire/
   private async countRequest(
     redisKey: string,
     windowMs: number,
@@ -65,8 +65,6 @@ export class RateLimitService {
     return { count: Number(count), ttlMs: Number(ttlMs) };
   }
 
-  // A Redis outage should not lock everyone out of login, so the limiter
-  // fails open and treats the request as the first in a fresh window.
   private allowWhileRedisIsDown(
     key: string,
     config: RateLimitConfig,

@@ -1,8 +1,4 @@
-import {
-  INestApplication,
-  NotFoundException,
-  ValidationPipe,
-} from '@nestjs/common';
+import { INestApplication, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { mock, MockProxy } from 'jest-mock-extended';
 import request from 'supertest';
@@ -19,6 +15,7 @@ import { YoutubeChannel } from '../src/youtube-channels/domain/youtube-channel';
 import { GetYoutubeChannelsQuery } from '../src/youtube-channels/queries/get-youtube-channels.query';
 import { YoutubeChannelsController } from '../src/youtube-channels/youtube-channels.controller';
 import { YoutubeChannelsService } from '../src/youtube-channels/youtube-channels.service';
+import { createValidationPipe } from '../src/shared/helpers/validation-pipe';
 
 describe('Youtube Channels categories (e2e)', () => {
   let app: INestApplication<App>;
@@ -77,13 +74,7 @@ describe('Youtube Channels categories (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    );
+    app.useGlobalPipes(createValidationPipe());
     await app.init();
   });
 

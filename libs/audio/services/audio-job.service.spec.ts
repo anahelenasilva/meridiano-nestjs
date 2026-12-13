@@ -6,8 +6,6 @@ import { mock, mockReset } from 'jest-mock-extended';
 import { GenerateAudioJobData } from '../interfaces/audio-job.interface';
 import { AudioJobService } from './audio-job.service';
 
-// Builds a minimal fake job: data and getState, plus whichever of the fields
-// AudioJobService reads (id, failedReason, progress, returnvalue) a test needs.
 function fakeJob(
   data: GenerateAudioJobData,
   state: JobState,
@@ -107,6 +105,7 @@ describe('AudioJobService', () => {
     // queue still reports 'waiting' via getState() (queue.getJobs(['paused'])
     // is a listing filter, not a state getState() ever returns). 'prioritized'
     // and 'waiting-children' are the other not-yet-started states.
+    // (bullmq@5.66.0 dist/esm/types/job-type.d.ts:2)
     it('maps waiting, delayed, prioritized and waiting-children to queued', async () => {
       const jobs = [
         fakeJob(

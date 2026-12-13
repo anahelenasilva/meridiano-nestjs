@@ -1,8 +1,8 @@
-import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ConfigService } from './config/config.service';
 import { loadEnv } from '@libs/env/load-env';
+import { createValidationPipe } from './shared/helpers/validation-pipe';
 
 loadEnv();
 
@@ -10,17 +10,8 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const configService = app.get(ConfigService);
 
-  // Enable validation globally
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true, // Strip properties that don't have decorators
-      forbidNonWhitelisted: true, // Throw error if non-whitelisted properties are present
-      transform: true, // Automatically transform payloads to DTO instances
-    }),
-  );
+  app.useGlobalPipes(createValidationPipe());
 
-  // Configure CORS
-  // If CORS_ORIGINS is set, use it; otherwise allow all origins (for Tailscale/local flexibility)
   const corsOrigins = configService.getCorsOrigins();
   const corsConfig = corsOrigins
     ? {
@@ -29,7 +20,7 @@ async function bootstrap() {
         allowedHeaders: ['Content-Type', 'Authorization'],
       }
     : {
-        origin: true, // Allow all origins (useful for Tailscale/local network access)
+        origin: true,
         methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
         allowedHeaders: ['Content-Type', 'Authorization'],
       };

@@ -1,16 +1,4 @@
 #!/usr/bin/env ts-node
-/**
- * Ralph - Autonomous Coding Agent
- *
- * When referenced in Cursor chat (@scripts/ralph/ralph.ts), the AI assistant should:
- * 1. Read this script and execute it to get the current story
- * 2. AUTONOMOUSLY execute the instructions from prompt.md to implement the story
- * 3. Update prd.json to mark the story as complete (set passes: true)
- * 4. Append progress to progress.txt
- * 5. Loop to the next story until all are complete
- *
- * This script provides the context and instructions - the AI executes them autonomously.
- */
 import * as fs from 'fs';
 import * as path from 'path';
 

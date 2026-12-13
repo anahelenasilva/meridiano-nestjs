@@ -36,7 +36,6 @@ export interface FeedConfiguration {
     briefSynthesis?: string;
     customBriefing?: string;
   };
-  /** Overrides the global Standard Briefing window for low-volume profiles. */
   briefing?: {
     lookbackHours?: number;
     minArticles?: number;

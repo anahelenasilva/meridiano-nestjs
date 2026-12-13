@@ -68,7 +68,7 @@ export class ConfigService {
     },
 
     youtubeTranscriptions: {
-      channels: {}, // Now loaded from database
+      channels: {},
       maxVideosPerChannel: 1,
       maxTranscriptionTokens: 100000,
       transcriptionChunkSize: 50000,
@@ -167,11 +167,6 @@ export class ConfigService {
     return Number.isInteger(rating) && rating >= 1 && rating <= 10;
   }
 
-  // Rate-limiting delay between successive AI calls in the article processing
-  // pipeline. Kept configurable so tests can drive it to 0 and production can
-  // tune it against provider limits without touching the pipeline code. Default
-  // lives in CONFIGS.processing alongside the other pipeline delays; the env var
-  // overrides it, mirroring getProcessingConfig's CLUSTER_ANALYSIS_DELAY_MS.
   getArticleProcessingDelayMs(): number {
     const fallback = this.CONFIGS.processing.articleProcessingDelayMs;
     const raw = process.env.ARTICLE_PROCESSING_DELAY_MS;
@@ -200,8 +195,8 @@ export class ConfigService {
     const deepseekChatModel =
       process.env.DEEPSEEK_CHAT_MODEL || this.CONFIGS.models.deepseekChatModel;
     // deepseek-flash is a reasoning model: reasoning tokens count against
-    // max_tokens, so a starved budget yields an empty completion. Keep it
-    // env-tunable without a rebuild.
+    // max_tokens, so a starved budget yields an empty completion.
+    // https://api-docs.deepseek.com/guides/thinking_mode
     const parsedMaxTokens = Number(process.env.CHAT_MAX_TOKENS);
     const maxTokens =
       Number.isFinite(parsedMaxTokens) && parsedMaxTokens > 0
@@ -337,10 +332,6 @@ export class ConfigService {
     return value === 'true' || value === '1';
   }
 
-  /**
-   * Get external API tokens from environment variable.
-   * Tokens are comma-separated in EXTERNAL_API_TOKENS environment variable.
-   */
   getExternalApiTokens(): string[] {
     const tokensEnv = process.env.EXTERNAL_API_TOKENS;
     if (!tokensEnv) {
@@ -408,9 +399,8 @@ export class ConfigService {
     );
   }
 
-  // Undefined means "allow any origin", which main.ts relies on for Tailscale
-  // access. Compose hands the variable through as an empty string when nothing
-  // sets it, so empty has to read as unset rather than as "allow nothing".
+  // Compose hands the variable through as an empty string when nothing sets it.
+  // https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/
   getCorsOrigins(): string[] | undefined {
     const origins = process.env.CORS_ORIGINS?.split(',')
       .map((origin) => origin.trim())
@@ -442,10 +432,6 @@ export class ConfigService {
     return jwtSecret;
   }
 
-  /**
-   * Null when either variable is unset or the repo is not `owner/name`, so the
-   * feedback route answers 503 instead of calling GitHub half-configured.
-   */
   getGithubFeedbackConfig(): { token: string; repo: string } | null {
     const token = process.env.GITHUB_FEEDBACK_TOKEN?.trim();
     const repo = process.env.GITHUB_FEEDBACK_REPO?.trim();

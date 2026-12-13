@@ -37,9 +37,6 @@ describe('.github/workflows/live-check.yml, the check job', () => {
     assert.match(result.output, /^live=$/m);
   });
 
-  // A repo in `dir`: main has a base, a route change, then a docs change.
-  // A side branch off the base holds a commit main does not, as the old main
-  // does after a force push. Returns the base, main's tip and that commit.
   const pushRepo = () => {
     const git = gitIn(dir);
     const commit = (file: string, message: string) => {
@@ -61,12 +58,7 @@ describe('.github/workflows/live-check.yml, the check job', () => {
     return { base, head, replaced };
   };
 
-  // A stand-in for `gh` on a push of `head` that merged PR 42, which closes
-  // `issues`.
-  // It answers each call from the JSON GitHub would send and applies the
-  // call's --jq, so the step's own filters run. A call whose arguments
-  // contain `failing` exits 1, as gh does when a command fails
-  // (https://cli.github.com/manual/gh_help_exit-codes).
+  // gh exits 1 when a command fails (https://cli.github.com/manual/gh_help_exit-codes).
   const stubGhMergedPr = (
     head: string,
     issues: { number: number; labels: string[]; body: string }[],
@@ -107,8 +99,6 @@ jq -r "$filter" '${data}'/"$file"
     chmodSync(join(dir, 'bin', 'gh'), 0o755);
   };
 
-  // Runs the change step on a push from `before` to `head`, in `dir`, with
-  // the `gh` already in `dir`/bin.
   const runChangeStep = (before: string, head: string) =>
     runStep(dir, 'Read the change', {
       PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
@@ -117,8 +107,6 @@ jq -r "$filter" '${data}'/"$file"
       SHA: head,
     });
 
-  // The change step after a push from `before` to `head`, with `stub`
-  // standing in for `gh`, and the files it wrote.
   const changeStep = (
     before: string,
     head: string,
@@ -208,7 +196,6 @@ jq -r "$filter" '${data}'/"$file"
   it('the change step fails when it cannot read the commit messages of a direct push', () => {
     const { base, head } = pushRepo();
     stubGhIssues(dir);
-    // A git that fails on `log` and runs the real git otherwise.
     writeFileSync(
       join(dir, 'bin', 'git'),
       `#!/usr/bin/env bash\n[ "$1" = log ] && exit 1\nPATH='${process.env.PATH}' exec git "$@"\n`,

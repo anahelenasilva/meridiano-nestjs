@@ -50,9 +50,6 @@ describe('ConfigService notification emails', () => {
     });
   });
 
-  // Both support emails read a recipient and a sender, fall back to the article
-  // sender, and trim each: a sender on its own, or a recipient that is only
-  // whitespace, sends nothing.
   describe.each([
     {
       method: 'getAudioFailureNotificationEmail' as const,

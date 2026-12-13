@@ -6,8 +6,6 @@ import { EmailService } from './email.service';
 
 jest.mock('mailgun.js');
 
-// Stands in for the app's ConfigService, which reaches EmailModule through the
-// app's @Global() ConfigModule. Async to cover factories that return a Promise.
 class AppConfig {
   getMailgunConfig() {
     return Promise.resolve({
@@ -54,9 +52,6 @@ describe('EmailModule', () => {
     });
   });
 
-  // Compile-time check, enforced by `pnpm typecheck`: noImplicitAny is off in
-  // this repo, so a factory typed `(...args: any[])` would accept any argument
-  // type.
   it('types the factory arguments from inject', () => {
     EmailModule.forRootAsync({
       inject: [AppConfig],

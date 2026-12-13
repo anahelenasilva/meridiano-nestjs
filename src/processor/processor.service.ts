@@ -10,11 +10,6 @@ import { ArticleProcessingPipelineService } from './pipeline/article-processing-
 
 const BATCH_LIMIT = 1000;
 
-/**
- * Batch stages for the scheduled briefing run. Each stage loads the articles
- * still waiting on one step, runs that step through the
- * {@link ArticleProcessingPipelineService} per article, and reports counts.
- */
 @Injectable()
 export class ProcessorService {
   private readonly logger = new Logger(ProcessorService.name);

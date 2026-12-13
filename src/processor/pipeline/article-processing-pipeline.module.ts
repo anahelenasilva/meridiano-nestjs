@@ -13,15 +13,6 @@ import { ArticleProcessingPipelineService } from './article-processing-pipeline.
 import { EmailProcessingNotifier } from './email-processing-notifier';
 import { PROCESSING_NOTIFIER } from './processing-notifier';
 
-/**
- * Binds the pipeline's seams to production implementations. AI_ADAPTER wraps
- * `AiService` (retaining provider selection, chunking, and retry policy) behind
- * the {@link AiAdapter} interface so the pipeline never depends on the concrete
- * service. `chat` delegates to `callChatOrThrow`, so the underlying provider
- * error (including `finish_reason`) propagates into the pipeline's typed step
- * failure verbatim rather than being collapsed to a generic message; `embed`
- * still throws on a null result so failures reach the pipeline as step failures.
- */
 @Module({
   imports: [
     AiModule,

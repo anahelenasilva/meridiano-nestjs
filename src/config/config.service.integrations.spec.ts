@@ -7,8 +7,6 @@ describe('ConfigService integrations and flags', () => {
     service = new ConfigService();
   });
 
-  // Unlike isBriefingsGenerationEnabled, an unset env var leaves external
-  // submission disabled, so the endpoint stays off until it is opted in.
   describe('isExternalArticleSubmissionEnabled', () => {
     afterEach(() => {
       delete process.env.EXTERNAL_ARTICLE_SUBMISSION_ENABLED;
@@ -84,7 +82,8 @@ describe('ConfigService integrations and flags', () => {
     });
 
     // Compose passes CORS_ORIGINS through as an empty string when the Pi's .env
-    // leaves it unset. That has to mean "allow any origin", not "allow none".
+    // leaves it unset.
+    // https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/
     it('returns undefined when CORS_ORIGINS is empty', () => {
       process.env.CORS_ORIGINS = '';
 
@@ -257,8 +256,6 @@ describe('ConfigService integrations and flags', () => {
     });
   });
 
-  // Unlike isExternalArticleSubmissionEnabled, an unset env var leaves
-  // briefings generation on.
   describe('isBriefingsGenerationEnabled', () => {
     afterEach(() => {
       delete process.env.ENABLE_BRIEFINGS_GENERATION;

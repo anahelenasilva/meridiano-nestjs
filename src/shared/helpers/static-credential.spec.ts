@@ -1,7 +1,6 @@
 import { StaticCredential } from './static-credential';
 
 const HEADER = 'x-external-token';
-// From `printf %s second-token | shasum -a 256`.
 const SECOND_TOKEN_SHA256 =
   '7a35833597e6687c599a0988b7a53b9b6a7ec18b88ca2a8e60f3265c8be6d527';
 const requestWith = (value?: string | string[]) => ({

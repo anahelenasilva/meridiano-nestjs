@@ -15,7 +15,6 @@ describe('claudeAgent', () => {
     process.env.CLAUDE_CODE_OAUTH_TOKEN ??= 'test-token';
   });
 
-  // The other factory tests run in this process, so leave the env as found.
   after(() => {
     if (tokenBefore === undefined) delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
     else process.env.CLAUDE_CODE_OAUTH_TOKEN = tokenBefore;

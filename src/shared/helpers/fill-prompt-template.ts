@@ -1,5 +1,3 @@
-// Values go in literally and are never rescanned, so scraped text with `$&`
-// or `{placeholder}` in it stays as written. Unknown placeholders are kept.
 export function fillPromptTemplate(
   template: string,
   variables: Record<string, string | undefined>,

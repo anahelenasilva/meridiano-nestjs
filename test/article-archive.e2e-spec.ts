@@ -1,7 +1,7 @@
 import { AudioJobService } from '@libs/audio';
 import { QueueService } from '@libs/queue';
 import { S3Service } from '@libs/s3';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { mock, MockProxy } from 'jest-mock-extended';
 import request from 'supertest';
@@ -17,6 +17,7 @@ import { ListArticlesQuery } from '../src/articles/queries/list-articles.query';
 import { ConfigService } from '../src/config/config.service';
 import { ScraperService } from '../src/scraper/scraper.service';
 import { FeedProfile } from '../src/shared/types/feed';
+import { createValidationPipe } from '../src/shared/helpers/validation-pipe';
 
 const ARTICLE_ID = '11111111-1111-1111-1111-111111111111';
 const ARCHIVED_AT = new Date('2026-06-01T09:00:00.000Z');
@@ -75,9 +76,7 @@ describe('Article archive endpoints (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    app.useGlobalPipes(
-      new ValidationPipe({ transform: true, whitelist: true }),
-    );
+    app.useGlobalPipes(createValidationPipe());
     await app.init();
   });
 

@@ -1,6 +1,3 @@
-// Shared by the live-check specs: live-check-smoke, live-check-wait and the
-// live-check.yml specs. Named test-helpers.ts so tsconfig.build.json keeps it
-// out of dist.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -15,7 +12,6 @@ const workflow = readFileSync(
   'utf8',
 );
 
-// The `run: |` block of the step named `name`, dedented.
 export const stepScript = (name: string): string => {
   const lines = workflow.split('\n');
   const start = lines.findIndex((l) => l.trim() === `- name: ${name}`);
@@ -33,10 +29,8 @@ export const stepScript = (name: string): string => {
   return body.map((l) => l.slice(margin)).join('\n');
 };
 
-// Runs a step's script as an unconfigured `run:` step does, `bash -e`
-// (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#defaultsrunshell),
-// in `dir`, and returns what it wrote to GITHUB_OUTPUT. The step's
-// /tmp/live-check becomes `dir`/work, so each spec reads its own files.
+// An unconfigured `run:` step runs its script with `bash -e`
+// (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#defaultsrunshell).
 export const runStep = (
   dir: string,
   name: string,
@@ -67,7 +61,6 @@ export const runStep = (
   };
 };
 
-// A stand-in for scripts/<name> that prints `stdout` and exits `code`.
 export const stubScript = (
   dir: string,
   name: string,
@@ -80,10 +73,7 @@ export const stubScript = (
   chmodSync(path, 0o755);
 };
 
-// A stand-in for `gh`, in `dir`/bin, that answers `issue list` with
-// `openIssues` and logs each `issue create` and `issue comment` it gets, one
-// line each. With `labelFails`, `label create` exits 1, as gh does when a
-// command fails (https://cli.github.com/manual/gh_help_exit-codes).
+// gh exits 1 when a command fails (https://cli.github.com/manual/gh_help_exit-codes).
 export const stubGhIssues = (
   dir: string,
   openIssues: { number: number; body: string }[] = [],
@@ -118,9 +108,6 @@ export interface FakeSite {
   close: () => Promise<void>;
 }
 
-// A stand-in for the live site on a free local port, for the live-check
-// scripts' specs. `respond` gets "METHOD /path?query" and returns the answer.
-// Status 0 closes the connection with no answer, as a site that is down does.
 export const startFakeSite = async (
   respond: (request: string) => FakeResponse,
 ): Promise<FakeSite> => {
@@ -173,9 +160,8 @@ export const runScript = (
     child.on('close', (status) => resolve({ status, stdout, stderr }));
   });
 
-// Runs git in `cwd` without GIT_*, so a run from a git hook cannot commit to
-// this checkout, and with no hooks, and returns its trimmed stdout. Fails the
-// test when git does.
+// A git hook exports GIT_DIR and the other GIT_* variables, which point git at
+// this checkout (https://git-scm.com/docs/githooks#_description).
 export const gitIn =
   (cwd: string) =>
   (...args: string[]): string => {

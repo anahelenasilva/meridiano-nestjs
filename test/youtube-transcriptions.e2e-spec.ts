@@ -1,8 +1,4 @@
-import {
-  INestApplication,
-  NotFoundException,
-  ValidationPipe,
-} from '@nestjs/common';
+import { INestApplication, NotFoundException } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ExecutionContext } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -33,6 +29,7 @@ import {
   YoutubeTranscriptionsService,
 } from '../src/youtube-transcriptions/services/youtube-transcriptions.service';
 import { YoutubeTranscriptionsController } from '../src/youtube-transcriptions/youtube-transcriptions.controller';
+import { createValidationPipe } from '../src/shared/helpers/validation-pipe';
 
 describe('YouTube Transcriptions list (e2e)', () => {
   let app: INestApplication<App>;
@@ -147,13 +144,7 @@ describe('YouTube Transcriptions list (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    );
+    app.useGlobalPipes(createValidationPipe());
     await app.init();
   });
 

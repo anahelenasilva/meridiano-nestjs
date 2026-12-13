@@ -5,11 +5,6 @@ interface Entry {
   expiresAt: number | null;
 }
 
-/**
- * Test stand-in for the Redis client `RateLimitService` uses. It only knows the
- * transaction `consume` sends, so a stray extra command fails loudly. Expiry
- * reads `Date.now()`, so jest fake timers move the window.
- */
 export class InMemoryRedis {
   private readonly entries = new Map<string, Entry>();
   private connectionError: Error | null = null;

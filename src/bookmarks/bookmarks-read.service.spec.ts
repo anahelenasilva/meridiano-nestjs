@@ -43,7 +43,6 @@ describe('BookmarksReadService', () => {
   describe('getBookmarkedArticleIds', () => {
     it('returns only the requested ids the user has bookmarked', async () => {
       mockDb.all.mockImplementationOnce((query, params, callback) => {
-        // idB is absent from the result set: the user has not bookmarked it.
         callback(null, [{ article_id: idA }, { article_id: idC }]);
       });
 
