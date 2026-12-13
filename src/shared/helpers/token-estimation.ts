@@ -19,9 +19,6 @@ export function estimateTokenCount(
 export const estimateChatTokens = (text: string): number =>
   estimateTokenCount(text, 4);
 
-export const estimateEmbeddingTokens = (text: string): number =>
-  estimateTokenCount(text, 2.5);
-
 export function truncateToChatTokens(text: string, maxTokens: number): string {
   const tokens = estimateChatTokens(text);
   if (tokens <= maxTokens) {
