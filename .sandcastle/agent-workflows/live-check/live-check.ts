@@ -6,9 +6,6 @@ import { extractionPrompt } from '../shared/extraction-prompt';
 import { runWithExtraction } from '../shared/run-with-extraction';
 import { liveCheckReportSchema } from './report-schema';
 
-// The agent holds the live-check user's login and a Tailscale route to the
-// site, and no GitHub token. The file job in live-check.yml files the issues
-// from report.json.
 const result = await runWithExtraction({
   name: 'live-check',
   agent: claudeAgent('claude-sonnet-5-5'),

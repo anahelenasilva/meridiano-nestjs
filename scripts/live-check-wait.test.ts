@@ -83,7 +83,6 @@ describe('scripts/live-check-wait.sh', () => {
     const result = await wait(merged, await serving(unknown));
 
     assert.equal(result.status, 3);
-    // The throwaway repo has no origin, so the fetch fails.
     assert.ok(
       result.stderr
         .split('\n')

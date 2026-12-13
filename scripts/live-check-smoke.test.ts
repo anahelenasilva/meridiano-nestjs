@@ -20,8 +20,6 @@ describe('scripts/live-check-smoke.sh', () => {
   let dir: string;
   let site: FakeSite | undefined;
 
-  // The live site as the smoke check sees it, with `override` answering the
-  // requests a test is about.
   const liveSite = (
     override: (request: string) => FakeResponse | undefined = () => undefined,
   ) =>

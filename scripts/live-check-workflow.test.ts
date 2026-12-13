@@ -28,7 +28,6 @@ describe('.github/workflows/live-check.yml, the file job', () => {
 
   const sha = 'a'.repeat(40);
 
-  // The file job's step, after a check job that ended with `env`.
   const fileStep = (env: Record<string, string>) =>
     runStep(dir, 'File the failures', {
       PATH: `${join(dir, 'bin')}:${process.env.PATH}`,

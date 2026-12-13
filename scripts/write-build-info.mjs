@@ -1,10 +1,3 @@
-// Records the commit `pnpm build` compiled, so GET /api/health can report
-// which commit is live (src/build-info.service.ts reads the file).
-//
-//   node scripts/write-build-info.mjs [out]   out defaults to dist/build-info.json
-//
-// A checkout with no git history still builds: the file then says
-// `"commit": null`.
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 
