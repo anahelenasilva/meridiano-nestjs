@@ -1,13 +1,11 @@
 import { DatabaseService, isUniqueViolation, queryOne } from '@libs/database';
 import { QueueService } from '@libs/queue';
 import { Injectable, Logger } from '@nestjs/common';
-import { ChannelConfig } from '../../shared/types/channel';
 import { VideoWithTranscript } from '../../shared/types/video';
 import { YoutubeChannelsService } from '../../youtube-channels/youtube-channels.service';
 import { extractVideoId } from '../helpers/extract-video-id';
 import { StorageService } from './storage.service';
 import { TranscriptFetcherService } from './transcript-fetcher.service';
-import { YoutubeTranscriptionsService } from './youtube-transcriptions.service';
 import { YouTubeService } from './youtube.service';
 
 @Injectable()
@@ -23,114 +21,7 @@ export class YoutubeTranscriptionsExtractionService {
     private readonly databaseService: DatabaseService,
     private readonly queueService: QueueService,
     private readonly youtubeChannelsService: YoutubeChannelsService,
-    private readonly youtubeTranscriptionsService: YoutubeTranscriptionsService,
   ) {}
-
-  async extractChannelTranscripts(channel: ChannelConfig) {
-    this.logger.log(
-      `Processing channel: ${channel.channelName} [channelId=${channel.channelId}, maxVideos=${channel.maxVideos}]`,
-    );
-
-    try {
-      const videos = await this.youtubeService.getChannelVideos(channel);
-
-      if (videos.length === 0) {
-        this.logger.log(
-          `No videos found for channel: ${channel.channelName} [channelId=${channel.channelId}]`,
-        );
-        return;
-      }
-
-      let successCount = 0;
-      let failureCount = 0;
-
-      for (const video of videos) {
-        try {
-          this.logger.log(
-            `Processing: ${video.title} [videoId=${video.videoId}, channelId=${channel.channelId}]`,
-          );
-
-          const { transcript, transcriptText } =
-            await this.transcriptFetcher.fetch(video.videoId);
-
-          const videoWithTranscript: VideoWithTranscript = {
-            ...video,
-            transcript,
-            transcriptText,
-          };
-
-          await this.storageService.saveTranscript(
-            channel.channelId,
-            videoWithTranscript,
-          );
-
-          successCount++;
-          this.logger.log(
-            `✓ Successfully processed video: ${video.title} [videoId=${video.videoId}, channelId=${channel.channelId}]`,
-          );
-        } catch (error) {
-          failureCount++;
-          const errorMessage =
-            error instanceof Error ? error.message : String(error);
-          this.logger.error(
-            `✗ Failed to process video: ${video.title} [videoId=${video.videoId}, channelId=${channel.channelId}]: ${errorMessage}`,
-          );
-        }
-      }
-
-      this.logger.log(
-        `Channel processing complete: ${channel.channelName} [channelId=${channel.channelId}, success=${successCount}, failed=${failureCount}]`,
-      );
-
-      if (successCount === 0) {
-        throw new Error(
-          `Failed to extract any transcripts from channel ${channel.channelName} (${failureCount} video(s) failed)`,
-        );
-      }
-    } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : String(error);
-      this.logger.error(
-        `Error processing channel ${channel.channelName} [channelId=${channel.channelId}]: ${errorMessage}`,
-        error instanceof Error ? error.stack : undefined,
-      );
-      throw error;
-    }
-  }
-
-  async extractAll(channels: ChannelConfig[]) {
-    this.logger.log(
-      `🚀 Starting transcript extraction for ${channels.length} channel(s)...`,
-    );
-
-    const startTime = Date.now();
-    let succeeded = 0;
-    let failed = 0;
-
-    for (const channel of channels) {
-      try {
-        await this.extractChannelTranscripts(channel);
-        succeeded++;
-      } catch (error) {
-        failed++;
-        const errorMessage =
-          error instanceof Error ? error.message : String(error);
-        this.logger.error(
-          `Total failed: ${failed} to process channel: ${channel.channelName} [channelId=${channel.channelId}]: ${errorMessage}`,
-          error instanceof Error ? error.stack : undefined,
-        );
-      }
-    }
-
-    const endTime = Date.now();
-    const duration = ((endTime - startTime) / 1000).toFixed(2);
-
-    this.logger.log(
-      `🎉 Extraction complete! Total channels processed: ${succeeded}/${channels.length}, total time: ${duration}s`,
-    );
-
-    return { succeeded, failed };
-  }
 
   async processSingleVideoUrl(
     videoUrl: string,
@@ -264,74 +155,6 @@ export class YoutubeTranscriptionsExtractionService {
         return null;
       }
       throw err;
-    }
-  }
-
-  async processTranscriptionFile(
-    videoData: VideoWithTranscript,
-    generateAudio?: boolean,
-  ): Promise<{ success: boolean; error?: string }> {
-    try {
-      if (
-        !videoData.transcriptText ||
-        !videoData.title ||
-        !videoData.url ||
-        !videoData.videoId ||
-        !videoData.channel?.id ||
-        !videoData.channel?.name
-      ) {
-        return {
-          success: false,
-          error: 'Missing required fields in video data',
-        };
-      }
-
-      const transcriptAlreadyExists =
-        await this.youtubeTranscriptionsService.getTranscriptionByVideoUrl(
-          videoData.url,
-        );
-      if (transcriptAlreadyExists) {
-        return {
-          success: false,
-          error: `Transcription already exists for video: ${videoData.title}`,
-        };
-      }
-
-      this.logger.log(
-        `Processing transcription for: ${videoData.title} by ${videoData.channel.name} [videoId=${videoData.videoId}, channelId=${videoData.channel.id}]`,
-      );
-
-      const insertedId = await this.addTranscription(videoData);
-
-      if (insertedId === null) {
-        return {
-          success: false,
-          error: 'Transcription already exists or failed to insert',
-        };
-      }
-
-      this.logger.log(
-        `Enqueueing summary generation for transcription ID ${insertedId}... [videoId=${videoData.videoId}, channelId=${videoData.channel.id}]`,
-      );
-      await this.queueService.addTranscriptionSummaryJob(
-        insertedId,
-        videoData.transcriptText,
-        videoData.title,
-        generateAudio,
-        videoData.channel.id,
-      );
-
-      this.logger.log(
-        `✓ Successfully processed and saved transcription (ID: ${insertedId}) [videoId=${videoData.videoId}, channelId=${videoData.channel.id}]`,
-      );
-      return { success: true };
-    } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : String(error);
-      return {
-        success: false,
-        error: `Failed to process file: ${errorMessage}`,
-      };
     }
   }
 }

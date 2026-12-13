@@ -30,8 +30,6 @@ import { YoutubeTranscriptionsExtractionService } from './services/youtube-trans
 import { YoutubeTranscriptionsService } from './services/youtube-transcriptions.service';
 import { YouTubeService } from './services/youtube.service';
 import { YoutubeTranscriptionsController } from './youtube-transcriptions.controller';
-import { ListTranscriptionsUseCase } from './usecases/list-transcriptions.usecase';
-import { ProcessTranscriptionFilesUseCase } from './usecases/process-transcription-files.usecase';
 
 @Module({
   imports: [
@@ -79,14 +77,8 @@ import { ProcessTranscriptionFilesUseCase } from './usecases/process-transcripti
     YoutubeTranscriptionProcessor,
     YoutubeTranscriptIngestProcessor,
     TranscriptBackupProcessor,
-    ListTranscriptionsUseCase,
-    ProcessTranscriptionFilesUseCase,
   ],
-  exports: [
-    YoutubeTranscriptionsService,
-    ListTranscriptionsUseCase,
-    ProcessTranscriptionFilesUseCase,
-  ],
+  exports: [YoutubeTranscriptionsService],
   controllers: [YoutubeTranscriptionsController],
 })
 export class YoutubeTranscriptionsModule {}

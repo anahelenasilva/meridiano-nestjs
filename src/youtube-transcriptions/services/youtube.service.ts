@@ -1,8 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { Innertube, YTNodes } from 'youtubei.js/web';
-import { ChannelConfig } from '../../shared/types/channel';
+import { Innertube } from 'youtubei.js/web';
 import { VideoMetadata } from '../../shared/types/video';
-import { parseRelativeTime } from '../helpers/parse-relative-time';
 
 @Injectable()
 export class YouTubeService {
@@ -59,54 +57,6 @@ export class YouTubeService {
       return metadata;
     } catch (error) {
       console.error(`Error fetching metadata for video ${videoId}:`, error);
-      throw error;
-    }
-  }
-
-  async getChannelVideos(channelConfig: ChannelConfig) {
-    try {
-      const youtube = await this.getClient();
-
-      const {
-        channelId,
-        channelName,
-        channelDescription,
-        maxVideos,
-        databaseId,
-      } = channelConfig;
-
-      console.log(`Fetching videos from channel ${channelName}`);
-
-      const channelData = await youtube.getChannel(channelId);
-      const videos = await channelData.getVideos();
-
-      const videoMetadataList: VideoMetadata[] = videos.videos
-        .filter((node) => node.is(YTNodes.Video))
-        .slice(0, maxVideos)
-        .map((video) => ({
-          channel: {
-            id: channelId,
-            databaseId,
-            name: channelName,
-            description: channelDescription,
-          },
-          videoId: video.video_id,
-          title: video.title.text || 'No title',
-          url: `https://www.youtube.com/watch?v=${video.video_id}`,
-          publishedAt: parseRelativeTime(video.published?.text || 'Unknown'),
-          description: video.description || undefined,
-          thumbnailUrl: video.thumbnails[0]?.url || undefined,
-        }));
-
-      console.log(
-        `Found ${videoMetadataList.length} videos from channel ${channelName}`,
-      );
-      return videoMetadataList;
-    } catch (error) {
-      console.error(
-        `Error fetching videos from channel ${channelConfig.channelName} (${channelConfig.channelId}):`,
-        error,
-      );
       throw error;
     }
   }

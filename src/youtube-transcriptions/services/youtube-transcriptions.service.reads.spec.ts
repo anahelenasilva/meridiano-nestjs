@@ -88,36 +88,6 @@ describe('YoutubeTranscriptionsService reads', () => {
     });
   });
 
-  describe('getTranscriptionByVideoUrl', () => {
-    const url = 'https://www.youtube.com/watch?v=abc123';
-
-    it('looks the row up by video url and returns it as stored', async () => {
-      const db = fakeDb(null, row);
-
-      const result = await makeService(db).getTranscriptionByVideoUrl(url);
-
-      expect(sqlOf(db.get)).toContain('WHERE yt.video_url = ?');
-      expect(paramsOf(db.get)).toEqual([url]);
-      expect(result).toBe(row);
-    });
-
-    it('resolves null when no row matches', async () => {
-      const db = fakeDb(null, undefined);
-
-      await expect(
-        makeService(db).getTranscriptionByVideoUrl(url),
-      ).resolves.toBeNull();
-    });
-
-    it('rejects with the database error', async () => {
-      const db = fakeDb(new Error('get failed'));
-
-      await expect(
-        makeService(db).getTranscriptionByVideoUrl(url),
-      ).rejects.toThrow(new Error('get failed'));
-    });
-  });
-
   describe('getDistinctChannels', () => {
     it('maps each distinct channel row to an id and name, ordered by name', async () => {
       const db = fakeDb(null, [
