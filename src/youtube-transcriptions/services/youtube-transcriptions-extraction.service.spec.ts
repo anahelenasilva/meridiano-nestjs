@@ -5,6 +5,7 @@ import { DatabaseService, PG_UNIQUE_VIOLATION } from '@libs/database';
 import { QueueService } from '@libs/queue/queue.service';
 import { INestApplication } from '@nestjs/common';
 import { VideoWithTranscript } from '../../shared/types/video';
+import { buildChannel } from '../../youtube-channels/test-helpers';
 import { YoutubeChannelsService } from '../../youtube-channels/youtube-channels.service';
 import { StorageService } from './storage.service';
 import { TranscriptFetcherService } from './transcript-fetcher.service';
@@ -75,89 +76,14 @@ describe('YoutubeTranscriptionsExtractionService', () => {
   });
 
   describe('processSingleVideoUrl', () => {
-    it('resolves the channel by its database uuid, not the youtube channelId', async () => {
-      const channelDbId = 'c23fe6f0-ae5c-409d-910a-2581c7232359';
-      mockYoutubeChannelsService.getChannelById.mockResolvedValue(null);
-
-      await expect(
-        service.processSingleVideoUrl('https://youtu.be/abc', channelDbId),
-      ).rejects.toThrow(
-        new Error(
-          'Channel c23fe6f0-ae5c-409d-910a-2581c7232359 not found in configuration',
-        ),
-      );
-
-      expect(mockYoutubeChannelsService.getChannelById).toHaveBeenCalledWith(
-        channelDbId,
-      );
-    });
-
-    it('fetches the transcript through the proxy and enqueues its summary', async () => {
-      const channelDbId = 'c23fe6f0-ae5c-409d-910a-2581c7232359';
-      mockYoutubeChannelsService.getChannelById.mockResolvedValue({
-        id: channelDbId,
-        channelId: 'UC123',
-        name: 'Test Channel',
-        description: 'Test Description',
-        maxVideos: 1,
-        enabled: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        url: 'https://youtube.com/channel/UC123',
-      });
-      mockYouTubeService.getVideoMetadata.mockResolvedValue({
-        channel: {
-          id: 'UC123',
-          databaseId: channelDbId,
-          name: 'Test Channel',
-          description: 'Test Description',
-        },
-        videoId: 'dQw4w9WgXcQ',
-        title: 'Video 1',
-        url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-        publishedAt: '2025-01-01',
-      });
-      mockTranscriptFetcher.fetch.mockResolvedValue({
-        method: 'innertube',
-        transcript: [{ text: 'Hello', duration: 1000, offset: 0 }],
-        transcriptText: 'Hello',
-      });
-      jest.spyOn(service, 'addTranscription').mockResolvedValue('t-1');
-
-      const id = await service.processSingleVideoUrl(
-        'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-        channelDbId,
-        'http://proxy:8080',
-      );
-
-      expect(id).toBe('t-1');
-      expect(mockTranscriptFetcher.fetch).toHaveBeenCalledWith('dQw4w9WgXcQ', {
-        proxyUrl: 'http://proxy:8080',
-      });
-      expect(mockQueueService.addTranscriptionSummaryJob).toHaveBeenCalledWith(
-        't-1',
-        'Hello',
-        'Video 1',
-        undefined,
-        channelDbId,
-      );
-    });
-  });
-
-  describe('processSingleVideoUrl paths', () => {
     const channelDbId = 'c23fe6f0-ae5c-409d-910a-2581c7232359';
     const videoUrl = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
-    const enabledChannel = {
+    const enabledChannel = buildChannel({
       id: channelDbId,
-      channelId: 'UC123',
       name: 'Test Channel',
       description: null,
       maxVideos: 1,
-      enabled: true,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      url: 'https://youtube.com/channel/UC123',
-    };
+    });
     const metadata = {
       channel: {
         id: 'UC123',
@@ -188,6 +114,44 @@ describe('YoutubeTranscriptionsExtractionService', () => {
         transcript,
         transcriptText: 'Hello',
       });
+    });
+
+    it('resolves the channel by its database uuid, not the youtube channelId', async () => {
+      mockYoutubeChannelsService.getChannelById.mockResolvedValue(null);
+
+      await expect(
+        service.processSingleVideoUrl('https://youtu.be/abc', channelDbId),
+      ).rejects.toThrow(
+        new Error(
+          'Channel c23fe6f0-ae5c-409d-910a-2581c7232359 not found in configuration',
+        ),
+      );
+
+      expect(mockYoutubeChannelsService.getChannelById).toHaveBeenCalledWith(
+        channelDbId,
+      );
+    });
+
+    it('fetches the transcript through the proxy and enqueues its summary', async () => {
+      jest.spyOn(service, 'addTranscription').mockResolvedValue('t-1');
+
+      const id = await service.processSingleVideoUrl(
+        videoUrl,
+        channelDbId,
+        'http://proxy:8080',
+      );
+
+      expect(id).toBe('t-1');
+      expect(mockTranscriptFetcher.fetch).toHaveBeenCalledWith('dQw4w9WgXcQ', {
+        proxyUrl: 'http://proxy:8080',
+      });
+      expect(mockQueueService.addTranscriptionSummaryJob).toHaveBeenCalledWith(
+        't-1',
+        'Hello',
+        'Video 1',
+        undefined,
+        channelDbId,
+      );
     });
 
     it('rejects a disabled channel before fetching anything', async () => {
