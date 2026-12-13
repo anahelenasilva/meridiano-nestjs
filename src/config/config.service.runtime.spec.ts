@@ -1,3 +1,4 @@
+import { Config } from './config.entity';
 import { ConfigService } from './config.service';
 
 describe('ConfigService runtime tuning', () => {
@@ -177,6 +178,15 @@ describe('ConfigService runtime tuning', () => {
       process.env.CLUSTER_ANALYSIS_DELAY_MS = '250';
 
       expect(service.getProcessingConfig().clusterAnalysisDelayMs).toBe(250);
+    });
+
+    it('accepts 0 to turn off a non-zero default delay', () => {
+      (
+        service as unknown as { CONFIGS: Config }
+      ).CONFIGS.processing.clusterAnalysisDelayMs = 500;
+      process.env.CLUSTER_ANALYSIS_DELAY_MS = '0';
+
+      expect(service.getProcessingConfig().clusterAnalysisDelayMs).toBe(0);
     });
 
     it.each(['nope', '-1'])(
