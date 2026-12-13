@@ -113,8 +113,8 @@ describe('ArticleActionsService', () => {
     expect(sql).toContain('a.processed_content IS NOT NULL');
     expect(sql).toContain('aa.id IS NULL');
     expect(sql).toContain('ORDER BY a.created_at ASC');
-    // Midnight in Sao Paulo, as the UTC wall clock articles.created_at holds.
-    expect(params).toEqual(['2026-11-07T03:00:00.000Z']);
+    const saoPauloMidnightAsUtc = '2026-11-07T03:00:00.000Z';
+    expect(params).toEqual([saoPauloMidnightAsUtc]);
   });
 
   it('create saves reference_only as status reference with a null proposal', async () => {
@@ -190,21 +190,45 @@ describe('ArticleActionsService', () => {
     expect(mockDb.get).not.toHaveBeenCalled();
   });
 
-  it('create rejects connect_to_note targeting wiki/log.md', async () => {
-    await expect(
-      service.create(
-        saveInput({
-          disposition: 'connect_to_note',
-          proposal: proposal({
-            definition_of_done: null,
-            target: 'wiki/log.md',
-            wiki_bullet: '- Source: How MCP servers work',
-          }),
-        }),
+  function connectToNote(target: string): SaveArticleActionDto {
+    return saveInput({
+      disposition: 'connect_to_note',
+      proposal: proposal({
+        definition_of_done: null,
+        target,
+        wiki_bullet: '- Source: How MCP servers work',
+      }),
+    });
+  }
+
+  it.each([
+    'wiki/index.md',
+    'wiki/log.md',
+    'wiki/../secrets.md',
+    'wiki/topics/..md',
+    'notes/mcp.md',
+    'wiki/mcp.txt',
+  ])('create rejects connect_to_note targeting %s', async (target) => {
+    await expect(service.create(connectToNote(target))).rejects.toThrow(
+      new BadRequestException(
+        'connect_to_note requires proposal.target as wiki/<page>.md, not wiki/index.md or wiki/log.md',
       ),
-    ).rejects.toThrow(BadRequestException);
+    );
     expect(mockDb.get).not.toHaveBeenCalled();
   });
+
+  it.each(['wiki/mcp.md', 'wiki/topics/index.md'])(
+    'create accepts connect_to_note targeting %s',
+    async (target) => {
+      nextGet(actionRow({ disposition: 'connect_to_note' }));
+
+      await service.create(connectToNote(target));
+
+      expect(JSON.parse(mockDb.get.mock.calls[0][1][3])).toEqual(
+        expect.objectContaining({ target }),
+      );
+    },
+  );
 
   it('create returns 409 when the article already has an action', async () => {
     nextGet(undefined, pgError(PG_UNIQUE_VIOLATION));
@@ -304,5 +328,54 @@ describe('ArticleActionsService', () => {
 
     expect(second).toEqual(first);
     expect(mockDb.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('transition to executed on an executed row returns it without writing', async () => {
+    const executed = actionRow({
+      status: 'executed',
+      external_ref: 'notion-page',
+    });
+    nextAll([executed]);
+    nextGet(executed);
+
+    const result = await service.transition('a22a8280', {
+      status: 'executed',
+      external_ref: 'notion-page',
+    });
+
+    expect(result.status).toBe('executed');
+    expect(mockDb.get).not.toHaveBeenCalled();
+  });
+
+  it('create keeps a task at exactly the 0.7 confidence bar as proposed', async () => {
+    nextGet(actionRow({ confidence: 0.7 }));
+
+    await service.create(saveInput({ confidence: 0.7 }));
+
+    const params = mockDb.get.mock.calls[0][1];
+    expect(params[0]).toBe('task');
+    expect(params[4]).toBe('proposed');
+    expect(params[5]).toBeNull();
+  });
+
+  it('create stores an experiment with its timebox and success signal', async () => {
+    const experiment = proposal({
+      definition_of_done: null,
+      timebox_minutes: 30,
+      success_signal: 'The wiki search answers in under a second',
+    });
+    nextGet(actionRow({ disposition: 'experiment', proposal: experiment }));
+
+    await service.create(
+      saveInput({ disposition: 'experiment', proposal: experiment }),
+    );
+
+    const params = mockDb.get.mock.calls[0][1];
+    expect(JSON.parse(params[3])).toEqual(
+      expect.objectContaining({
+        timebox_minutes: 30,
+        success_signal: 'The wiki search answers in under a second',
+      }),
+    );
   });
 });

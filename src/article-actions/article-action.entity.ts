@@ -76,8 +76,7 @@ export interface PendingArticle {
   processed_content: string;
 }
 
-// `proposal` is JSONB, which pg parses into an object, and `title`/`url` come
-// from the joined `articles` row.
+// pg parses the JSONB `proposal` column into an object: https://node-postgres.com/features/types
 export interface ArticleActionRow
   extends Omit<ArticleAction, 'short_id' | 'created_at' | 'updated_at'> {
   created_at: string;
@@ -147,7 +146,6 @@ export class SaveArticleActionDto {
   @MaxLength(1000)
   rationale: string;
 
-  // Null for reference_only. Omitting it counts as null.
   @IsOptional()
   @ValidateNested()
   @Type(() => ActionProposalDto)
@@ -160,7 +158,6 @@ export class TransitionArticleActionDto {
   })
   status: TransitionTarget;
 
-  // The Notion page id or wiki commit the executor produced.
   @IsOptional()
   @IsString()
   @MaxLength(500)

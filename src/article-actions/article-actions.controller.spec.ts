@@ -30,7 +30,7 @@ describe('ArticleActionsController', () => {
     'revise',
     'transition',
   ] as const)('%s is marked @ApiKeyAllowed()', (route) => {
-    // SetMetadata stores method metadata on the handler function itself.
+    // SetMetadata stores metadata on the handler function: https://docs.nestjs.com/fundamentals/execution-context#low-level-approach
     const allowed = Reflect.getMetadata(
       API_KEY_ALLOWED_KEY,
       ArticleActionsController.prototype[route],

@@ -1,5 +1,5 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
-import { Pool, QueryResult } from 'pg';
+import { ClientBase, Pool, QueryResult } from 'pg';
 import {
   DatabaseConnection,
   PreparedStatement,
@@ -55,17 +55,22 @@ function convertPlaceholders(sql: string): string {
   return converted;
 }
 
+type Queryable = Pick<ClientBase, 'query'>;
+
 class PostgresConnection implements DatabaseConnection {
-  constructor(private pool: Pool) {}
+  constructor(
+    private queryable: Queryable,
+    private end: (callback: (err?: Error) => void) => void,
+  ) {}
 
   prepare(sql: string): PreparedStatement {
-    return new PostgresPreparedStatement(this.pool, sql);
+    return new PostgresPreparedStatement(this.queryable, sql);
   }
 
   run(sql: string, params?: SqlParams, callback?: RunCallback): RunResult {
     const result: RunResult = {};
 
-    this.pool.query(
+    this.queryable.query(
       convertPlaceholders(sql),
       params || [],
       (err: Error | null, res?: QueryResult) => {
@@ -88,7 +93,7 @@ class PostgresConnection implements DatabaseConnection {
     params?: SqlParams,
     callback?: (err: Error | null, rows?: T[]) => void,
   ): void {
-    this.pool.query(
+    this.queryable.query(
       convertPlaceholders(sql),
       params || [],
       (err: Error | null, res?: QueryResult) => {
@@ -104,7 +109,7 @@ class PostgresConnection implements DatabaseConnection {
     params?: SqlParams,
     callback?: (err: Error | null, row?: T) => void,
   ): void {
-    this.pool.query(
+    this.queryable.query(
       convertPlaceholders(sql),
       params || [],
       (err: Error | null, res?: QueryResult) => {
@@ -120,7 +125,7 @@ class PostgresConnection implements DatabaseConnection {
   }
 
   close(callback?: (err: Error | null) => void): void {
-    this.pool.end((err?: Error) => {
+    this.end((err?: Error) => {
       if (callback) {
         callback(err || null);
       }
@@ -130,14 +135,14 @@ class PostgresConnection implements DatabaseConnection {
 
 class PostgresPreparedStatement implements PreparedStatement {
   constructor(
-    private pool: Pool,
+    private queryable: Queryable,
     private sql: string,
   ) {}
 
   run(params: SqlParams, callback?: RunCallback): RunResult {
     const result: RunResult = {};
 
-    this.pool.query(
+    this.queryable.query(
       convertPlaceholders(this.sql),
       params,
       (err: Error | null, res?: QueryResult) => {
@@ -212,10 +217,44 @@ export class DatabaseService implements OnModuleDestroy {
   }
 
   getDbConnection(): DatabaseConnection {
+    const pool = this.requirePool();
+    return new PostgresConnection(pool, (callback) => pool.end(callback));
+  }
+
+  async transaction<T>(
+    work: (db: DatabaseConnection) => Promise<T>,
+  ): Promise<T> {
+    const client = await this.requirePool().connect();
+    const db = new PostgresConnection(client, (callback) =>
+      callback(
+        new Error('A transaction connection closes when its transaction ends'),
+      ),
+    );
+
+    try {
+      await client.query('BEGIN');
+      const result = await work(db);
+      await client.query('COMMIT');
+      client.release();
+      return result;
+    } catch (err) {
+      // pg destroys a client released with an error instead of pooling it: https://node-postgres.com/apis/pool#releasing-clients
+      await client.query('ROLLBACK').then(
+        () => client.release(),
+        (rollbackErr: Error) => {
+          console.error('Error rolling back transaction:', rollbackErr);
+          client.release(rollbackErr);
+        },
+      );
+      throw err;
+    }
+  }
+
+  private requirePool(): Pool {
     if (!this.pool) {
       throw new Error('Database not initialized. Call initDb() first.');
     }
-    return new PostgresConnection(this.pool);
+    return this.pool;
   }
 
   async closeDb(): Promise<void> {
