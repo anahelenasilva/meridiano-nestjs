@@ -29,10 +29,6 @@ describe('CreateYoutubeChannelCommand', () => {
     channels.createChannel.mockResolvedValue(channel);
   });
 
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   it('creates the channel with every input field in order', async () => {
     await command.execute(input);
 

@@ -5,10 +5,6 @@ describe('extractVideoId', () => {
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   it.each([
     ['a watch URL', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'],
     ['a watch URL without www', 'https://youtube.com/watch?v=dQw4w9WgXcQ'],

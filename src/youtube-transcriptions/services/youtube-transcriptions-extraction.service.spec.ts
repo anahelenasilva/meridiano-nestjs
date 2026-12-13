@@ -175,7 +175,6 @@ describe('YoutubeTranscriptionsExtractionService', () => {
     let errorSpy: jest.SpyInstance;
 
     beforeEach(() => {
-      jest.restoreAllMocks();
       errorSpy = jest
         .spyOn(service['logger'], 'error')
         .mockImplementation(() => undefined);
@@ -338,10 +337,6 @@ describe('YoutubeTranscriptionsExtractionService', () => {
 
     const uniqueError = (message: string, code?: string) =>
       Object.assign(new Error(message), { code });
-
-    beforeEach(() => {
-      jest.restoreAllMocks();
-    });
 
     afterEach(() => {
       jest.useRealTimers();
