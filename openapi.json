@@ -157,6 +157,84 @@
         ],
         "type": "object"
       },
+      "ArticleResponseDto": {
+        "properties": {
+          "archived_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "categories": {
+            "items": {
+              "enum": [
+                "news",
+                "blog",
+                "research",
+                "nodejs",
+                "typescript",
+                "tutorial",
+                "other"
+              ],
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "custom_prompt": {
+            "nullable": true,
+            "type": "string"
+          },
+          "feed_profile": {
+            "type": "string"
+          },
+          "feed_source": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "image_url": {
+            "nullable": true,
+            "type": "string"
+          },
+          "impact_rating": {
+            "nullable": true,
+            "type": "number"
+          },
+          "processed_content": {
+            "nullable": true,
+            "type": "string"
+          },
+          "published_date": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "raw_content": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "title",
+          "published_date",
+          "feed_source",
+          "feed_profile",
+          "raw_content",
+          "created_at"
+        ],
+        "type": "object"
+      },
       "ArticlesFiltersDto": {
         "properties": {
           "category": {
@@ -1636,6 +1714,13 @@
         },
         "responses": {
           "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleResponseDto"
+                }
+              }
+            },
             "description": "Article updated"
           },
           "400": {
@@ -1683,6 +1768,13 @@
         ],
         "responses": {
           "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleResponseDto"
+                }
+              }
+            },
             "description": "Article unarchived"
           },
           "401": {
@@ -1718,6 +1810,13 @@
         ],
         "responses": {
           "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleResponseDto"
+                }
+              }
+            },
             "description": "Article archived"
           },
           "401": {

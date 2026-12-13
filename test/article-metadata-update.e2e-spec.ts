@@ -109,6 +109,36 @@ describe('PATCH /api/articles/:id (e2e)', () => {
       );
     });
 
+    it('returns every field of the updated article with the new title', async () => {
+      mockArticlesService.updateArticle.mockResolvedValue({
+        ...existingArticle,
+        title: 'New title',
+        archived_at: null,
+      });
+
+      const response = await request(app.getHttpServer())
+        .patch(`/api/articles/${ARTICLE_ID}`)
+        .send({ title: 'New title' })
+        .expect(200);
+
+      expect(response.body).toStrictEqual({
+        id: ARTICLE_ID,
+        url: 'https://example.com/article',
+        title: 'New title',
+        published_date: '2024-01-01T00:00:00.000Z',
+        feed_source: 'Original Source',
+        feed_profile: FeedProfile.TECHNOLOGY,
+        raw_content: 'raw',
+        processed_content: 'processed',
+        impact_rating: 5,
+        image_url: null,
+        categories: [ArticleCategory.NEWS],
+        custom_prompt: null,
+        created_at: '2024-01-01T00:00:00.000Z',
+        archived_at: null,
+      });
+    });
+
     it('trims a whitespace-padded title before persisting', async () => {
       await request(app.getHttpServer())
         .patch(`/api/articles/${ARTICLE_ID}`)
