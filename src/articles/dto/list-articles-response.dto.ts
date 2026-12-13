@@ -1,23 +1,9 @@
 import { NoteResponseDto } from '../../notes/note.entity';
-import { ArticleCategory } from '../article.entity';
+import { ArticleResponseDto } from './article-response.dto';
 
-export class ArticleListItemDto {
-  id: string;
-  url: string;
-  title: string;
-  published_date: Date;
-  feed_source: string;
-  feed_profile: string;
-  raw_content: string;
-  processed_content?: string | null;
+export class ArticleListItemDto extends ArticleResponseDto {
   content_html: string | null;
   processed_content_html: string | null;
-  impact_rating?: number | null;
-  image_url?: string | null;
-  categories?: ArticleCategory[] | null;
-  custom_prompt?: string | null;
-  created_at: Date;
-  archived_at?: Date | null;
   has_audio: boolean;
   note: NoteResponseDto | null;
   is_bookmarked: boolean;

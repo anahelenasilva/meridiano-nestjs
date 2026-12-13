@@ -39,6 +39,7 @@ import { ScraperService } from '../scraper/scraper.service';
 import { GenerateArticleAudioCommand } from './commands/generate-article-audio.command';
 import { ArticlesService } from './articles.service';
 import { ArticleJobsService } from './services/article-jobs.service';
+import { ArticleResponseDto } from './dto/article-response.dto';
 import { CreateArticleDto } from './dto/create-article.dto';
 import { GenerateUploadUrlDto } from './dto/generate-upload-url.dto';
 import { ListArticlesLeanRequestDto } from './dto/list-articles-lean-request.dto';
@@ -295,13 +296,13 @@ export class ArticlesController {
 
   @Patch(':id')
   @ApiOperation({ summary: 'Update editable metadata of an article' })
-  @ApiOkResponse({ description: 'Article updated' })
+  @ApiOkResponse({ description: 'Article updated', type: ArticleResponseDto })
   @ApiNotFoundResponse({ description: 'Article not found' })
   @ApiValidationErrorResponse()
   async updateArticle(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateArticleDto,
-  ) {
+  ): Promise<ArticleResponseDto> {
     const article = await this.articlesService.updateArticle(id, dto);
 
     if (!article) {
@@ -323,9 +324,14 @@ export class ArticlesController {
   @ApiOperation({
     summary: 'Archive an article so it leaves every article view',
   })
-  @ApiCreatedResponse({ description: 'Article archived' })
+  @ApiCreatedResponse({
+    description: 'Article archived',
+    type: ArticleResponseDto,
+  })
   @ApiNotFoundResponse({ description: 'Article not found' })
-  async archiveArticle(@Param('id', ParseUUIDPipe) id: string) {
+  async archiveArticle(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ArticleResponseDto> {
     const article = await this.articlesService.archiveArticle(id);
 
     if (!article) {
@@ -339,9 +345,14 @@ export class ArticlesController {
   @ApiOperation({
     summary: 'Unarchive an article and return it to the article views',
   })
-  @ApiOkResponse({ description: 'Article unarchived' })
+  @ApiOkResponse({
+    description: 'Article unarchived',
+    type: ArticleResponseDto,
+  })
   @ApiNotFoundResponse({ description: 'Article not found' })
-  async unarchiveArticle(@Param('id', ParseUUIDPipe) id: string) {
+  async unarchiveArticle(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ArticleResponseDto> {
     const article = await this.articlesService.unarchiveArticle(id);
 
     if (!article) {
