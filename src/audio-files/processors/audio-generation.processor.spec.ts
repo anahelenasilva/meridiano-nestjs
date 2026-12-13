@@ -75,8 +75,6 @@ describe('AudioGenerationProcessor', () => {
   });
 
   it('closes nothing on module destroy when no worker started', async () => {
-    jest.mocked(closeWorker).mockClear();
-
     await processor.onModuleDestroy();
 
     expect(closeWorker).not.toHaveBeenCalled();
