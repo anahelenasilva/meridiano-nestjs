@@ -170,8 +170,11 @@ describe('ConfigService', () => {
         },
       );
 
-      expect(result).toContain('technology');
-      expect(result).toContain('CLUSTER SUMMARIES');
+      expect(result).toBe(
+        clusterAnalysisPrompt
+          .replaceAll('{feed_profile}', 'technology')
+          .replaceAll('{cluster_summaries_text}', 'CLUSTER SUMMARIES'),
+      );
       expect(result).not.toContain('{feed_profile}');
       expect(result).not.toContain('{cluster_summaries_text}');
     });
@@ -182,8 +185,11 @@ describe('ConfigService', () => {
         cluster_analyses_text: 'CLUSTER ANALYSES',
       });
 
-      expect(result).toContain('business');
-      expect(result).toContain('CLUSTER ANALYSES');
+      expect(result).toBe(
+        briefSynthesisPrompt
+          .replaceAll('{feed_profile}', 'business')
+          .replaceAll('{cluster_analyses_text}', 'CLUSTER ANALYSES'),
+      );
       expect(result).not.toContain('{feed_profile}');
       expect(result).not.toContain('{cluster_analyses_text}');
     });
