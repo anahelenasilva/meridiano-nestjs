@@ -8,7 +8,6 @@ import {
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { AudioFilesCleanupService } from '../../audio-files/audio-files-cleanup.service';
 import { NotesCleanupService } from '../../notes/notes-cleanup.service';
-import { CountTotalTranscriptionsInput } from '../dto/count-total-transcriptionsinput.dto';
 import { PaginatedYoutubeTranscriptionInput } from '../dto/paginated-youtub-transcription-input.dto';
 import {
   DBYoutubeTranscription,
@@ -310,52 +309,6 @@ export class YoutubeTranscriptionsService {
       postedAt: row.postedAt ? new Date(row.postedAt) : undefined,
       processedAt: new Date(row.processedAt),
     }));
-  }
-
-  async countTotalTranscriptions(
-    options: CountTotalTranscriptionsInput,
-  ): Promise<number> {
-    const db = this.databaseService.getDbConnection();
-
-    const { channel_id, channel_name, search, start_date, end_date } = options;
-
-    let query = `
-      SELECT COUNT(*) as count
-      FROM youtube_transcriptions yt
-      JOIN youtube_channels c ON c.id = yt.channel_id
-      WHERE 1=1`;
-    const params: (string | number)[] = [];
-
-    if (channel_id) {
-      query += ' AND yt.channel_id = ?';
-      params.push(channel_id);
-    }
-
-    if (channel_name) {
-      query += ' AND c.name = ?';
-      params.push(channel_name);
-    }
-
-    if (search) {
-      query +=
-        ' AND (yt.video_title LIKE ? OR yt.transcription_text LIKE ? OR yt.transcription_summary LIKE ?)';
-      const searchPattern = `%${search}%`;
-      params.push(searchPattern, searchPattern, searchPattern);
-    }
-
-    if (start_date) {
-      query += ' AND DATE(yt.posted_at) >= ?';
-      params.push(start_date);
-    }
-
-    if (end_date) {
-      query += ' AND DATE(yt.posted_at) <= ?';
-      params.push(end_date);
-    }
-
-    const row = await queryOne<{ count: number }>(db, query, params);
-
-    return row?.count ?? 0;
   }
 
   async delete(id: string): Promise<void> {

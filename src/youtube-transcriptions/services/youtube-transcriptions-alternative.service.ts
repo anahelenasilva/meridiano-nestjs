@@ -3,14 +3,6 @@ import { YoutubeTranscript } from 'youtube-transcript-plus';
 import { TranscriptItem } from '../../shared/types/video';
 import type { TranscriptSource } from './transcript-fetcher.service';
 
-interface FetchTranscriptOptions {
-  keepBrackets?: boolean;
-}
-
-interface CleanOptions {
-  keepBrackets?: boolean;
-}
-
 type PlayerFetchParams = {
   url: string;
   method?: string;
@@ -70,10 +62,6 @@ export class YoutubeTranscriptionsAlternativeService
 {
   readonly method = 'alternative';
 
-  isYouTubeUrl(url: string): boolean {
-    return /(^https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\//i.test(url);
-  }
-
   extractYouTubeId(input: string): string | null {
     if (!input) return null;
     const raw = String(input).trim();
@@ -102,51 +90,6 @@ export class YoutubeTranscriptionsAlternativeService
     return text;
   }
 
-  private cleanSegments(segments: string[], options?: CleanOptions): string[] {
-    const cleaned: string[] = [];
-    let prev = '';
-
-    for (const seg of segments) {
-      const s = String(seg || '')
-        .replace(/\s+/g, ' ')
-        .trim();
-
-      if (!s) continue;
-
-      const withoutTags = s.replace(/<[^>]+>/g, '').trim();
-      const withoutBrackets = options?.keepBrackets
-        ? withoutTags
-        : withoutTags.replace(/\[[^\]]*\]/g, '').trim();
-      const withoutCurlies = withoutBrackets
-        .replace(/\{[^}]+\}/g, '')
-        .replace(/♪/g, '')
-        .trim();
-      const t = withoutCurlies.replace(/\s+/g, ' ').trim();
-
-      if (!t) continue;
-      if (t === prev) continue;
-      if (prev && t.startsWith(prev)) {
-        const newPart = t.slice(prev.length).trim();
-        if (newPart) cleaned.push(newPart);
-      } else if (prev && t.includes(prev)) {
-        const idx = t.indexOf(prev);
-        const newPart = (t.slice(0, idx) + t.slice(idx + prev.length)).trim();
-        if (newPart) cleaned.push(newPart);
-      } else {
-        cleaned.push(t);
-      }
-
-      prev = t;
-    }
-
-    return cleaned;
-  }
-
-  private toParagraph(segments: string[], options?: CleanOptions): string {
-    const cleaned = this.cleanSegments(segments, options);
-    return cleaned.join(' ').replace(/\s+/g, ' ').trim();
-  }
-
   async fetchTranscript(videoId: string): Promise<TranscriptItem[]> {
     const id = this.extractYouTubeId(videoId);
     if (!id) {
@@ -165,22 +108,5 @@ export class YoutubeTranscriptionsAlternativeService
         offset: entry.offset,
       };
     });
-  }
-
-  async fetchTranscriptAsText(
-    videoId: string,
-    options?: FetchTranscriptOptions,
-  ): Promise<string> {
-    const transcript = await this.fetchTranscript(videoId);
-    const segments = transcript.map((item) => item.text);
-    const paragraph = this.toParagraph(segments, {
-      keepBrackets: options?.keepBrackets,
-    });
-
-    if (!paragraph) {
-      throw new Error('Empty transcript');
-    }
-
-    return paragraph;
   }
 }
