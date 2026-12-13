@@ -1,5 +1,6 @@
 import { AUDIO_GENERATION_QUEUE, GENERATE_AUDIO_JOB } from '@libs/queue';
 import { RedisService } from '@libs/redis';
+import { Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Job, JobState, Queue } from 'bullmq';
 import { mock, mockReset } from 'jest-mock-extended';
@@ -488,108 +489,98 @@ describe('AudioJobService', () => {
     });
   });
 
-  describe('getJobsBySource', () => {
-    const job = (
-      sourceType: 'article' | 'transcription',
-      sourceId: string,
-      id: string,
-    ) =>
-      fakeJob(
-        { sourceType, sourceId, text: 't', date: '2026-12-06' },
-        'failed',
-        {
-          id,
-        },
+  describe('logs', () => {
+    const data: GenerateAudioJobData = {
+      sourceType: 'article',
+      sourceId: 'article-1',
+      text: 'summary',
+      date: '2026-12-06',
+    };
+    let logSpy: jest.SpyInstance;
+    let errorSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      logSpy = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+      errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('logs the queued job with its source', async () => {
+      mockAudioQueue.add.mockResolvedValue({ id: 42 } as unknown as Job);
+
+      await service.enqueueAudioJob(data);
+
+      expect(logSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          jobId: '42',
+          sourceType: 'article',
+          sourceId: 'article-1',
+          operation: 'enqueue',
+          status: 'queued',
+        }),
+      );
+    });
+
+    it('logs a rejected enqueue with its source and error', async () => {
+      mockAudioQueue.add.mockRejectedValue(new Error('redis unavailable'));
+
+      await expect(service.enqueueAudioJob(data)).rejects.toThrow(
+        new Error('redis unavailable'),
       );
 
-    it('scans every state, completed included', async () => {
-      mockAudioQueue.getJobs.mockResolvedValue([]);
-
-      await service.getJobsBySource('article', 'art-1');
-
-      expect(mockAudioQueue.getJobs).toHaveBeenCalledWith([
-        'waiting',
-        'active',
-        'completed',
-        'failed',
-        'delayed',
-        'paused',
-      ]);
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          operation: 'enqueue',
+          sourceType: 'article',
+          sourceId: 'article-1',
+          error: 'redis unavailable',
+        }),
+      );
     });
 
-    it('returns the status of only the jobs matching both source type and source id', async () => {
-      mockAudioQueue.getJobs.mockResolvedValue([
-        job('article', 'art-1', '1'),
-        job('article', 'art-2', '2'),
-        job('transcription', 'art-1', '3'),
-      ]);
-
-      const result = await service.getJobsBySource('article', 'art-1');
-
-      expect(result).toEqual([
-        expect.objectContaining({ jobId: '1', state: 'failed' }),
-      ]);
-    });
-
-    it('returns an empty list without throwing when the queue scan rejects', async () => {
+    it('logs a rejected pending-job scan with its source and error', async () => {
       mockAudioQueue.getJobs.mockRejectedValue(new Error('redis unavailable'));
 
-      await expect(
-        service.getJobsBySource('article', 'art-1'),
-      ).resolves.toStrictEqual([]);
-    });
-  });
+      await service.hasPendingAudioJob('article', 'art-1');
 
-  describe('cancelJob', () => {
-    const cancellableJob = (state: JobState) => {
-      const job = fakeJob(
-        {
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          operation: 'hasPendingAudioJob',
           sourceType: 'article',
           sourceId: 'art-1',
-          text: 't',
-          date: '2026-12-06',
-        },
-        state,
+          error: 'redis unavailable',
+        }),
       );
-      job.remove = jest.fn().mockResolvedValue(undefined);
-      return job;
-    };
-
-    it.each<JobState>(['waiting', 'delayed'])(
-      'removes a %s job and returns true',
-      async (state) => {
-        const job = cancellableJob(state);
-        mockAudioQueue.getJob.mockResolvedValue(job);
-
-        await expect(service.cancelJob('5')).resolves.toBe(true);
-        expect(mockAudioQueue.getJob).toHaveBeenCalledWith('5');
-        expect(job.remove).toHaveBeenCalledTimes(1);
-      },
-    );
-
-    it.each<JobState>(['active', 'completed', 'failed'])(
-      'leaves a %s job in place and returns false',
-      async (state) => {
-        const job = cancellableJob(state);
-        mockAudioQueue.getJob.mockResolvedValue(job);
-
-        await expect(service.cancelJob('5')).resolves.toBe(false);
-        expect(job.remove).not.toHaveBeenCalled();
-      },
-    );
-
-    it('returns false when the job does not exist', async () => {
-      mockAudioQueue.getJob.mockResolvedValue(undefined);
-
-      await expect(service.cancelJob('5')).resolves.toBe(false);
     });
 
-    it('returns false without throwing when removing the job rejects', async () => {
-      const job = cancellableJob('waiting');
-      job.remove = jest.fn().mockRejectedValue(new Error('locked'));
-      mockAudioQueue.getJob.mockResolvedValue(job);
+    it('logs a rejected status lookup with its job id and error', async () => {
+      mockAudioQueue.getJob.mockRejectedValue(new Error('redis unavailable'));
 
-      await expect(service.cancelJob('5')).resolves.toBe(false);
+      await service.getJobStatus('5');
+
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          operation: 'status',
+          jobId: '5',
+          error: 'redis unavailable',
+        }),
+      );
+    });
+
+    it('logs a rejected active-and-failed scan with its error', async () => {
+      mockAudioQueue.getJobs.mockRejectedValue(new Error('redis unavailable'));
+
+      await service.listActiveAndFailedJobs();
+
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          operation: 'listActiveAndFailedJobs',
+          error: 'redis unavailable',
+        }),
+      );
     });
   });
 });

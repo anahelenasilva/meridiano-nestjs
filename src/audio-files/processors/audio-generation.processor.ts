@@ -171,31 +171,6 @@ export class AudioGenerationProcessor implements OnModuleInit, OnModuleDestroy {
     return shouldRetry ? new Error(message) : new UnrecoverableError(message);
   }
 
-  async getQueueMetrics(): Promise<{
-    waiting: number;
-    active: number;
-    completed: number;
-    failed: number;
-    delayed: number;
-    paused: number;
-  }> {
-    const waiting = await this.audioQueue.getWaitingCount();
-    const active = await this.audioQueue.getActiveCount();
-    const completed = await this.audioQueue.getCompletedCount();
-    const failed = await this.audioQueue.getFailedCount();
-    const delayed = await this.audioQueue.getDelayedCount();
-    const paused = 0;
-
-    return {
-      waiting,
-      active,
-      completed,
-      failed,
-      delayed,
-      paused,
-    };
-  }
-
   async onModuleDestroy() {
     if (this.worker) {
       await closeWorker(this.worker);
