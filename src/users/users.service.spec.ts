@@ -21,6 +21,16 @@ const returnsRow =
     callback(null, row);
   };
 
+const failsWith =
+  (error: Error) =>
+  (
+    sql: string,
+    params: unknown[],
+    callback: (err: Error | null, row?: unknown) => void,
+  ) => {
+    callback(error);
+  };
+
 describe('UsersService', () => {
   const mockDatabaseService = mock<DatabaseService>();
   const mockDb = {
@@ -59,35 +69,22 @@ describe('UsersService', () => {
       });
     });
 
-    it('logs the query failure', async () => {
-      const error = new Error('db down');
-      mockDb.get.mockImplementationOnce((sql, params, callback) => {
-        callback(error);
-      });
-
-      await service.getUserById('user-1').catch(() => undefined);
-
-      expect(console.error).toHaveBeenCalledWith(
-        'Error fetching user by id:',
-        error,
-      );
-    });
-
     it('resolves null when no user matches', async () => {
-      mockDb.get.mockImplementationOnce((sql, params, callback) => {
-        callback(null, undefined);
-      });
+      mockDb.get.mockImplementationOnce(returnsRow(undefined));
 
       await expect(service.getUserById('missing')).resolves.toBeNull();
     });
 
-    it('maps a query failure to an InternalServerErrorException', async () => {
-      mockDb.get.mockImplementationOnce((sql, params, callback) => {
-        callback(new Error('db down'));
-      });
+    it('logs a query failure and maps it to an InternalServerErrorException', async () => {
+      const error = new Error('db down');
+      mockDb.get.mockImplementationOnce(failsWith(error));
 
       await expect(service.getUserById('user-1')).rejects.toThrow(
         new InternalServerErrorException('Failed to fetch user'),
+      );
+      expect(console.error).toHaveBeenCalledWith(
+        'Error fetching user by id:',
+        error,
       );
     });
 
@@ -159,9 +156,7 @@ describe('UsersService', () => {
 
     it('logs a query failure and maps it to an InternalServerErrorException', async () => {
       const error = new Error('db down');
-      mockDb.get.mockImplementationOnce((sql, params, callback) => {
-        callback(error);
-      });
+      mockDb.get.mockImplementationOnce(failsWith(error));
 
       await expect(service.getUserByEmail('ana@example.com')).rejects.toThrow(
         new InternalServerErrorException('Failed to fetch user'),
@@ -173,13 +168,10 @@ describe('UsersService', () => {
     });
 
     it('includes the password only when asked', async () => {
-      const returnsRowWithPassword = (
-        sql: string,
-        params: unknown[],
-        callback: (err: Error | null, row?: unknown) => void,
-      ) => {
-        callback(null, { ...USER_ROW, password: 'hashed' });
-      };
+      const returnsRowWithPassword = returnsRow({
+        ...USER_ROW,
+        password: 'hashed',
+      });
       mockDb.get
         .mockImplementationOnce(returnsRowWithPassword)
         .mockImplementationOnce(returnsRowWithPassword);
