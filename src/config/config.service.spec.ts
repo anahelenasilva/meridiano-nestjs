@@ -111,50 +111,6 @@ describe('ConfigService', () => {
       expect(result).not.toContain('{article_content}');
     });
 
-    it('fills the cluster analysis prompt with profile and summaries', () => {
-      const result = service.getClusterAnalysisPrompt(
-        FeedProfile.TECHNOLOGY,
-        'CLUSTER SUMMARIES',
-      );
-
-      expect(result).toContain('technology');
-      expect(result).toContain('CLUSTER SUMMARIES');
-      expect(result).not.toContain('{feed_profile}');
-      expect(result).not.toContain('{cluster_summaries_text}');
-    });
-
-    it('fills a custom cluster analysis prompt instead of the default', () => {
-      expect(
-        service.getClusterAnalysisPrompt(
-          FeedProfile.SCIENCE,
-          'SUMMARIES',
-          'Custom {feed_profile}: {cluster_summaries_text}',
-        ),
-      ).toBe('Custom science: SUMMARIES');
-    });
-
-    it('fills the brief synthesis prompt with profile and analyses', () => {
-      const result = service.getBriefSynthesisPrompt(
-        FeedProfile.BUSINESS,
-        'CLUSTER ANALYSES',
-      );
-
-      expect(result).toContain('business');
-      expect(result).toContain('CLUSTER ANALYSES');
-      expect(result).not.toContain('{feed_profile}');
-      expect(result).not.toContain('{cluster_analyses_text}');
-    });
-
-    it('fills a custom brief synthesis prompt instead of the default', () => {
-      expect(
-        service.getBriefSynthesisPrompt(
-          FeedProfile.HEALTH,
-          'ANALYSES',
-          'Custom {feed_profile}: {cluster_analyses_text}',
-        ),
-      ).toBe('Custom health: ANALYSES');
-    });
-
     it('fills the custom briefing prompt with profile and summaries', () => {
       const result = service.getCustomBriefPrompt(
         FeedProfile.POLITICS,

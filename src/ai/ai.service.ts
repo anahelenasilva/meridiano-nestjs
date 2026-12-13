@@ -205,44 +205,4 @@ export class AiService implements OnModuleInit {
     }
     return this.groqTtsPolicyService.generateAudio(text, voice || '');
   }
-
-  async testApiConnectivity(): Promise<{
-    deepseek: boolean;
-    embedding: boolean;
-    errors: string[];
-  }> {
-    const errors: string[] = [];
-    let deepseekWorking = false;
-    let embeddingWorking = false;
-
-    try {
-      if (!this.deepseekAdapter)
-        throw new Error('Deepseek adapter not initialized');
-      const response = await this.deepseekAdapter.chat(
-        'Respond with "OK" if you can read this.',
-      );
-      deepseekWorking = !!response;
-      if (!deepseekWorking) {
-        errors.push('Deepseek API returned null response');
-      }
-    } catch (error) {
-      errors.push(`Deepseek API error: ${String(error)}`);
-    }
-
-    try {
-      if (!this.embedPolicyService)
-        throw new Error('Embedding adapter not initialized');
-      const embedding = await this.embedPolicyService.embed(
-        'This is a test for embedding API connectivity.',
-      );
-      embeddingWorking = Array.isArray(embedding) && embedding.length > 0;
-      if (!embeddingWorking) {
-        errors.push('Embedding API returned null or empty embedding');
-      }
-    } catch (error) {
-      errors.push(`Embedding API error: ${String(error)}`);
-    }
-
-    return { deepseek: deepseekWorking, embedding: embeddingWorking, errors };
-  }
 }

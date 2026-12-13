@@ -165,7 +165,7 @@ describe('ConfigService models', () => {
   describe('getProcessingModeForChannel', () => {
     it('starts with no full-context channels', () => {
       expect(
-        service.getConfig().youtubeTranscriptions.fullContextChannels,
+        configsOf(service).youtubeTranscriptions.fullContextChannels,
       ).toEqual([]);
     });
 

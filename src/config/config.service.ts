@@ -78,10 +78,6 @@ export class ConfigService {
     },
   };
 
-  getConfig(): Config {
-    return this.CONFIGS;
-  }
-
   getPrompt(promptType: keyof Config['prompts']): string {
     return this.CONFIGS.prompts[promptType];
   }
@@ -110,30 +106,6 @@ export class ConfigService {
   getTranscriptionSummaryPrompt(transcriptionText: string): string {
     return this.formatPrompt(this.CONFIGS.prompts.transcriptionSummary, {
       article_content: transcriptionText,
-    });
-  }
-
-  getClusterAnalysisPrompt(
-    feedProfile: FeedProfile,
-    clusterSummariesText: string,
-    customPrompt?: string,
-  ): string {
-    const template = customPrompt || this.CONFIGS.prompts.clusterAnalysis;
-    return this.formatPrompt(template, {
-      feed_profile: feedProfile,
-      cluster_summaries_text: clusterSummariesText,
-    });
-  }
-
-  getBriefSynthesisPrompt(
-    feedProfile: FeedProfile,
-    clusterAnalysesText: string,
-    customPrompt?: string,
-  ): string {
-    const template = customPrompt || this.CONFIGS.prompts.briefSynthesis;
-    return this.formatPrompt(template, {
-      feed_profile: feedProfile,
-      cluster_analyses_text: clusterAnalysesText,
     });
   }
 
