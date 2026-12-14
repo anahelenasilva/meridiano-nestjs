@@ -400,6 +400,8 @@ jobs:
             echo "::warning::The agent changed files under .github/. Not pushing them."
             exit 0
           fi
+          # Like "Push": the token reaches git for this one push, with hooks
+          # off.
           auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           git -c core.hooksPath=/dev/null \
             -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
