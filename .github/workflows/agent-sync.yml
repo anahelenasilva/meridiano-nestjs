@@ -340,8 +340,14 @@ jobs:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}
         run: |
           gh pr edit "$PR_NUMBER" --add-label "agent:blocked" || true
+          # A retry after REWORK or CLOSE meets the same main and stops again.
+          if grep -qE '^(REWORK|CLOSE)\b' /tmp/resolve-note.md 2>/dev/null; then
+            advice="Rework this PR on top of main or close it, as the note says."
+          else
+            advice="Remove \`agent:blocked\` and the next merge to main or the daily run tries again."
+          fi
           {
-            echo "Merging main (\`${MAIN_SHA::7}\`) into this branch failed, so it is still behind main. See the [logs](${RUN_URL}). Remove \`agent:blocked\` and the next merge to main or the daily run tries again."
+            echo "Merging main (\`${MAIN_SHA::7}\`) into this branch failed, so it is still behind main. See the [logs](${RUN_URL}). ${advice}"
             if [ -s /tmp/resolve-note.md ]; then
               echo ""
               echo "The merge agent's note:"
