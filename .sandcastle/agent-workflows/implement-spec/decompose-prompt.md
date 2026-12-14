@@ -26,3 +26,7 @@ Cut the spec into tickets on these lines:
   status or body.
 
 You will be asked for the queue as structured output.
+
+When the work is done, put `<promise>COMPLETE</promise>` alone on the last line
+of your final message, and nowhere before it. Sandcastle stops the run when
+it sees that line, even if a process you started keeps the session open.

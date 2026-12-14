@@ -49,3 +49,7 @@ in docs/agents/issue-tracker.md, such as
 Write your summary to /tmp/pr-body.md: what the ticket asked for, what you
 built, what you deliberately left out. In its Evidence section, list the e2e
 specs and the commands you ran, with their results.
+
+When the work is done, put `<promise>COMPLETE</promise>` alone on the last line
+of your final message, and nowhere before it. Sandcastle stops the run when
+it sees that line, even if a process you started keeps the session open.

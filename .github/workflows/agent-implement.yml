@@ -50,8 +50,9 @@ name: Agent - Implement A Ticket
 #   GH_TOKEN is set on the steps that call GitHub, never on the job. The
 #   agent's step, and every step that runs code the agent wrote, has no
 #   GitHub token in its environment. The checkout does not keep one either
-#   (`persist-credentials: false`), so the only step that can push is the one
-#   that hands git the token for that one command.
+#   (`persist-credentials: false`), so only two steps can push: "Push", and
+#   "Save the agent's commits on failure". Each hands git the token
+#   for that one command.
 #
 #   That keeps the token out of the agent's way. It is not a wall. The agent
 #   runs on the same machine as the steps that hold the PAT, with no sandbox,
@@ -369,8 +370,42 @@ jobs:
           # a chain that stopped says nothing.
           gh pr edit "$PR_URL" --add-label "agent:review"
 
+      - name: Show what was still running
+        # A run that times out often has a child process still alive: a dev
+        # server, a test runner, a subagent. This names it. GitHub cancels a
+        # job that hits timeout-minutes, so cancelled() covers that case.
+        if: failure() || cancelled()
+        run: ps -ef --forest || true
+
+      - name: Save the agent's commits on failure
+        # The agent can finish its work and still fail the step, for
+        # example when its process hangs after its last message, or the job
+        # hits timeout-minutes. Pushing the branch keeps those commits. It
+        # opens no pull request, and it skips a branch that touches .github/,
+        # for the reason the check step gives.
+        id: save
+        if: (failure() || cancelled()) && steps.branch.outputs.base != ''
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          BASE: ${{ steps.branch.outputs.base }}
+        run: |
+          set -euo pipefail
+          if [ "$(git rev-list --count "$BASE..HEAD")" -eq 0 ]; then
+            echo "The agent made no commits. Nothing to save."
+            exit 0
+          fi
+          if [ -n "$(git diff --name-only "$BASE..HEAD" -- .github)" ]; then
+            echo "::warning::The agent changed files under .github/. Not pushing them."
+            exit 0
+          fi
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c core.hooksPath=/dev/null \
+            -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push "https://github.com/${GH_REPO}.git" "HEAD:refs/heads/${BRANCH}"
+          echo "saved=true" >> "$GITHUB_OUTPUT"
+
       - name: Mark blocked on failure
-        if: failure()
+        if: failure() || cancelled()
         env:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}
         run: gh issue edit "$ISSUE_NUMBER" --add-label "agent:blocked" || true
@@ -381,15 +416,23 @@ jobs:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}
           JOB_STATUS: ${{ job.status }}
           PR_URL: ${{ steps.pr.outputs.url }}
+          SAVED: ${{ steps.save.outputs.saved }}
         run: |
           where=""
           [ -n "$PR_URL" ] && where=" Pull request: ${PR_URL}, from \`${BRANCH}\`."
+          [ -z "$PR_URL" ] && [ "$SAVED" = "true" ] && where=" The agent's commits are on \`${BRANCH}\`."
           retry=""
-          if [ "$JOB_STATUS" = "failure" ]; then
+          # A cancelled run is a failed one too: GitHub cancels a job that
+          # hits timeout-minutes.
+          if [ "$JOB_STATUS" != "success" ]; then
             if [ -n "$PR_URL" ]; then
               # The pull request exists. Only the hand-off failed, so a new
               # implement run would build a second pull request.
               retry=" The pull request was not handed to the reviewer. Add \`agent:review\` to it to have it reviewed."
+            elif [ "$SAVED" = "true" ]; then
+              # A retry starts a new branch from main and does not reuse
+              # this one.
+              retry=" Open a pull request from that branch to keep the work, or re-add \`agent:implement\` to start over from main."
             else
               retry=" Re-add \`agent:implement\` to retry."
             fi

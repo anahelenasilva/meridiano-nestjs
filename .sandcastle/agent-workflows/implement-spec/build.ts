@@ -7,6 +7,8 @@ await sandcastle.run({
   name: 'build-ticket',
   agent: claudeAgent('claude-sonnet-5-5'),
   sandbox: noSandbox(),
-  logging: { type: 'stdout' },
+  // verbose prints every raw Claude Code event, so a stuck run shows its
+  // last event in the Actions log.
+  logging: { type: 'stdout', verbose: true },
   promptFile: path.join(import.meta.dirname, 'build-prompt.md'),
 });

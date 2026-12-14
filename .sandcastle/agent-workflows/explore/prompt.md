@@ -33,3 +33,7 @@ Include filenames, and lines of code. Remember that the agent that implements wi
      - last, the open questions a human has to settle. An empty list is a claim, and usually a wrong one.
 
 You and every subagent are read-only. Your tools are Read, Grep, Glob, Agent and `pnpm test ...` in Bash, and every other call is denied, so don't try to write files, use git or gh, or reach the network. The plan is your only output, and you will be asked for it as structured output. The workflow checks it, posts every comment and closes every duplicate.
+
+When the work is done, put `<promise>COMPLETE</promise>` alone on the last line
+of your final message, and nowhere before it. Sandcastle stops the run when
+it sees that line, even if a process you started keeps the session open.
