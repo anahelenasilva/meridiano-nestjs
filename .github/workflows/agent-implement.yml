@@ -373,7 +373,9 @@ jobs:
       - name: Show what was still running
         # A run that times out often has a child process still alive: a dev
         # server, a test runner, a subagent. This names it. GitHub cancels a
-        # job that hits timeout-minutes, so cancelled() covers that case.
+        # job that hits timeout-minutes, so cancelled() covers that case
+        # (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idtimeout-minutes,
+        # https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#cancelled).
         if: failure() || cancelled()
         run: ps -ef --forest || true
 
@@ -423,7 +425,8 @@ jobs:
           [ -z "$PR_URL" ] && [ "$SAVED" = "true" ] && where=" The agent's commits are on \`${BRANCH}\`."
           retry=""
           # A cancelled run is a failed one too: GitHub cancels a job that
-          # hits timeout-minutes.
+          # hits timeout-minutes
+          # (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idtimeout-minutes).
           if [ "$JOB_STATUS" != "success" ]; then
             if [ -n "$PR_URL" ]; then
               # The pull request exists. Only the hand-off failed, so a new
