@@ -280,7 +280,7 @@ jobs:
           pnpm exec tsx .sandcastle/agent-workflows/resolve/resolve.ts
           # The agent aborts the merge when main made the PR stale, and its
           # note says why. The failure steps label the PR and post the note.
-          if grep -qE '^(REWORK|CLOSE)\b' /tmp/resolve-note.md 2>/dev/null; then
+          if head -n1 /tmp/resolve-note.md 2>/dev/null | grep -qE '^(REWORK|CLOSE)\b'; then
             echo "::error::The merge agent stopped: $(head -n1 /tmp/resolve-note.md)"
             exit 1
           fi
@@ -341,7 +341,7 @@ jobs:
         run: |
           gh pr edit "$PR_NUMBER" --add-label "agent:blocked" || true
           # A retry after REWORK or CLOSE meets the same main and stops again.
-          if grep -qE '^(REWORK|CLOSE)\b' /tmp/resolve-note.md 2>/dev/null; then
+          if head -n1 /tmp/resolve-note.md 2>/dev/null | grep -qE '^(REWORK|CLOSE)\b'; then
             advice="Rework this PR on top of main or close it, as the note says."
           else
             advice="Remove \`agent:blocked\` and the next merge to main or the daily run tries again."
