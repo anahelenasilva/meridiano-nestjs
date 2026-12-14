@@ -19,13 +19,13 @@ When the answer to any of them is yes, do not resolve. Run
 is `REWORK` when the ticket still holds but the change needs rewriting on
 top of main, or `CLOSE` when main made the PR pointless, then the reason in
 one sentence. After that, name each main commit that caused it, and for
-`REWORK` the smallest rewrite. Then stop. The workflow marks the PR blocked
-and posts the note.
+`REWORK` the smallest rewrite. Then stop, and skip everything below: the
+workflow marks the PR blocked and posts the note.
 
-Otherwise, resolve every conflict. Main is what shipped, so keep main's behavior and
-put the PR's change on top of it. When the two cannot both hold, keep main's
-side, unless the ticket asks for the PR's. Files under `.github/` keep
-main's copy.
+Otherwise, resolve every conflict. Main is what shipped, so keep main's
+behavior and put the PR's change on top of it. When the two cannot both hold,
+keep main's side, unless the ticket asks for the PR's. Files under `.github/`
+keep main's copy.
 
 Then make the merged code pass, inside the merge:
 
