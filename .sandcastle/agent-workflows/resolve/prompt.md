@@ -5,7 +5,24 @@ through merging main into it: `git status` lists the conflicted files.
 /tmp/ticket.md is the ticket the PR closes, and /tmp/pr-body.md is the PR
 body.
 
-Resolve every conflict. Main is what shipped, so keep main's behavior and
+First check that the PR still belongs on main. Read its diff
+(`git diff MERGE_HEAD...HEAD`) and main's commits since it branched
+(`git log HEAD..MERGE_HEAD`), then ask:
+
+- Did main already solve the ticket, or replace the code the PR changes?
+- Did main delete, move or simplify the code the PR touches?
+- Would the merge bring back code main removed, or leave two ways to do the
+  same thing?
+
+When the answer to any of them is yes, do not resolve. Run
+`git merge --abort` and write /tmp/resolve-note.md for Ana. Its first line
+is `REWORK` when the ticket still holds but the change needs rewriting on
+top of main, or `CLOSE` when main made the PR pointless, then the reason in
+one sentence. After that, name each main commit that caused it, and for
+`REWORK` the smallest rewrite. Then stop. The workflow marks the PR blocked
+and posts the note.
+
+Otherwise, resolve every conflict. Main is what shipped, so keep main's behavior and
 put the PR's change on top of it. When the two cannot both hold, keep main's
 side, unless the ticket asks for the PR's. Files under `.github/` keep
 main's copy.

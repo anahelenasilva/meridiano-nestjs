@@ -18,7 +18,9 @@ name: Agent - Merge Main Into Open Pull Requests
 #   A conflict goes to an agent, .sandcastle/agent-workflows/resolve/, which
 #   resolves it, makes the checks pass and commits the merge. The workflow
 #   pushes that and posts the agent's note on the PR: each conflicted file,
-#   the side it kept and why.
+#   the side it kept and why. When main already solved, removed or replaced
+#   what the PR changes, the agent does not resolve: the PR is labelled
+#   `agent:blocked` and the comment carries its REWORK or CLOSE note.
 #
 #   Why not hand the conflict to agent-review.yml: GitHub never starts a
 #   `pull_request` workflow on a PR that has a merge conflict, so a label
@@ -276,6 +278,12 @@ jobs:
           fi
           # The agent comes from main: the merge just brought it in.
           pnpm exec tsx .sandcastle/agent-workflows/resolve/resolve.ts
+          # The agent aborts the merge when main made the PR stale, and its
+          # note says why. The failure steps label the PR and post the note.
+          if grep -qE '^(REWORK|CLOSE)\b' /tmp/resolve-note.md 2>/dev/null; then
+            echo "::error::The merge agent stopped: $(head -n1 /tmp/resolve-note.md)"
+            exit 1
+          fi
           if [ -f .git/MERGE_HEAD ] || [ -n "$(git status --porcelain)" ]; then
             echo "::error::The agent left the merge unfinished."
             git status --short
@@ -332,7 +340,16 @@ jobs:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}
         run: |
           gh pr edit "$PR_NUMBER" --add-label "agent:blocked" || true
-          gh pr comment "$PR_NUMBER" --body "Merging main (\`${MAIN_SHA::7}\`) into this branch failed, so it is still behind main. See the [logs](${RUN_URL}). Remove \`agent:blocked\` and the next merge to main or the daily run tries again." || true
+          {
+            echo "Merging main (\`${MAIN_SHA::7}\`) into this branch failed, so it is still behind main. See the [logs](${RUN_URL}). Remove \`agent:blocked\` and the next merge to main or the daily run tries again."
+            if [ -s /tmp/resolve-note.md ]; then
+              echo ""
+              echo "The merge agent's note:"
+              echo ""
+              cat /tmp/resolve-note.md
+            fi
+          } > /tmp/blocked-comment.md
+          gh pr comment "$PR_NUMBER" --body-file /tmp/blocked-comment.md || true
 
       - name: Post to the factory board
         # One line on Vercel Board's meridiano/factory channel when the PR is
