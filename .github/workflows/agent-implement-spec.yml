@@ -721,11 +721,50 @@ jobs:
           # a chain that ended is worse than a red one.
           gh pr edit "$BRANCH" --add-label "agent:review"
 
+      - name: Show what was still running
+        # A run that times out often has a child process still alive: a dev
+        # server, a test runner, a subagent. This names it. GitHub cancels a
+        # job that hits timeout-minutes, so cancelled() covers that case
+        # (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idtimeout-minutes,
+        # https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#cancelled).
+        if: failure() || cancelled()
+        run: ps -ef --forest || true
+
+      - name: Save the agent's commits on failure
+        # The agent can finish its work and still fail the step, for
+        # example when its process hangs after its last message, or the job
+        # hits timeout-minutes. Pushing the branch keeps those commits. It
+        # opens no pull request, and it skips a branch that touches .github/,
+        # for the reason the check step gives.
+        id: save
+        if: (failure() || cancelled()) && steps.branch.outputs.base != ''
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          BASE: ${{ steps.branch.outputs.base }}
+        run: |
+          set -euo pipefail
+          if [ "$(git rev-list --count "$BASE..HEAD")" -eq 0 ]; then
+            echo "The agent made no commits. Nothing to save."
+            exit 0
+          fi
+          if [ -n "$(git diff --name-only "$BASE..HEAD" -- .github)" ]; then
+            echo "::warning::The agent changed files under .github/. Not pushing them."
+            exit 0
+          fi
+          # Like "Push": the token reaches git for this one push, with hooks
+          # off.
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c core.hooksPath=/dev/null \
+            -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push "https://github.com/${GH_REPO}.git" "HEAD:refs/heads/${BRANCH}"
+          echo "saved=true" >> "$GITHUB_OUTPUT"
+
       - name: Move the ticket out of the frontier
         if: always()
         env:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}
           PR_URL: ${{ steps.ship.outputs.url }}
+          SAVED: ${{ steps.save.outputs.saved }}
         run: |
           set -euo pipefail
           gh issue edit "$TICKET" --remove-label "agent:in-progress" || true
@@ -747,8 +786,12 @@ jobs:
             gh label create "agent:blocked" --color B60205 \
               --description "An agent run failed here. Its comment says how to retry" || true
             gh issue edit "$TICKET" --add-label "agent:blocked"
+            # A ticket put back in the queue builds on a new branch from
+            # main and does not reuse the saved one.
+            retry="Take \`agent:blocked\` off to put it back in the queue."
+            [ "$SAVED" = "true" ] && retry="The agent's commits are on \`${BRANCH}\`. Open a pull request from that branch to keep the work, or take \`agent:blocked\` off to build it again from main."
             gh issue comment "$TICKET" \
-              --body "The chain could not finish this one (**${{ job.status }}**) - [logs](${RUN_URL}). Left open and labelled for a person. The queue will skip past it. Take \`agent:blocked\` off to put it back in the queue. <!-- factory:status -->"
+              --body "The chain could not finish this one (**${{ job.status }}**) - [logs](${RUN_URL}). Left open and labelled for a person. The queue will skip past it. ${retry} <!-- factory:status -->"
           fi
 
       - name: Post to the factory board
