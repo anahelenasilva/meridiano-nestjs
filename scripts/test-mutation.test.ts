@@ -236,6 +236,23 @@ describe('pnpm test:mutation with no file (changed lines)', () => {
     );
   });
 
+  it('mutates every mutable file under a directory argument, untracked ones included', () => {
+    write('src/mod/x.ts', tenLines('x'));
+    write('src/mod/x.spec.ts', tenLines('xs'));
+    write('src/mod/mod.module.ts', tenLines('mm'));
+    write('src/mod/deep/y.ts', tenLines('y'));
+    commit('module');
+    write('src/mod/z.ts', tenLines('z'));
+
+    const result = run(['src/mod']);
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      result.stdout.trim(),
+      'src/mod/deep/y.ts,src/mod/x.ts,src/mod/z.ts',
+    );
+  });
+
   it('prints the "no changed lines" line for a spec-only change', () => {
     write('libs/b.spec.ts', tenLines('spec'));
     commit('spec');

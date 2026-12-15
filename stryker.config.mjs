@@ -47,7 +47,21 @@ const ownSpecsRegex = (file) => {
   if (specs.length === 0) return undefined;
   return `/${escapeRegExp(dir)}/(${specs.map(escapeRegExp).join('|')})$`;
 };
-const testRegex = ownSpecsRegex(process.env.MUTATION_FILE);
+// `pnpm test:mutation <directory>` sets MUTATION_DIR, and the same limit keeps
+// Jest to the specs inside that directory. A directory with no spec keeps
+// every related spec.
+const dirSpecsRegex = (dir) => {
+  if (!dir) return undefined;
+  const relativeDir = relative(root, resolve(root, dir));
+  const hasSpec = readdirSync(resolve(root, relativeDir), {
+    recursive: true,
+  }).some((entry) => String(entry).endsWith('.spec.ts'));
+  if (!hasSpec) return undefined;
+  return `/${escapeRegExp(relativeDir)}/.*\\.spec\\.ts$`;
+};
+const testRegex =
+  ownSpecsRegex(process.env.MUTATION_FILE) ??
+  dirSpecsRegex(process.env.MUTATION_DIR);
 
 export default {
   testRunner: 'jest',
@@ -74,6 +88,11 @@ export default {
     enableFindRelatedTests: true,
     ...(testRegex && { config: { testRegex } }),
   },
+  // Each Jest worker starts near 0.8 GB and grows to about 3 GB on a module
+  // run, so Stryker's default of one worker per core but one fills a 16 GB
+  // Mac and swaps. 4 workers, each restarted after 50 mutants, stay in memory.
+  concurrency: 4,
+  maxTestRunnerReuse: 50,
   coverageAnalysis: 'perTest',
   // NestJS decorator arguments run at module load, and Stryker reruns every
   // test for each such static mutant.
