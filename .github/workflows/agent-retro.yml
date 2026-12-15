@@ -176,7 +176,9 @@ jobs:
 
   file:
     needs: retro
-    if: always() && needs.retro.outputs.numbers != ''
+    # Runs after a failed retro job too, so the board step posts the failure.
+    # Only a successful run over an empty week skips it.
+    if: always() && (needs.retro.result != 'success' || needs.retro.outputs.numbers != '')
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -214,22 +216,39 @@ jobs:
           gh label create "needs-a-human" --force --color D93F0B \
             --description "The factory stopped here"
 
+          # A re-run of this job reads the same report, so a title that
+          # already has an open retro issue is skipped.
+          open_titles="$(gh issue list --state open --label retro --limit 100 \
+            --json title --jq '.[].title')"
+
           # One compact JSON line per candidate, read on fd 3, which keeps the
           # loop's stdin free for the commands inside it
           # (https://www.gnu.org/software/bash/manual/html_node/Redirections.html).
+          # A failed create does not stop the loop: the rest are still filed,
+          # the board names them, and the step fails after the loop.
           filed=""
+          failed=0
           candidates="$(jq -c '.candidates[]' "$RUNNER_TEMP/report.json")"
           while IFS= read -r candidate <&3; do
             title="$(jq -r .title <<<"$candidate")"
+            if grep -qxF -- "$title" <<<"$open_titles"; then
+              echo "Already open: $title"
+              continue
+            fi
             jq -r --arg window "$WINDOW" --arg run "$RUN_URL" \
               '.body + "\n\nFiled by the weekly retro over the PRs merged \($window): \($run)\n"' \
               <<<"$candidate" > "$RUNNER_TEMP/body.md"
-            url="$(gh issue create --title "$title" --body-file "$RUNNER_TEMP/body.md" \
-              --label retro --label needs-a-human)"
-            filed="$filed #${url##*/}"
+            if url="$(gh issue create --title "$title" --body-file "$RUNNER_TEMP/body.md" \
+              --label retro --label needs-a-human)"; then
+              filed="$filed #${url##*/}"
+            else
+              echo "::error::Could not open an issue for: $title"
+              failed=$((failed + 1))
+            fi
           done 3<<<"$candidates"
           echo "Filed:$filed"
           echo "filed=$filed" >> "$GITHUB_OUTPUT"
+          [ "$failed" -eq 0 ]
 
       - name: Post to the factory board
         # One line on Vercel Board's meridiano/factory channel when the run

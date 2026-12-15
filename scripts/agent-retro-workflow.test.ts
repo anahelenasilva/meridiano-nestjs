@@ -27,7 +27,9 @@ describe('.github/workflows/agent-retro.yml', () => {
 
   // Logs each gh call, prints `stdout`, and answers `issue create` with the
   // issue's URL, as gh does (https://cli.github.com/manual/gh_issue_create).
-  const stubGh = (stdout: string) => {
+  // An `issue create` for `failTitle` exits 1, as a failed gh call does
+  // (https://cli.github.com/manual/gh_help_exit-codes).
+  const stubGh = (stdout: string, failTitle = '') => {
     const log = join(dir, 'gh.log');
     writeFileSync(log, '');
     mkdirSync(join(dir, 'bin'));
@@ -36,7 +38,9 @@ describe('.github/workflows/agent-retro.yml', () => {
       `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> '${log}'
 case "$1 $2" in
-  "issue create") echo "https://github.com/o/r/issues/$(wc -l < '${log}' | tr -d ' ')" ;;
+  "issue create")
+    [ -n '${failTitle}' ] && [ "$4" = '${failTitle}' ] && exit 1
+    echo "https://github.com/o/r/issues/$(wc -l < '${log}' | tr -d ' ')" ;;
   *) printf '%s' '${stdout}' ;;
 esac
 `,
@@ -232,6 +236,7 @@ jq -r "$filter" '${join(dir, 'fixtures')}'/"$name"
       assert.deepEqual(calls(), [
         `label create retro --force --color C5DEF5 --description The weekly retro found this in the setup behind last week's merged PRs`,
         'label create needs-a-human --force --color D93F0B --description The factory stopped here',
+        'issue list --state open --label retro --limit 100 --json title --jq .[].title',
         `issue create --title A lint rule rejects jest.restoreAllMocks() --body-file ${bodyFile} --label retro --label needs-a-human`,
         `issue create --title Second --body-file ${bodyFile} --label retro --label needs-a-human`,
       ]);
@@ -239,7 +244,36 @@ jq -r "$filter" '${join(dir, 'fixtures')}'/"$name"
         readFileSync(bodyFile, 'utf8'),
         'Body.\n\nFiled by the weekly retro over the PRs merged 2026-12-07..2026-12-13: https://run.example\n\n',
       );
-      assert.match(result.output, /^filed= #3 #4$/m);
+      assert.match(result.output, /^filed= #4 #5$/m);
+    });
+
+    it('files the rest when one create fails, then fails the step', () => {
+      stubGh('', 'First');
+
+      const result = fileStep([
+        { title: 'First', body: 'B.' },
+        { title: 'Second', body: 'B.' },
+      ]);
+
+      assert.notEqual(result.status, 0);
+      assert.match(result.output, /^filed= #5$/m);
+    });
+
+    it('skips a candidate whose title an open retro issue already has', () => {
+      const calls = stubGh('Second');
+
+      const result = fileStep([
+        { title: 'First', body: 'B.' },
+        { title: 'Second', body: 'B.' },
+      ]);
+
+      assert.equal(result.status, 0);
+      assert.deepEqual(
+        calls().filter((c) => c.startsWith('issue create')),
+        [
+          `issue create --title First --body-file ${join(dir, 'body.md')} --label retro --label needs-a-human`,
+        ],
+      );
     });
 
     it('passes a title with shell syntax through as text', () => {
@@ -249,7 +283,7 @@ jq -r "$filter" '${join(dir, 'fixtures')}'/"$name"
 
       assert.equal(result.status, 0);
       assert.match(
-        calls()[2],
+        calls()[3],
         /^issue create --title \$\(touch pwned\) "it's" --body-file /,
       );
       assert.equal(existsSync(join(dir, 'pwned')), false);
