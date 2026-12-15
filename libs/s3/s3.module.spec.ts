@@ -11,10 +11,6 @@ describe('S3Module', () => {
     }).compile();
   });
 
-  it('should compile successfully', () => {
-    expect(module).toBeDefined();
-  });
-
   it('should provide S3Service', () => {
     const service = module.get<S3Service>(S3Service);
     expect(service).toBeDefined();

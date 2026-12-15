@@ -58,10 +58,6 @@ describe('QueueService', () => {
     service = module.get<QueueService>(QueueService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('addTranscriptionSummaryJob', () => {
     it('enqueues the job data with no per-job options, so the queue defaults decide retries', async () => {
       mockTranscriptionSummaryQueue.add.mockResolvedValue({

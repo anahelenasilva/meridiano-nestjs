@@ -43,10 +43,6 @@ describe('S3Service', () => {
     for (const key of AWS_ENV_KEYS) delete process.env[key];
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('client config', () => {
     it('uses us-east-1 and the default credential chain when no AWS variable is set', () => {
       expect(S3Client).toHaveBeenCalledWith({

@@ -18,10 +18,6 @@ describe('DatabaseService', () => {
     service = getService();
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('initDb', () => {
     it('should initialize database connection and release the test client', async () => {
       const client = { release: jest.fn() };

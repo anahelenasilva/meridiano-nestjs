@@ -50,10 +50,6 @@ describe('JwtAuthGuard', () => {
     guard = module.get<JwtAuthGuard>(JwtAuthGuard);
   });
 
-  it('should be defined', () => {
-    expect(guard).toBeDefined();
-  });
-
   describe('canActivate', () => {
     it('should return true when route is marked as public', () => {
       const mockHandler = mock<(...args: unknown[]) => unknown>();

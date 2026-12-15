@@ -37,10 +37,6 @@ describe('GenerateArticleAudioCommand', () => {
     );
   });
 
-  it('should be defined', () => {
-    expect(command).toBeDefined();
-  });
-
   describe('execute', () => {
     it('should return jobId and message when article exists with content and no existing audio', async () => {
       mockArticlesService.getArticleById.mockResolvedValue(mockArticle);

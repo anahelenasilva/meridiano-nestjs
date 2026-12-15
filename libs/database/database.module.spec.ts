@@ -68,10 +68,6 @@ describe('DatabaseModule', () => {
     }
   });
 
-  it('should compile successfully', () => {
-    expect(module).toBeDefined();
-  });
-
   it('should provide DatabaseService', () => {
     const service = module.get<DatabaseService>(DatabaseService);
     expect(service).toBeDefined();

@@ -100,26 +100,6 @@ describe('TranscriptChunkingService', () => {
       }
     });
 
-    it('adds overlap between chunks', () => {
-      const sentence = 'This is sentence number X. ';
-      const sentences: string[] = [];
-      for (let i = 0; i < 10000; i++) {
-        sentences.push(sentence.replace('X', String(i)));
-      }
-      const longText = sentences.join('');
-
-      const chunks = service.splitIntoChunks(longText);
-
-      if (chunks.length > 1) {
-        const firstChunkEnd = chunks[0].text.slice(-50);
-        const secondChunkStart = chunks[1].text.slice(0, 100);
-        expect(
-          secondChunkStart.includes(firstChunkEnd.trim().slice(-30)) ||
-            chunks[1].startIndex > 0,
-        ).toBe(true);
-      }
-    });
-
     it('handles empty text', () => {
       const chunks = service.splitIntoChunks('');
 

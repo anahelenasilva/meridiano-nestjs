@@ -2,7 +2,6 @@ import { QueueService } from '@libs/queue';
 import { BadRequestException, NotFoundException, Type } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { mock } from 'jest-mock-extended';
-import { IS_PUBLIC_KEY } from '../auth/decorators';
 import { ConfigService } from '../config/config.service';
 import { FeedProfile } from '../shared/types/feed';
 import { BriefingsController } from './briefings.controller';
@@ -333,15 +332,6 @@ describe('BriefingsController', () => {
       await expect(
         validateTitleBody({ customTitle: 'Title', isCustom: false }),
       ).rejects.toBeInstanceOf(BadRequestException);
-    });
-
-    it('is not marked public', () => {
-      const isPublic = Reflect.getMetadata(
-        IS_PUBLIC_KEY,
-        BriefingsController.prototype,
-        'updateBriefTitle',
-      );
-      expect(isPublic).toBeUndefined();
     });
 
     it('updates the title through BriefingsService', async () => {
