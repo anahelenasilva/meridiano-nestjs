@@ -126,6 +126,15 @@ jq -r "$filter" '${join(dir, 'fixtures')}'/"$name"
       assert.deepEqual(calls(), []);
       assert.equal(result.output, '');
     });
+
+    it('fails when `until` is a day its month does not have', () => {
+      const calls = stubGh('511');
+
+      const result = step('List the merged PRs', { UNTIL: '2026-02-30' });
+
+      assert.notEqual(result.status, 0);
+      assert.deepEqual(calls(), []);
+    });
   });
 
   describe('the collect step', () => {
@@ -273,6 +282,21 @@ jq -r "$filter" '${join(dir, 'fixtures')}'/"$name"
         [
           `issue create --title First --body-file ${join(dir, 'body.md')} --label retro --label needs-a-human`,
         ],
+      );
+    });
+
+    it('files a title once when the report has it twice', () => {
+      const calls = stubGh('');
+
+      const result = fileStep([
+        { title: 'Same', body: 'B.' },
+        { title: 'Same', body: 'B.' },
+      ]);
+
+      assert.equal(result.status, 0);
+      assert.equal(
+        calls().filter((c) => c.startsWith('issue create')).length,
+        1,
       );
     });
 

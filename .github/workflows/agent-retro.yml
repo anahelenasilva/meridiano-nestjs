@@ -14,9 +14,11 @@ name: Agent - Weekly Retro On Merged PRs
 #   1. Lists the PRs merged in the window.
 #   2. Writes every comment and review thread a collaborator left on them to
 #      /tmp/retro/prs.md. The review workflow's verdicts are among them, with
-#      their `## Rules this review added` sections and the fixes it made.
-#   3. An agent runs .claude/skills/retro/SKILL.md over that file
-#      (.sandcastle/agent-workflows/retro/). It only reads.
+#      their `## Rules this review added` sections and the fixes it made. The
+#      open `retro` issues go to /tmp/retro/open-issues.md.
+#   3. An agent runs .claude/skills/retro/SKILL.md over those files
+#      (.sandcastle/agent-workflows/retro/), so a candidate is filed once. It
+#      only reads.
 #   4. The file job opens one issue per candidate, labelled `retro` and
 #      `needs-a-human`. Ana adds `agent:implement` to the ones she wants built.
 #
@@ -84,9 +86,12 @@ jobs:
           set -euo pipefail
           until="${UNTIL:-$(date -u +%F)}"
           # jq, not `date -d`, so the step runs the same on macOS, where the
-          # tests also run it. fromdateiso8601 fails on anything that is not a
-          # real date (https://jqlang.org/manual/#dates).
+          # tests also run it. fromdateiso8601 fails on a month or day out of
+          # range, but turns 2026-02-30 into 2026-03-02
+          # (https://jqlang.org/manual/#dates), so the date must also print
+          # back as itself.
           range="$(jq -rn --arg d "$until" '($d + "T00:00:00Z" | fromdateiso8601) as $t
+            | if ($t | strftime("%Y-%m-%d")) != $d then error("not a date: \($d)") else . end
             | [$t - 7 * 86400, $t - 86400] | map(strftime("%Y-%m-%d")) | join("..")')"
           # `merged:A..B` includes both days: `merged:2026-12-13..2026-12-13`
           # lists the same PRs as `merged:2026-12-13`
@@ -217,7 +222,8 @@ jobs:
             --description "The factory stopped here"
 
           # A re-run of this job reads the same report, so a title that
-          # already has an open retro issue is skipped.
+          # already has an open retro issue, or was filed earlier in this
+          # loop, is skipped.
           open_titles="$(gh issue list --state open --label retro --limit 100 \
             --json title --jq '.[].title')"
 
@@ -241,6 +247,7 @@ jobs:
             if url="$(gh issue create --title "$title" --body-file "$RUNNER_TEMP/body.md" \
               --label retro --label needs-a-human)"; then
               filed="$filed #${url##*/}"
+              open_titles="$open_titles"$'\n'"$title"
             else
               echo "::error::Could not open an issue for: $title"
               failed=$((failed + 1))
@@ -263,6 +270,6 @@ jobs:
           STATUS: ${{ (needs.retro.result == 'success' && steps.file.outcome == 'success') && 'success' || 'failure' }}
         run: |
           npx --yes vercel@66.6.0 board post meridiano/factory \
-            "retro ${WINDOW}: ${STATUS}.${FILED:+ Filed${FILED}.} ${RUN_URL}" \
+            "retro ${WINDOW:-before the week was listed}: ${STATUS}.${FILED:+ Filed${FILED}.} ${RUN_URL}" \
             --as factory-retro --label "status=${STATUS}" --label needs=ana \
             --idempotency-key "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-retro"
