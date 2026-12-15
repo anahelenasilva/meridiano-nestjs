@@ -271,7 +271,7 @@ $ pnpm run test:cov
 # mutation testing of one file against the specs next to it (StrykerJS)
 $ pnpm run test:mutation libs/database/type-parsers.ts
 
-# mutation testing of a whole module against every spec that imports it
+# mutation testing of a whole module against the specs inside it
 $ pnpm run test:mutation src/articles
 
 # mutation testing of only the lines this branch changed in src/ and libs/
@@ -279,7 +279,7 @@ $ pnpm run test:mutation
 $ pnpm run test:mutation --base my-parent-branch
 ```
 
-Given a file, `test:mutation` runs only the specs next to it (`<name>.spec.ts` and `<name>.<topic>.spec.ts`), or every spec that imports it when it has none. Given a directory, it mutates every file under it against every spec that imports them, so a mutant another module's spec kills counts as Killed and the score runs higher than per-file runs. With no file, it diffs the working tree against its merge base with `origin/main` (or `--base <ref>`), so uncommitted edits and untracked files count. Files Stryker gains nothing from, such as specs and migrations, are skipped; `is_mutable` in `scripts/test-mutation.sh` holds the list. With nothing left to mutate it prints a line and exits 0 without starting Stryker. Surviving mutants do not fail the command.
+Given a file, `test:mutation` runs only the specs next to it (`<name>.spec.ts` and `<name>.<topic>.spec.ts`), or every spec that imports it when it has none. Given a directory, it mutates every file under it against the specs inside that directory, or every spec that imports them when it has none. With no file, it diffs the working tree against its merge base with `origin/main` (or `--base <ref>`), so uncommitted edits and untracked files count. Files Stryker gains nothing from, such as specs and migrations, are skipped; `is_mutable` in `scripts/test-mutation.sh` holds the list. With nothing left to mutate it prints a line and exits 0 without starting Stryker. Surviving mutants do not fail the command.
 
 `test:mutation` writes `reports/mutation/mutation.html` and `reports/mutation/mutation.json`, both git-ignored. It also keeps `reports/stryker-incremental.json`, so a rerun reuses the result of every mutant whose code and tests did not change. Delete that file for a full run after editing a helper or a dependency, since Stryker only checks the mutated file and the test files. Stryker's settings live in `stryker.config.mjs`. Its TypeScript checker type-checks each mutant first and reports one that does not compile as `CompileError`, without running its tests and outside the score. Factory implementers run it after the PR checks and follow `.claude/skills/mutation-testing/SKILL.md` to kill its survivors with tests.
 

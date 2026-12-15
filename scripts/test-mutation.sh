@@ -4,8 +4,8 @@
 #   pnpm test:mutation <file>          mutates the whole file against the
 #                                      specs next to it (stryker.config.mjs)
 #   pnpm test:mutation <directory>     mutates every file under it against
-#                                      every spec that imports them, so one
-#                                      run scores a whole module
+#                                      the specs inside it, so one run
+#                                      scores a whole module
 #   pnpm test:mutation [--base <ref>]  mutates only the lines this branch
 #                                      changed in src/ and libs/ since its
 #                                      merge base with <ref> (default
@@ -78,8 +78,8 @@ is_mutable() {
 if [ "${#files[@]}" -eq 1 ]; then
   file="${files[0]}"
   if [ -d "$file" ]; then
-    # No MUTATION_FILE, so every spec that imports a file runs against its
-    # mutants, other modules' specs included.
+    # stryker.config.mjs limits Jest to the specs inside the directory.
+    export MUTATION_DIR="$file"
     targets=()
     while IFS= read -r target; do
       [ -n "$target" ] || continue

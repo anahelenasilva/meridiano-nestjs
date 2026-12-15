@@ -114,7 +114,10 @@ describe('stryker.config.mjs jest options', () => {
     mkdirSync(dirname(join(repo, path)), { recursive: true });
     writeFileSync(join(repo, path), '');
   };
-  const jestOptionsFor = (mutationFile: string) => {
+  const jestOptionsFor = (
+    mutationFile: string,
+    env: Record<string, string> = { MUTATION_FILE: mutationFile },
+  ) => {
     const result = spawnSync(
       'node',
       [
@@ -125,7 +128,7 @@ describe('stryker.config.mjs jest options', () => {
       {
         cwd: repo,
         encoding: 'utf8',
-        env: { ...envWithoutGit, MUTATION_FILE: mutationFile },
+        env: { ...envWithoutGit, ...env },
       },
     );
     assert.equal(result.status, 0, result.stderr);
@@ -158,6 +161,16 @@ describe('stryker.config.mjs jest options', () => {
     assert.ok(testRegex.test(`${repo}/src/a/thing.spec.ts`));
     assert.ok(testRegex.test(`${repo}/src/a/thing.topic.spec.ts`));
     assert.ok(!testRegex.test(`${repo}/src/a/other.spec.ts`));
+  });
+
+  it('limits Jest to the specs inside MUTATION_DIR', () => {
+    const testRegex = new RegExp(
+      jestOptionsFor('', { MUTATION_DIR: 'src/a' }).config?.testRegex ?? '',
+    );
+
+    assert.ok(testRegex.test(`${repo}/src/a/other.spec.ts`));
+    assert.ok(testRegex.test(`${repo}/src/a/deep/nested.spec.ts`));
+    assert.ok(!testRegex.test(`${repo}/src/b/lonely.spec.ts`));
   });
 
   it('keeps the package.json testRegex when no spec sits next to MUTATION_FILE', () => {

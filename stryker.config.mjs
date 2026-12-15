@@ -47,7 +47,21 @@ const ownSpecsRegex = (file) => {
   if (specs.length === 0) return undefined;
   return `/${escapeRegExp(dir)}/(${specs.map(escapeRegExp).join('|')})$`;
 };
-const testRegex = ownSpecsRegex(process.env.MUTATION_FILE);
+// `pnpm test:mutation <directory>` sets MUTATION_DIR, and the same limit keeps
+// Jest to the specs inside that directory. A directory with no spec keeps
+// every related spec.
+const dirSpecsRegex = (dir) => {
+  if (!dir) return undefined;
+  const relativeDir = relative(root, resolve(root, dir));
+  const hasSpec = readdirSync(resolve(root, relativeDir), {
+    recursive: true,
+  }).some((entry) => String(entry).endsWith('.spec.ts'));
+  if (!hasSpec) return undefined;
+  return `/${escapeRegExp(relativeDir)}/.*\\.spec\\.ts$`;
+};
+const testRegex =
+  ownSpecsRegex(process.env.MUTATION_FILE) ??
+  dirSpecsRegex(process.env.MUTATION_DIR);
 
 export default {
   testRunner: 'jest',
