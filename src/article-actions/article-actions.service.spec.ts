@@ -1,98 +1,27 @@
-import { DatabaseService, PG_UNIQUE_VIOLATION } from '@libs/database';
+import { PG_UNIQUE_VIOLATION } from '@libs/database';
 import {
   BadRequestException,
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { mock } from 'jest-mock-extended';
-import {
-  ActionProposalDto,
-  ArticleActionRow,
-  SaveArticleActionDto,
-} from './article-action.entity';
+import { SaveArticleActionDto } from './article-action.entity';
 import { ArticleActionsService } from './article-actions.service';
-
-const ARTICLE_ID = 'a22a8280-1111-4111-8111-111111111111';
-
-function actionRow(
-  overrides: Partial<ArticleActionRow> = {},
-): ArticleActionRow {
-  return {
-    id: '99999999-9999-4999-8999-999999999999',
-    article_id: ARTICLE_ID,
-    title: 'How MCP servers work',
-    url: 'https://example.com/mcp',
-    disposition: 'task',
-    confidence: 0.85,
-    rationale: 'Concrete setup steps Ana can follow',
-    proposal: null,
-    status: 'proposed',
-    downgraded_from: null,
-    external_ref: null,
-    error: null,
-    created_at: '2026-11-08T12:00:00.000Z',
-    updated_at: '2026-11-08T12:00:00.000Z',
-    ...overrides,
-  };
-}
-
-function proposal(
-  overrides: Partial<ActionProposalDto> = {},
-): ActionProposalDto {
-  return {
-    title: 'Set up an MCP server for the wiki',
-    details: 'Follow the article setup section',
-    definition_of_done: 'The wiki MCP server answers a search',
-    source_claim: null,
-    timebox_minutes: null,
-    success_signal: null,
-    target: null,
-    wiki_bullet: null,
-    ...overrides,
-  };
-}
-
-function saveInput(
-  overrides: Partial<SaveArticleActionDto> = {},
-): SaveArticleActionDto {
-  return {
-    article_id: ARTICLE_ID,
-    disposition: 'task',
-    confidence: 0.85,
-    rationale: 'Concrete setup steps Ana can follow',
-    proposal: proposal(),
-    ...overrides,
-  };
-}
-
-function pgError(code: string): Error {
-  return Object.assign(new Error(`pg error ${code}`), { code });
-}
+import {
+  ARTICLE_ID,
+  actionRow,
+  makeArticleActionsService,
+  pgError,
+  proposal,
+  saveInput,
+} from './test-helpers';
 
 describe('ArticleActionsService', () => {
-  const mockDatabaseService = mock<DatabaseService>();
-  const mockDb = {
-    get: jest.fn(),
-    all: jest.fn(),
-  };
-
   let service: ArticleActionsService;
-
-  function nextGet(row: unknown, err: Error | null = null) {
-    mockDb.get.mockImplementationOnce((sql, params, callback) => {
-      callback(err, row);
-    });
-  }
-
-  function nextAll(rows: unknown[]) {
-    mockDb.all.mockImplementationOnce((sql, params, callback) => {
-      callback(null, rows);
-    });
-  }
+  let mockDb: ReturnType<typeof makeArticleActionsService>['mockDb'];
+  let nextGet: ReturnType<typeof makeArticleActionsService>['nextGet'];
 
   beforeEach(() => {
-    mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
-    service = new ArticleActionsService(mockDatabaseService);
+    ({ service, mockDb, nextGet } = makeArticleActionsService());
   });
 
   it('findPending returns the oldest unclassified processed Manual article since the cutover', async () => {
@@ -117,6 +46,17 @@ describe('ArticleActionsService', () => {
     expect(params).toEqual([saoPauloMidnightAsUtc]);
   });
 
+  it('create inserts into article_actions and returns the joined row', async () => {
+    nextGet(actionRow());
+
+    const result = await service.create(saveInput());
+
+    expect(result.title).toBe('How MCP servers work');
+    expect(mockDb.get.mock.calls[0][0]).toContain(
+      'INSERT INTO article_actions',
+    );
+  });
+
   it('create saves reference_only as status reference with a null proposal', async () => {
     nextGet(actionRow({ disposition: 'reference_only', status: 'reference' }));
 
@@ -135,6 +75,41 @@ describe('ArticleActionsService', () => {
       null,
       ARTICLE_ID,
     ]);
+  });
+
+  it('create saves reference_only when the proposal key is omitted', async () => {
+    nextGet(actionRow({ disposition: 'reference_only', status: 'reference' }));
+    const input = saveInput({ disposition: 'reference_only' });
+    delete input.proposal;
+
+    await service.create(input);
+
+    expect(mockDb.get.mock.calls[0][1][4]).toBe('reference');
+  });
+
+  it('create rejects reference_only that carries a proposal', async () => {
+    await expect(
+      service.create(saveInput({ disposition: 'reference_only' })),
+    ).rejects.toThrow(
+      new BadRequestException('reference_only requires a null proposal'),
+    );
+    expect(mockDb.get).not.toHaveBeenCalled();
+  });
+
+  it('create rejects a task without a proposal', async () => {
+    await expect(service.create(saveInput({ proposal: null }))).rejects.toThrow(
+      new BadRequestException('task requires a proposal'),
+    );
+  });
+
+  it('create rejects a task without a definition_of_done', async () => {
+    await expect(
+      service.create(
+        saveInput({ proposal: proposal({ definition_of_done: '   ' }) }),
+      ),
+    ).rejects.toThrow(
+      new BadRequestException('task requires proposal.definition_of_done'),
+    );
   });
 
   it('create downgrades a 0.6 task to reference and records downgraded_from = task', async () => {
@@ -186,7 +161,11 @@ describe('ArticleActionsService', () => {
       service.create(
         saveInput({ proposal: proposal({ title: 'Read more about MCP' }) }),
       ),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(
+      new BadRequestException(
+        'task title must not start with "read", "look into" or "check out"',
+      ),
+    );
     expect(mockDb.get).not.toHaveBeenCalled();
   });
 
@@ -246,105 +225,14 @@ describe('ArticleActionsService', () => {
     );
   });
 
-  it('getByShortId returns 409 when two article ids share the first 8 hex chars', async () => {
-    nextAll([
-      actionRow(),
-      actionRow({ article_id: 'a22a8280-2222-4222-8222-222222222222' }),
-    ]);
-
-    await expect(service.getByShortId('a22a8280')).rejects.toThrow(
-      ConflictException,
-    );
-  });
-
-  it('revise returns 409 unless the action is proposed', async () => {
-    nextAll([actionRow({ status: 'executed', external_ref: 'notion-page' })]);
-
-    await expect(service.revise('a22a8280', saveInput())).rejects.toThrow(
-      ConflictException,
-    );
-    expect(mockDb.get).not.toHaveBeenCalled();
-  });
-
-  it('transition to executed without external_ref is rejected', async () => {
-    await expect(
-      service.transition('a22a8280', { status: 'executed' }),
-    ).rejects.toThrow(BadRequestException);
-    expect(mockDb.all).not.toHaveBeenCalled();
-  });
-
-  it('transition to executing from executed returns 409', async () => {
-    nextAll([actionRow({ status: 'executed', external_ref: 'notion-page' })]);
+  it('create throws when the insert returns no row', async () => {
     nextGet(undefined);
 
-    await expect(
-      service.transition('a22a8280', { status: 'executing' }),
-    ).rejects.toThrow(ConflictException);
-  });
-
-  it('transition to executing on an executing row updated under 10 minutes ago returns 409', async () => {
-    nextAll([actionRow({ status: 'executing' })]);
-    nextGet(undefined);
-
-    await expect(
-      service.transition('a22a8280', { status: 'executing' }),
-    ).rejects.toThrow(ConflictException);
-  });
-
-  it('reclaims a stale executing row older than 10 minutes', async () => {
-    nextAll([actionRow({ status: 'executing' })]);
-    nextGet(
-      actionRow({
-        status: 'executing',
-        updated_at: '2026-11-08T12:30:00.000Z',
-      }),
+    await expect(service.create(saveInput())).rejects.toThrow(
+      new Error(
+        `article_actions insert for article ${ARTICLE_ID} returned no row`,
+      ),
     );
-
-    const result = await service.transition('a22a8280', {
-      status: 'executing',
-    });
-
-    expect(result.updated_at).toEqual(new Date('2026-11-08T12:30:00.000Z'));
-    const [sql, params] = mockDb.get.mock.calls[0];
-    expect(sql).toContain(
-      "status = 'executing' AND updated_at < CURRENT_TIMESTAMP - INTERVAL '10 minutes'",
-    );
-    expect(params).toEqual(['executing', ARTICLE_ID]);
-  });
-
-  it('transition to dismissed twice returns the same row', async () => {
-    const dismissed = actionRow({
-      status: 'dismissed',
-      updated_at: '2026-11-08T13:00:00.000Z',
-    });
-    nextAll([actionRow()]);
-    nextGet(dismissed);
-    nextAll([dismissed]);
-
-    const first = await service.transition('a22a8280', { status: 'dismissed' });
-    const second = await service.transition('a22a8280', {
-      status: 'dismissed',
-    });
-
-    expect(second).toEqual(first);
-    expect(mockDb.get).toHaveBeenCalledTimes(1);
-  });
-
-  it('transition to executed on an executed row returns it without writing', async () => {
-    const executed = actionRow({
-      status: 'executed',
-      external_ref: 'notion-page',
-    });
-    nextAll([executed]);
-    nextGet(executed);
-
-    const result = await service.transition('a22a8280', {
-      status: 'executed',
-      external_ref: 'notion-page',
-    });
-
-    expect(result.status).toBe('executed');
-    expect(mockDb.get).not.toHaveBeenCalled();
   });
 
   it('create keeps a task at exactly the 0.7 confidence bar as proposed', async () => {
@@ -376,6 +264,24 @@ describe('ArticleActionsService', () => {
         timebox_minutes: 30,
         success_signal: 'The wiki search answers in under a second',
       }),
+    );
+  });
+
+  it('create rejects an experiment with a negative timebox', async () => {
+    await expect(
+      service.create(
+        saveInput({
+          disposition: 'experiment',
+          proposal: proposal({
+            timebox_minutes: -5,
+            success_signal: 'The wiki search answers in under a second',
+          }),
+        }),
+      ),
+    ).rejects.toThrow(
+      new BadRequestException(
+        'experiment requires proposal.timebox_minutes greater than 0',
+      ),
     );
   });
 });
