@@ -2,8 +2,10 @@ import { Logger } from '@nestjs/common';
 import { FeedProfile } from '../shared/types/feed';
 import { ArticlesService } from './articles.service';
 import {
+  answerDb,
   buildArticlesService,
   createArticlesServiceMocks,
+  dbCall,
   resetArticlesServiceMocks,
 } from './test-helpers';
 
@@ -311,24 +313,78 @@ describe('ArticlesService', () => {
         ['a2', [0.3, 0.4]],
       ]);
       expect(warnSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Mixed embedding dimensions'),
+        'Mixed embedding dimensions in the technology briefing pool (1x3, 2x2); keeping 2. Run `pnpm reembed`.',
       );
+    });
+
+    const poolOf = async (rows: ReturnType<typeof row>[]) => {
+      answerDb(mockDb.all, rows);
+      const pool = await service.getArticlesForBriefing(
+        24,
+        FeedProfile.TECHNOLOGY,
+      );
+      return pool.map((a) => a.id);
+    };
+
+    it('reads the profile articles published in the last lookbackHours', async () => {
+      jest
+        .spyOn(Date, 'now')
+        .mockReturnValue(Date.parse('2026-05-15T12:00:00.000Z'));
+      answerDb(mockDb.all, []);
+
+      await service.getArticlesForBriefing(6, FeedProfile.TECHNOLOGY);
+
+      const { sql, params } = dbCall(mockDb.all);
+      expect(sql).toContain(
+        'WHERE archived_at IS NULL AND feed_profile = ? AND processed_content IS NOT NULL AND embedding IS NOT NULL AND published_date >= ?',
+      );
+      expect(params).toStrictEqual(['technology', '2026-05-15T06:00:00.000Z']);
+    });
+
+    it('keeps the pool as is, without a warning, when all vectors share a dimension', async () => {
+      const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+
+      await expect(
+        poolOf([row('a1', [0.1, 0.2]), row('a2', [0.3, 0.4])]),
+      ).resolves.toStrictEqual(['a1', 'a2']);
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+
+    it('keeps the majority dimension when it comes first', async () => {
+      jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+
+      await expect(
+        poolOf([
+          row('a1', [0.1, 0.2]),
+          row('a2', [0.3, 0.4]),
+          row('old', [1, 2, 3]),
+        ]),
+      ).resolves.toStrictEqual(['a1', 'a2']);
+    });
+
+    it('keeps the first dimension seen on a tie', async () => {
+      jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+
+      await expect(
+        poolOf([row('a1', [0.1, 0.2]), row('old', [1, 2, 3])]),
+      ).resolves.toStrictEqual(['a1']);
     });
   });
 
   describe('getDistinctCategories', () => {
-    it('skips a row whose categories JSON does not parse and logs it', async () => {
+    it('skips unparseable rows and non-string entries, and logs the bad row', async () => {
       const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
       mockDb.all.mockImplementationOnce((query, params, callback) => {
         callback(null, [
           { categories: 'not json' },
-          { categories: '["b","a"]' },
+          { categories: '["b",3,"a",null]' },
         ]);
       });
 
       const categories = await service.getDistinctCategories();
 
-      expect(categories).toEqual(['a', 'b']);
+      expect(categories).toStrictEqual(['a', 'b']);
+      expect(mockDb.all.mock.calls[0][1]).toStrictEqual([]);
       expect(warnSpy).toHaveBeenCalledWith(
         expect.stringContaining(
           'Skipping unparseable categories JSON not json',
@@ -384,8 +440,10 @@ describe('ArticlesService', () => {
 
       await service.getDistinctFeedSources('all');
 
-      const [query] = mockDb.all.mock.calls[0];
-      expect(query).not.toContain('archived_at IS');
+      expect(dbCall(mockDb.all)).toStrictEqual({
+        sql: "SELECT DISTINCT feed_source FROM articles WHERE feed_source IS NOT NULL AND feed_source != '' ORDER BY feed_source",
+        params: [],
+      });
     });
 
     it('rejects when the database query fails', async () => {
