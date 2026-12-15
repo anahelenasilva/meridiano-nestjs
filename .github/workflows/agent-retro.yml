@@ -1,0 +1,275 @@
+name: Agent - Weekly Retro On Merged PRs
+
+# The software factory's retro. It reads what the review workflow fixed and
+# left on last week's merged PRs, and files an issue for each change to the
+# repo's setup (a lint rule, a check, a doc, a standards rule) that would have
+# stopped those problems before a review had to fix them.
+#
+# WHAT TRIGGERS IT
+#   Every Monday, over the seven UTC days before it (Monday to Sunday). By
+#   hand, `until` picks another week: the run reads the seven days before it.
+#   A week with no merged PR ends after the first step, with no agent run.
+#
+# WHAT IT DOES
+#   1. Lists the PRs merged in the window.
+#   2. Writes every comment and review thread a collaborator left on them to
+#      /tmp/retro/prs.md. The review workflow's verdicts are among them, with
+#      their `## Rules this review added` sections and the fixes it made. The
+#      open `retro` issues go to /tmp/retro/open-issues.md.
+#   3. An agent runs .claude/skills/retro/SKILL.md over those files
+#      (.sandcastle/agent-workflows/retro/), so a candidate is filed once. It
+#      only reads.
+#   4. The file job opens one issue per candidate, labelled `retro` and
+#      `needs-a-human`. Ana adds `agent:implement` to the ones she wants built.
+#
+# TWO JOBS
+#   `retro` runs the agent with a read-only GITHUB_TOKEN. `file` runs no agent
+#   and opens the issues with the GITHUB_TOKEN. That is enough here: a label
+#   applied with it starts no workflow
+#   (https://docs.github.com/en/actions/concepts/security/github_token#when-github_token-triggers-workflow-runs),
+#   and neither `retro` nor `needs-a-human` should start one.
+#
+# WHAT IT NEEDS
+#   secrets.CLAUDE_CODE_OAUTH_TOKEN, secrets.BOARD_TOKEN - as the other
+#     factory workflows.
+
+on:
+  # Not on the hour, since GitHub delays scheduled runs most at the start of
+  # every hour
+  # (https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      until:
+        description: 'The day after the week to read, YYYY-MM-DD in UTC. Empty means today.'
+        required: false
+
+permissions:
+  contents: read # the checkout
+
+concurrency:
+  group: agent-retro
+  cancel-in-progress: false
+
+jobs:
+  retro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read # the checkout
+      pull-requests: read # the merged PRs and their review threads
+      issues: read # their comments and the open retro issues
+
+    outputs:
+      numbers: ${{ steps.window.outputs.numbers }}
+      window: ${{ steps.window.outputs.window }}
+      report: ${{ steps.report.outputs.json }}
+
+    env:
+      GH_REPO: ${{ github.repository }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: List the merged PRs
+        id: window
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Through env, never pasted into the script: it is typed by hand.
+          UNTIL: ${{ inputs.until }}
+        run: |
+          set -euo pipefail
+          until="${UNTIL:-$(date -u +%F)}"
+          # jq, not `date -d`, so the step runs the same on macOS, where the
+          # tests also run it. fromdateiso8601 fails on a month or day out of
+          # range, but turns 2026-02-30 into 2026-03-02
+          # (https://jqlang.org/manual/#dates), so the date must also print
+          # back as itself.
+          range="$(jq -rn --arg d "$until" '($d + "T00:00:00Z" | fromdateiso8601) as $t
+            | if ($t | strftime("%Y-%m-%d")) != $d then error("not a date: \($d)") else . end
+            | [$t - 7 * 86400, $t - 86400] | map(strftime("%Y-%m-%d")) | join("..")')"
+          # `merged:A..B` includes both days: `merged:2026-12-13..2026-12-13`
+          # lists the same PRs as `merged:2026-12-13`
+          # (https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests#search-by-when-a-pull-request-was-merged).
+          numbers="$(gh pr list --state merged --search "merged:$range" --limit 500 \
+            --json number --jq '[.[].number] | sort | join(" ")')"
+          echo "Merged $range: ${numbers:-none}"
+          echo "window=$range" >> "$GITHUB_OUTPUT"
+          echo "numbers=$numbers" >> "$GITHUB_OUTPUT"
+
+      - name: Collect the reviews
+        if: steps.window.outputs.numbers != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBERS: ${{ steps.window.outputs.numbers }}
+        run: |
+          set -euo pipefail
+          # The repo is public, so only text a collaborator wrote goes in.
+          # Titles and bodies go straight into a file and never pass through
+          # the shell.
+          mkdir -p /tmp/retro
+          comments='.[] | select(.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))
+            | "\n===== Comment by \(.user.login) =====\n\n\(.body)"'
+          threads='.[] | select(.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))
+            | "\n===== Thread comment \(.id) on \(.path):\(.line // .original_line) by \(.user.login)"
+              + (if .in_reply_to_id then ", replying to \(.in_reply_to_id)" else "" end)
+              + " =====\n\n\(.body)"'
+          for n in $NUMBERS; do
+            printf '\n\n# PR #%s: ' "$n"
+            gh pr view "$n" --json title --jq .title
+            gh api --paginate "repos/$GH_REPO/issues/$n/comments" --jq "$comments"
+            gh api --paginate "repos/$GH_REPO/pulls/$n/comments" --jq "$threads"
+          done > /tmp/retro/prs.md
+          gh issue list --state open --label retro --limit 100 --json number,title,body \
+            --jq '.[] | "\n\n# #\(.number): \(.title)\n\n\(.body)"' > /tmp/retro/open-issues.md
+          wc -c /tmp/retro/prs.md /tmp/retro/open-issues.md
+
+      - name: Setup Node.js
+        if: steps.window.outputs.numbers != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Install pnpm
+        if: steps.window.outputs.numbers != ''
+        uses: pnpm/action-setup@v2
+        with:
+          version: 11
+          run_install: false
+
+      - name: Install dependencies
+        if: steps.window.outputs.numbers != ''
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          npm install -g @anthropic-ai/claude-code
+
+      - name: Write the retro allow list
+        if: steps.window.outputs.numbers != ''
+        # The only tools the retro may use. retro.ts passes
+        # `permissionMode: 'dontAsk'`, so Claude Code denies every tool not
+        # listed here (shared/common.ts links the Sandcastle source). On this
+        # runner only, as in agent-explore.yml.
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.claude
+          echo '{"permissions":{"allow":["Read","Grep","Glob"]}}' > ~/.claude/settings.json
+
+      - name: Retro
+        if: steps.window.outputs.numbers != ''
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          OUTPUT_DIR: ${{ runner.temp }}
+        # The report comes back as report.json, shaped and validated by
+        # .sandcastle/agent-workflows/retro/report-schema.ts.
+        run: pnpm exec tsx .sandcastle/agent-workflows/retro/retro.ts
+
+      - name: Hand the report to the file job
+        id: report
+        if: steps.window.outputs.numbers != ''
+        run: |
+          set -euo pipefail
+          # Assigned first, so `set -e` stops on a missing or broken report
+          # (https://www.gnu.org/software/bash/manual/html_node/Simple-Command-Expansion.html).
+          json="$(jq -c . "$RUNNER_TEMP/report.json")"
+          echo "json=$json" >> "$GITHUB_OUTPUT"
+
+  file:
+    needs: retro
+    # Runs after a failed retro job too, so the board step posts the failure.
+    # Only a successful run over an empty week skips it.
+    if: always() && (needs.retro.result != 'success' || needs.retro.outputs.numbers != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # No checkout and no agent.
+    permissions:
+      issues: write # the retro issues and their label
+
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      WINDOW: ${{ needs.retro.outputs.window }}
+
+    steps:
+      - name: File the candidates
+        id: file
+        if: needs.retro.result == 'success'
+        env:
+          # Through env, never pasted into the script: an agent wrote it.
+          REPORT: ${{ needs.retro.outputs.report }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$REPORT" > "$RUNNER_TEMP/report.json"
+          count="$(jq '.candidates | length' "$RUNNER_TEMP/report.json")"
+          echo "Candidates: $count"
+          if [ "$count" -eq 0 ]; then
+            echo "filed=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # --force updates the label when it exists, so any other failure
+          # stops the step (https://cli.github.com/manual/gh_label_create).
+          gh label create "retro" --force --color C5DEF5 \
+            --description "The weekly retro found this in the setup behind last week's merged PRs"
+          gh label create "needs-a-human" --force --color D93F0B \
+            --description "The factory stopped here"
+
+          # A re-run of this job reads the same report, so a title that
+          # already has an open retro issue, or was filed earlier in this
+          # loop, is skipped.
+          open_titles="$(gh issue list --state open --label retro --limit 100 \
+            --json title --jq '.[].title')"
+
+          # One compact JSON line per candidate, read on fd 3, which keeps the
+          # loop's stdin free for the commands inside it
+          # (https://www.gnu.org/software/bash/manual/html_node/Redirections.html).
+          # A failed create does not stop the loop: the rest are still filed,
+          # the board names them, and the step fails after the loop.
+          filed=""
+          failed=0
+          candidates="$(jq -c '.candidates[]' "$RUNNER_TEMP/report.json")"
+          while IFS= read -r candidate <&3; do
+            title="$(jq -r .title <<<"$candidate")"
+            if grep -qxF -- "$title" <<<"$open_titles"; then
+              echo "Already open: $title"
+              continue
+            fi
+            jq -r --arg window "$WINDOW" --arg run "$RUN_URL" \
+              '.body + "\n\nFiled by the weekly retro over the PRs merged \($window): \($run)\n"' \
+              <<<"$candidate" > "$RUNNER_TEMP/body.md"
+            if url="$(gh issue create --title "$title" --body-file "$RUNNER_TEMP/body.md" \
+              --label retro --label needs-a-human)"; then
+              filed="$filed #${url##*/}"
+              open_titles="$open_titles"$'\n'"$title"
+            else
+              echo "::error::Could not open an issue for: $title"
+              failed=$((failed + 1))
+            fi
+          done 3<<<"$candidates"
+          echo "Filed:$filed"
+          echo "filed=$filed" >> "$GITHUB_OUTPUT"
+          [ "$failed" -eq 0 ]
+
+      - name: Post to the factory board
+        # One line on Vercel Board's meridiano/factory channel when the run
+        # filed an issue or failed, labelled needs=ana. See README, Software
+        # factory. Board is experimental, so it never turns a run red.
+        if: always() && (steps.file.outputs.filed != '' || needs.retro.result != 'success' || steps.file.outcome != 'success')
+        continue-on-error: true
+        working-directory: ${{ runner.temp }}
+        env:
+          BOARD_TOKEN: ${{ secrets.BOARD_TOKEN }}
+          FILED: ${{ steps.file.outputs.filed }}
+          STATUS: ${{ (needs.retro.result == 'success' && steps.file.outcome == 'success') && 'success' || 'failure' }}
+        run: |
+          npx --yes vercel@66.6.0 board post meridiano/factory \
+            "retro ${WINDOW:-before the week was listed}: ${STATUS}.${FILED:+ Filed${FILED}.} ${RUN_URL}" \
+            --as factory-retro --label "status=${STATUS}" --label needs=ana \
+            --idempotency-key "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-retro"

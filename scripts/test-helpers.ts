@@ -7,13 +7,11 @@ import { join, resolve } from 'node:path';
 
 import { envWithoutGit } from './env-without-git';
 
-const workflow = readFileSync(
-  resolve(__dirname, '../.github/workflows/live-check.yml'),
-  'utf8',
-);
-
-export const stepScript = (name: string): string => {
-  const lines = workflow.split('\n');
+export const stepScript = (name: string, file = 'live-check.yml'): string => {
+  const lines = readFileSync(
+    resolve(__dirname, '../.github/workflows', file),
+    'utf8',
+  ).split('\n');
   const start = lines.findIndex((l) => l.trim() === `- name: ${name}`);
   assert.ok(start >= 0, `no step named ${name}`);
   const run = lines.findIndex((l, i) => i > start && l.trim() === 'run: |');
@@ -29,17 +27,29 @@ export const stepScript = (name: string): string => {
   return body.map((l) => l.slice(margin)).join('\n');
 };
 
+export interface StepWorkflow {
+  file: string;
+  tmpDir: string;
+}
+
 // An unconfigured `run:` step runs its script with `bash -e`
 // (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#defaultsrunshell).
 export const runStep = (
   dir: string,
   name: string,
   env: Record<string, string>,
+  workflow: StepWorkflow = {
+    file: 'live-check.yml',
+    tmpDir: '/tmp/live-check',
+  },
 ) => {
   const script = join(dir, 'step.sh');
   writeFileSync(
     script,
-    stepScript(name).replaceAll('/tmp/live-check', join(dir, 'work')),
+    stepScript(name, workflow.file).replaceAll(
+      workflow.tmpDir,
+      join(dir, 'work'),
+    ),
   );
   const output = join(dir, 'output');
   writeFileSync(output, '');
