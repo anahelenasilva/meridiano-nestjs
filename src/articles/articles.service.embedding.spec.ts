@@ -27,9 +27,10 @@ describe('ArticlesService', () => {
       const result = await service.getArticlesToReembed();
 
       expect(result).toEqual(rows);
-      const [query] = mockDb.all.mock.calls[0];
+      const [query, params] = mockDb.all.mock.calls[0];
       expect(query).toContain('processed_content IS NOT NULL');
       expect(query).toContain('ORDER BY published_date DESC');
+      expect(params).toStrictEqual([]);
     });
 
     it('rejects when the database query fails', async () => {

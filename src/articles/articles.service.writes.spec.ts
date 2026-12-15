@@ -3,8 +3,10 @@ import { FeedProfile } from '../shared/types/feed';
 import { ArticleCategory } from './article.entity';
 import { ArticlesService } from './articles.service';
 import {
+  answerDb,
   buildArticlesService,
   createArticlesServiceMocks,
+  dbCall,
   resetArticlesServiceMocks,
 } from './test-helpers';
 
@@ -58,15 +60,22 @@ describe('ArticlesService', () => {
     });
 
     it('does not purge notes or audio when the article delete fails', async () => {
-      jest.spyOn(console, 'error').mockImplementationOnce(() => undefined);
+      const consoleError = jest
+        .spyOn(console, 'error')
+        .mockImplementationOnce(() => undefined);
+      const deleteError = new Error('delete failed');
       mockDb.run.mockImplementationOnce(
         (sql, params, callback: RunCallback) => {
-          callback.call({}, new Error('delete failed'));
+          callback.call({}, deleteError);
         },
       );
 
       await expect(service.deleteArticleById(articleId)).rejects.toThrow(
         new Error('delete failed'),
+      );
+      expect(consoleError).toHaveBeenCalledWith(
+        'Error deleting article:',
+        deleteError,
       );
       expect(
         mockNotesCleanupService.purgeNotesForSource,
@@ -118,6 +127,49 @@ describe('ArticlesService', () => {
 
       await expect(add()).rejects.toThrow(new Error('connection reset'));
     });
+
+    it('binds every column, with null for missing categories and custom prompt', async () => {
+      answerDb(mockDb.get, { id: 'new-id' });
+
+      await add();
+
+      expect(dbCall(mockDb.get).params).toStrictEqual([
+        'https://example.com/new',
+        'New',
+        '2026-09-01T12:00:00.000Z',
+        'Feed',
+        'raw',
+        'technology',
+        undefined,
+        null,
+        null,
+      ]);
+    });
+
+    it.each([
+      ['an empty custom prompt as null', '', null],
+      ['a custom prompt as given', 'Focus on costs', 'Focus on costs'],
+    ])('stores %s', async (_case, customPrompt, stored) => {
+      answerDb(mockDb.get, { id: 'new-id' });
+
+      await service.addArticle(
+        'https://example.com/new',
+        'New',
+        new Date('2026-09-01T12:00:00.000Z'),
+        'Feed',
+        'raw',
+        FeedProfile.TECHNOLOGY,
+        'https://example.com/new.png',
+        [ArticleCategory.NEWS],
+        customPrompt,
+      );
+
+      expect(dbCall(mockDb.get).params.slice(6)).toStrictEqual([
+        'https://example.com/new.png',
+        '["news"]',
+        stored,
+      ]);
+    });
   });
 
   describe('updateArticle', () => {
@@ -160,6 +212,31 @@ describe('ArticlesService', () => {
       expect(query).not.toContain('published_date = ?');
       expect(query).not.toContain('categories = ?');
       expect(params).toEqual(['New title', articleId]);
+    });
+
+    it('sets every provided key, comma separated, in a fixed order', async () => {
+      const get = captureGet();
+
+      await service.updateArticle(articleId, {
+        categories: [ArticleCategory.BLOG],
+        feedProfile: FeedProfile.POLITICS,
+        feedSource: 'New source',
+        publishedDate: new Date('2023-05-01T10:00:00.000Z'),
+        title: 'New title',
+      });
+
+      const { query, params } = get();
+      expect(query.replace(/\s+/g, ' ')).toContain(
+        'SET title = ?, published_date = ?, feed_source = ?, feed_profile = ?, categories = ? WHERE id = ?',
+      );
+      expect(params).toStrictEqual([
+        'New title',
+        '2023-05-01T10:00:00.000Z',
+        'New source',
+        'politics',
+        '["blog"]',
+        articleId,
+      ]);
     });
 
     it('stores categories JSON-stringified and de-duplicated', async () => {
