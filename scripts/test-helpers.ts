@@ -27,18 +27,29 @@ export const stepScript = (name: string, file = 'live-check.yml'): string => {
   return body.map((l) => l.slice(margin)).join('\n');
 };
 
+export interface StepWorkflow {
+  file: string;
+  tmpDir: string;
+}
+
 // An unconfigured `run:` step runs its script with `bash -e`
 // (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#defaultsrunshell).
 export const runStep = (
   dir: string,
   name: string,
   env: Record<string, string>,
-  file = 'live-check.yml',
+  workflow: StepWorkflow = {
+    file: 'live-check.yml',
+    tmpDir: '/tmp/live-check',
+  },
 ) => {
   const script = join(dir, 'step.sh');
   writeFileSync(
     script,
-    stepScript(name, file).replaceAll('/tmp/live-check', join(dir, 'work')),
+    stepScript(name, workflow.file).replaceAll(
+      workflow.tmpDir,
+      join(dir, 'work'),
+    ),
   );
   const output = join(dir, 'output');
   writeFileSync(output, '');
