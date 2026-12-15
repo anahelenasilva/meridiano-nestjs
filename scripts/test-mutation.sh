@@ -3,6 +3,9 @@
 #
 #   pnpm test:mutation <file>          mutates the whole file against the
 #                                      specs next to it (stryker.config.mjs)
+#   pnpm test:mutation <directory>     mutates every file under it against
+#                                      every spec that imports them, so one
+#                                      run scores a whole module
 #   pnpm test:mutation [--base <ref>]  mutates only the lines this branch
 #                                      changed in src/ and libs/ since its
 #                                      merge base with <ref> (default
@@ -17,7 +20,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 
-usage="Usage: pnpm test:mutation <file> | pnpm test:mutation [--base <ref>]"
+usage="Usage: pnpm test:mutation <file|directory> | pnpm test:mutation [--base <ref>]"
 
 base="origin/main"
 base_given=""
@@ -54,7 +57,7 @@ if [ "${#files[@]}" -gt 1 ]; then
   exit 2
 fi
 if [ "${#files[@]}" -eq 1 ] && [ -n "$base_given" ]; then
-  echo "test:mutation: --base only applies without a file, a file is mutated whole. $usage" >&2
+  echo "test:mutation: --base only applies without a file, a file or directory is mutated whole. $usage" >&2
   exit 2
 fi
 
@@ -74,12 +77,31 @@ is_mutable() {
 
 if [ "${#files[@]}" -eq 1 ]; then
   file="${files[0]}"
-  if [ ! -f "$file" ]; then
+  if [ -d "$file" ]; then
+    # No MUTATION_FILE, so every spec that imports a file runs against its
+    # mutants, other modules' specs included.
+    targets=()
+    while IFS= read -r target; do
+      [ -n "$target" ] || continue
+      if is_mutable "$target"; then
+        targets+=("$target")
+      fi
+    done < <(git ls-files --cached --others --exclude-standard -- "$file" | sort)
+    if [ "${#targets[@]}" -eq 0 ]; then
+      echo "test:mutation: no files in $file to mutate"
+      exit 0
+    fi
+    mutate="$(
+      IFS=,
+      echo "${targets[*]}"
+    )"
+  elif [ -f "$file" ]; then
+    mutate="$file"
+    export MUTATION_FILE="$file"
+  else
     echo "test:mutation: no file at $file (paths are relative to the repo root)" >&2
     exit 2
   fi
-  mutate="$file"
-  export MUTATION_FILE="$file"
 else
   # Fixed prefixes and no color so the parser below sees the same text
   # whatever the user's git config says.
