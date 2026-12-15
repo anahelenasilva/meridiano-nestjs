@@ -74,6 +74,11 @@ export default {
     enableFindRelatedTests: true,
     ...(testRegex && { config: { testRegex } }),
   },
+  // Each Jest worker starts near 0.8 GB and grows to about 3 GB on a module
+  // run, so Stryker's default of one worker per core but one fills a 16 GB
+  // Mac and swaps. 4 workers, each restarted after 50 mutants, stay in memory.
+  concurrency: 4,
+  maxTestRunnerReuse: 50,
   coverageAnalysis: 'perTest',
   // NestJS decorator arguments run at module load, and Stryker reruns every
   // test for each such static mutant.
