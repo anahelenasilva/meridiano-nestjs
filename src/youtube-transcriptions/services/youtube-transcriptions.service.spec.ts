@@ -55,10 +55,6 @@ describe('YoutubeTranscriptionsService', () => {
     await app.close();
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('delete', () => {
     const transcriptionId = '33333333-3333-3333-3333-333333333333';
 

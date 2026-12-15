@@ -29,10 +29,6 @@ describe('QueueModule', () => {
       .compile();
   });
 
-  it('should compile successfully', () => {
-    expect(module).toBeDefined();
-  });
-
   it('should provide QueueService', () => {
     const service = module.get<QueueService>(QueueService);
     expect(service).toBeDefined();

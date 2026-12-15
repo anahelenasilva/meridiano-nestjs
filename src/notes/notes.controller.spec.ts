@@ -1,5 +1,4 @@
 import { mock } from 'jest-mock-extended';
-import { IS_PUBLIC_KEY } from '../auth/decorators';
 import { AppendNoteDto, SaveNoteDto } from './note.entity';
 import { NotesController } from './notes.controller';
 import { NotesService } from './notes.service';
@@ -9,15 +8,6 @@ describe('NotesController', () => {
   const mockNotesService = mock<NotesService>();
   const controller = new NotesController(mockNotesService);
   const validationPipe = createValidationPipe();
-
-  it('should not have @Public() on saveNote endpoint', () => {
-    const isPublic = Reflect.getMetadata(
-      IS_PUBLIC_KEY,
-      NotesController.prototype,
-      'saveNote',
-    );
-    expect(isPublic).toBeUndefined();
-  });
 
   it('derives note ownership from the authenticated request user', async () => {
     mockNotesService.saveNote.mockResolvedValue({

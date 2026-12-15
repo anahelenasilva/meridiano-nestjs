@@ -25,10 +25,6 @@ describe('ConfigService', () => {
     service = module.get<ConfigService>(ConfigService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('formatPrompt', () => {
     it('should replace both {article_content} and {article_title} placeholders', () => {
       const template =

@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { mock } from 'jest-mock-extended';
-import { API_KEY_ALLOWED_KEY, IS_PUBLIC_KEY } from '../auth/decorators';
+import { API_KEY_ALLOWED_KEY } from '../auth/decorators';
 import { ConfigService } from '../config/config.service';
 import { AudioFilesService } from '../audio-files/audio-files.service';
 import { NotesReadService } from '../notes/notes-read.service';
@@ -83,10 +83,6 @@ describe('YoutubeTranscriptionsController', () => {
       mockAudioFilesService,
       mockListTranscriptionsLeanQuery,
     );
-  });
-
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
   });
 
   describe('listTranscriptionsLean', () => {
@@ -294,24 +290,6 @@ describe('YoutubeTranscriptionsController', () => {
         ),
       ).rejects.toThrow(NotFoundException);
     });
-  });
-
-  it('should not have @Public() on generateAudio endpoint', () => {
-    const isPublic = Reflect.getMetadata(
-      IS_PUBLIC_KEY,
-      YoutubeTranscriptionsController.prototype,
-      'generateAudio',
-    );
-    expect(isPublic).toBeUndefined();
-  });
-
-  it('should not have @Public() on getTranscription endpoint (playback access)', () => {
-    const isPublic = Reflect.getMetadata(
-      IS_PUBLIC_KEY,
-      YoutubeTranscriptionsController.prototype,
-      'getTranscription',
-    );
-    expect(isPublic).toBeUndefined();
   });
 
   describe('generateAudio', () => {

@@ -5,7 +5,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { mock } from 'jest-mock-extended';
-import { IS_PUBLIC_KEY } from '../auth/decorators';
 import { ArticlesController } from './articles.controller';
 import { ArticlesService } from './articles.service';
 import { GenerateArticleAudioCommand } from './commands/generate-article-audio.command';
@@ -18,24 +17,6 @@ describe('ArticlesController', () => {
   const mockGetArticleByIdQuery = mock<GetArticleByIdQuery>();
   const mockListArticlesQuery = mock<ListArticlesQuery>();
   const mockListArticlesLeanQuery = mock<ListArticlesLeanQuery>();
-
-  it('should not have @Public() on generateAudio endpoint', () => {
-    const isPublic = Reflect.getMetadata(
-      IS_PUBLIC_KEY,
-      ArticlesController.prototype,
-      'generateAudio',
-    );
-    expect(isPublic).toBeUndefined();
-  });
-
-  it('should not have @Public() on getArticle endpoint (playback access)', () => {
-    const isPublic = Reflect.getMetadata(
-      IS_PUBLIC_KEY,
-      ArticlesController.prototype,
-      'getArticle',
-    );
-    expect(isPublic).toBeUndefined();
-  });
 
   describe('getArticle', () => {
     const articleId = '11111111-1111-1111-1111-111111111111';

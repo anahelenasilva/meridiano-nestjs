@@ -78,10 +78,6 @@ describe('BriefingGenerationService', () => {
     });
   }
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   it('analyzeCluster filters articles with null processed_content before building prompt', async () => {
     const embedding = (x: number, y: number) => [x, y, x + 0.1, y + 0.1];
 

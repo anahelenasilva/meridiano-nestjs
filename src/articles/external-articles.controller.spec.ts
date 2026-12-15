@@ -75,10 +75,6 @@ describe('ExternalArticlesController', () => {
     source: 'external',
   };
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
-
   describe('note data isolation (issue #122)', () => {
     it('does not inject any Notes provider into the external controller', () => {
       const paramTypes: Array<{ name?: string }> =
