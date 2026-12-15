@@ -58,7 +58,11 @@ export default {
   plugins: [
     '@stryker-mutator/jest-runner',
     '@stryker-mutator/typescript-checker',
+    './stryker-ignorers.mjs',
   ],
+  // Marks mutants inside `this.logger.log(...)` as Ignored, see
+  // stryker-ignorers.mjs.
+  ignorers: ['logger'],
   // Type-checks each mutant before its test run and marks the ones that fail
   // as CompileError, which skips their tests:
   // https://stryker-mutator.io/docs/stryker-js/typescript-checker/

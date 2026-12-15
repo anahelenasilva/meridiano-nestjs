@@ -43,6 +43,70 @@ describe('stryker.config.mjs', () => {
   });
 });
 
+describe('stryker-ignorers.mjs', () => {
+  type Mutant = { location: { start: { line: number } }; status?: string };
+  type Instrumenter = {
+    instrument: (
+      files: { name: string; content: string; mutate: true }[],
+      options: { ignorers: unknown[]; excludedMutations: []; plugins: null },
+    ) => Promise<{ mutants: Mutant[] }>;
+  };
+
+  // Runs the instrumenter `stryker run` uses, resolved through core because
+  // pnpm keeps it out of the root node_modules.
+  const instrumentWithLoggerIgnorer = async (content: string) => {
+    const requireFromCore = createRequire(
+      createRequire(resolve(repoRoot, 'package.json')).resolve(
+        '@stryker-mutator/core',
+      ),
+    );
+    const { Instrumenter } = (await import(
+      pathToFileURL(requireFromCore.resolve('@stryker-mutator/instrumenter'))
+        .href
+    )) as {
+      Instrumenter: new (logger: Record<string, () => unknown>) => Instrumenter;
+    };
+    const { strykerPlugins } = (await import(
+      pathToFileURL(resolve(repoRoot, 'stryker-ignorers.mjs')).href
+    )) as { strykerPlugins: { name: string; value: unknown }[] };
+    const logger = strykerPlugins.find((plugin) => plugin.name === 'logger');
+
+    const silent = () => undefined;
+    const instrumenter = new Instrumenter({
+      isDebugEnabled: () => false,
+      debug: silent,
+      info: silent,
+      warn: silent,
+    });
+    const { mutants } = await instrumenter.instrument(
+      [{ name: 'thing.ts', content, mutate: true }],
+      { ignorers: [logger?.value], excludedMutations: [], plugins: null },
+    );
+    return mutants;
+  };
+
+  it('ignores mutants inside this.logger.log and keeps warn and error mutated', async () => {
+    const mutants = await instrumentWithLoggerIgnorer(`
+      class Thing {
+        run() {
+          this.logger.log('started');
+          this.logger.warn('slow');
+          this.logger.error('failed');
+        }
+      }
+    `);
+
+    // Mutant lines count from 0, so line 3 is the this.logger.log call.
+    const statusOnLine = (line: number) =>
+      mutants
+        .filter((mutant) => mutant.location.start.line === line)
+        .map((mutant) => mutant.status ?? 'Pending');
+    assert.deepEqual(statusOnLine(3), ['Ignored', 'Ignored']);
+    assert.deepEqual(statusOnLine(4), ['Pending']);
+    assert.deepEqual(statusOnLine(5), ['Pending']);
+  });
+});
+
 describe('stryker.config.mjs jest options', () => {
   let repo: string;
 
