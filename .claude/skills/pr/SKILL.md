@@ -38,7 +38,7 @@ Skip all preambles and keep prose brief. Use the user's domain language from `do
 
 ### Summary
 
-Pick the smallest view that makes the key point clear: pseudocode for logic, a call tree for runtime control flow, a component tree for UI structure, a shallow file tree for file responsibility or a broad refactor, Mermaid for component interaction or data flow, or a `diff` of one of these when the point is what changes. Show the whole block when most of it is new.
+Pick the smallest view that makes the key point clear: pseudocode for logic, a call tree for runtime control flow, a component tree for UI structure, a shallow file tree for file responsibility or a broad refactor, Mermaid for component interaction or data flow, or a `diff` of one of these when the point is what changes and the surrounding shape already exists, shaped like the view it changes. Show the whole code block when most of it is new, when omitted context would hide ownership or order, or when the user needs a copyable target shape.
 
 #### Guidance
 
