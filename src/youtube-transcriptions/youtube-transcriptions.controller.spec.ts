@@ -36,6 +36,7 @@ describe('YoutubeTranscriptionsController', () => {
   const mockListFailedIngestJobsQuery = mock<ListFailedIngestJobsQuery>();
   const mockDismissIngestJobCommand = mock<DismissIngestJobCommand>();
   const mockListTranscriptionsLeanQuery = mock<ListTranscriptionsLeanQuery>();
+  const mockMoveChannelCommand = mock<MoveTranscriptionChannelCommand>();
 
   const userId = 'user-1';
   const mockUser = { id: userId };
@@ -83,8 +84,35 @@ describe('YoutubeTranscriptionsController', () => {
       mockAudioJobService,
       mockAudioFilesService,
       mockListTranscriptionsLeanQuery,
-      mock<MoveTranscriptionChannelCommand>(),
+      mockMoveChannelCommand,
     );
+  });
+
+  describe('moveToChannel', () => {
+    const channelId = '44444444-4444-4444-4444-444444444444';
+
+    it('runs the move with the transcription id and channelId, then reports success', async () => {
+      mockMoveChannelCommand.execute.mockResolvedValue();
+
+      const result = await controller.moveToChannel(transcriptionId, {
+        channelId,
+      });
+
+      expect(mockMoveChannelCommand.execute).toHaveBeenCalledWith(
+        transcriptionId,
+        channelId,
+      );
+      expect(result).toEqual({ success: true });
+    });
+
+    it('is not open to the static api key', () => {
+      expect(
+        Reflect.getMetadata(
+          API_KEY_ALLOWED_KEY,
+          YoutubeTranscriptionsController.prototype.moveToChannel,
+        ),
+      ).toBeUndefined();
+    });
   });
 
   describe('listTranscriptionsLean', () => {
