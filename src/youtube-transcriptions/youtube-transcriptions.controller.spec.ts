@@ -13,6 +13,7 @@ import { NotesReadService } from '../notes/notes-read.service';
 import { ChannelCategoriesService } from '../youtube-channels/channel-categories.service';
 import { DismissIngestJobCommand } from './commands/dismiss-ingest-job.command';
 import { EnqueueYoutubeTranscriptionsCommand } from './commands/enqueue-youtube-transcriptions.command';
+import { MoveTranscriptionChannelCommand } from './commands/move-transcription-channel.command';
 import { YoutubeTranscription } from './entities/youtube-transcription.entity';
 import { GetYoutubeTranscriptionByIdQuery } from './queries/get-youtube-transcription-by-id.query';
 import { ListAllYoutubeTranscriptionsQuery } from './queries/list-all-youtube-transcriptions.query';
@@ -82,6 +83,7 @@ describe('YoutubeTranscriptionsController', () => {
       mockAudioJobService,
       mockAudioFilesService,
       mockListTranscriptionsLeanQuery,
+      mock<MoveTranscriptionChannelCommand>(),
     );
   });
 

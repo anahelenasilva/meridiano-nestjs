@@ -140,6 +140,21 @@ export class YoutubeTranscriptionsService {
     );
   }
 
+  async updateChannel(
+    transcriptionId: string,
+    channelId: string,
+  ): Promise<void> {
+    const changes = await execute(
+      this.databaseService.getDbConnection(),
+      'UPDATE youtube_transcriptions SET channel_id = ? WHERE id = ?',
+      [channelId, transcriptionId],
+    );
+
+    if (changes === 0) {
+      throw new NotFoundException('YouTube transcription not found');
+    }
+  }
+
   async getAllTranscriptions(): Promise<YoutubeTranscriptionListRow[]> {
     const rows = await queryAll<YoutubeTranscriptionListRow>(
       this.databaseService.getDbConnection(),

@@ -112,6 +112,49 @@ describe('YoutubeTranscriptionsService', () => {
     });
   });
 
+  describe('updateChannel', () => {
+    const transcriptionId = '33333333-3333-3333-3333-333333333333';
+    const channelId = '44444444-4444-4444-4444-444444444444';
+
+    const updateReports = (changes: number, err: Error | null = null) => {
+      const mockDb = { run: runReporting(changes, err) };
+      mockDatabaseService.getDbConnection.mockReturnValue(mockDb as never);
+      return mockDb;
+    };
+
+    it('sets only the channel foreign key of the row', async () => {
+      const mockDb = updateReports(1);
+
+      await expect(
+        service.updateChannel(transcriptionId, channelId),
+      ).resolves.toBeUndefined();
+
+      expect(mockDb.run).toHaveBeenCalledWith(
+        'UPDATE youtube_transcriptions SET channel_id = ? WHERE id = ?',
+        [channelId, transcriptionId],
+        expect.any(Function),
+      );
+    });
+
+    it('throws NotFoundException when no row matches', async () => {
+      updateReports(0);
+
+      await expect(
+        service.updateChannel(transcriptionId, channelId),
+      ).rejects.toThrow(
+        new NotFoundException('YouTube transcription not found'),
+      );
+    });
+
+    it('rejects with the database error', async () => {
+      updateReports(0, new Error('update failed'));
+
+      await expect(
+        service.updateChannel(transcriptionId, channelId),
+      ).rejects.toThrow(new Error('update failed'));
+    });
+  });
+
   describe('findExistingVideoUrls', () => {
     it('returns the subset of urls already stored', async () => {
       const mockDb = {

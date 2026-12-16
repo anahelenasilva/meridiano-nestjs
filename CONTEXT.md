@@ -61,6 +61,14 @@ _Avoid_: digest article, digest entry
 A transcript of a YouTube video, processed independently from the article pipeline. Never included in Standard or Curated Briefings — a separate content type with its own flow.
 _Avoid_: article, content item (when referring to transcriptions)
 
+**YouTube Channel**:
+A YouTube channel the owner follows, stored in `youtube_channels`. A YouTube
+Transcription's channel is always the channel that uploaded the video, never a
+folder the owner files it into; moving a transcription to another channel
+corrects a mistake. A disabled channel takes no new videos at ingest but still
+holds its transcriptions and can receive a moved one.
+_Avoid_: folder, playlist, source (when referring to channels)
+
 ### Email Delivery
 
 **Daily Digest**:
@@ -143,6 +151,7 @@ Meridiano is intentionally single-user. The owner is the only operator; there is
 - A **Curated Briefing** draws from an explicit set of **Articles** supplied by the user
 - A **Bookmark** references an **Article**
 - An **Article** with Article Source `"Manual"` has at most one **Article Action**
+- A **YouTube Transcription** belongs to exactly one **YouTube Channel**, the one that uploaded the video
 - A **YouTube Transcription** has one optional **Audio Summary**
 - A **YouTube Transcription** is processed independently from **Articles** and **Briefings**, sharing no briefing pipeline
 - An **Article** or **YouTube Transcription** has at most one active **Note**

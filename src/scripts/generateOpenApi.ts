@@ -239,6 +239,10 @@ async function createOpenApiApp(): Promise<INestApplication> {
     '../youtube-transcriptions/commands/dismiss-ingest-job.command.js',
     'DismissIngestJobCommand',
   );
+  const MoveTranscriptionChannelCommand = loadDistExport<Type<unknown>>(
+    '../youtube-transcriptions/commands/move-transcription-channel.command.js',
+    'MoveTranscriptionChannelCommand',
+  );
   const FeedbackService = loadDistExport<Type<unknown>>(
     '../feedback/feedback.service.js',
     'FeedbackService',
@@ -343,6 +347,7 @@ async function createOpenApiApp(): Promise<INestApplication> {
       { provide: EnqueueYoutubeTranscriptionsCommand, useValue: {} },
       { provide: ListFailedIngestJobsQuery, useValue: {} },
       { provide: DismissIngestJobCommand, useValue: {} },
+      { provide: MoveTranscriptionChannelCommand, useValue: {} },
       { provide: FeedbackService, useValue: {} },
       { provide: CategoriesService, useValue: {} },
       { provide: AudioFilesService, useValue: {} },
