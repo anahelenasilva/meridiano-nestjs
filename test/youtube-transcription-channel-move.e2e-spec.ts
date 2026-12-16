@@ -128,25 +128,6 @@ describe('PATCH /api/youtube/transcriptions/:id (e2e)', () => {
   });
 
   afterAll(async () => {
-    if (db) {
-      try {
-        await runQuery(db, 'DELETE FROM notes WHERE source_id = ?', [
-          transcriptionId,
-        ]);
-        await runQuery(db, 'DELETE FROM youtube_transcriptions WHERE id = ?', [
-          transcriptionId,
-        ]);
-        await runQuery(
-          db,
-          'DELETE FROM youtube_channels WHERE id IN (?, ?, ?)',
-          [sourceChannelId, targetChannelId, disabledChannelId],
-        );
-        await runQuery(db, 'DELETE FROM users WHERE id = ?', [userId]);
-      } catch (err) {
-        console.error('Failed to clean up seeded rows', err);
-      }
-    }
-
     for (const [key, value] of Object.entries(originalEnv)) {
       if (value === undefined) {
         delete process.env[key];
