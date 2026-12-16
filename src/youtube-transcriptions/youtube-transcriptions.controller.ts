@@ -10,6 +10,7 @@ import {
   NotFoundException,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
@@ -32,8 +33,10 @@ import { AudioFilesService } from '../audio-files/audio-files.service';
 import { parseIncludeAudio } from '../shared/helpers/parse-include-audio';
 import { DismissIngestJobCommand } from './commands/dismiss-ingest-job.command';
 import { EnqueueYoutubeTranscriptionsCommand } from './commands/enqueue-youtube-transcriptions.command';
+import { MoveTranscriptionChannelCommand } from './commands/move-transcription-channel.command';
 import { CreateYoutubeTranscriptionDto } from './dto/create-youtube-transcription.dto';
 import { ListTranscriptionsLeanRequest } from './dto/list-transcriptions-lean.dto';
+import { MoveTranscriptionChannelDto } from './dto/move-transcription-channel.dto';
 import { GetYoutubeTranscriptionByIdQuery } from './queries/get-youtube-transcription-by-id.query';
 import { ListAllYoutubeTranscriptionsQuery } from './queries/list-all-youtube-transcriptions.query';
 import { ListFailedIngestJobsQuery } from './queries/list-failed-ingest-jobs.query';
@@ -53,6 +56,7 @@ export class YoutubeTranscriptionsController {
     private readonly audioJobService: AudioJobService,
     private readonly audioFilesService: AudioFilesService,
     private readonly listTranscriptionsLeanQuery: ListTranscriptionsLeanQuery,
+    private readonly moveTranscriptionChannelCommand: MoveTranscriptionChannelCommand,
   ) {}
 
   @Get('transcriptions')
@@ -145,6 +149,21 @@ export class YoutubeTranscriptionsController {
     }
 
     return data;
+  }
+
+  @Patch('transcriptions/:id')
+  @ApiOperation({
+    summary: 'Move a YouTube transcription to another YouTube channel',
+  })
+  @ApiOkResponse({ description: 'Transcription moved' })
+  @ApiNotFoundResponse({ description: 'YouTube transcription not found' })
+  @ApiValidationErrorResponse()
+  async moveToChannel(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: MoveTranscriptionChannelDto,
+  ) {
+    await this.moveTranscriptionChannelCommand.execute(id, dto.channelId);
+    return { success: true };
   }
 
   @Delete('transcriptions/:id')

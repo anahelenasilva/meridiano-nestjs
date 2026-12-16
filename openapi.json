@@ -854,6 +854,18 @@
         ],
         "type": "object"
       },
+      "MoveTranscriptionChannelDto": {
+        "properties": {
+          "channelId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channelId"
+        ],
+        "type": "object"
+      },
       "NoteResponseDto": {
         "properties": {
           "content": {
@@ -3434,6 +3446,61 @@
           }
         },
         "summary": "Get a YouTube transcription by id (the owner note attaches only for a JWT user)",
+        "tags": [
+          "YoutubeTranscriptions"
+        ]
+      },
+      "patch": {
+        "operationId": "YoutubeTranscriptionsController_moveToChannel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveTranscriptionChannelDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Transcription moved"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponseDto"
+                }
+              }
+            },
+            "description": "Request failed class-validator validation"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedResponseDto"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "404": {
+            "description": "YouTube transcription not found"
+          }
+        },
+        "summary": "Move a YouTube transcription to another YouTube channel",
         "tags": [
           "YoutubeTranscriptions"
         ]

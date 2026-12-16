@@ -13,6 +13,7 @@ import { NotesReadModule } from '../notes/notes-read.module';
 import { YoutubeChannelsModule } from '../youtube-channels/youtube-channels.module';
 import { DismissIngestJobCommand } from './commands/dismiss-ingest-job.command';
 import { EnqueueYoutubeTranscriptionsCommand } from './commands/enqueue-youtube-transcriptions.command';
+import { MoveTranscriptionChannelCommand } from './commands/move-transcription-channel.command';
 import { TranscriptBackupProcessor } from './processors/transcript-backup.processor';
 import { YoutubeTranscriptionProcessor } from './processors/youtube-transcription.processor';
 import { YoutubeTranscriptIngestProcessor } from './processors/youtube-transcript-ingest.processor';
@@ -74,6 +75,7 @@ import { YoutubeTranscriptionsController } from './youtube-transcriptions.contro
     EnqueueYoutubeTranscriptionsCommand,
     ListFailedIngestJobsQuery,
     DismissIngestJobCommand,
+    MoveTranscriptionChannelCommand,
     YoutubeTranscriptionProcessor,
     YoutubeTranscriptIngestProcessor,
     TranscriptBackupProcessor,

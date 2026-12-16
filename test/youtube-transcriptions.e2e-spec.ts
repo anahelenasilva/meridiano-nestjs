@@ -20,6 +20,7 @@ import { YoutubeChannelsController } from '../src/youtube-channels/youtube-chann
 import { YoutubeChannelsService } from '../src/youtube-channels/youtube-channels.service';
 import { DismissIngestJobCommand } from '../src/youtube-transcriptions/commands/dismiss-ingest-job.command';
 import { EnqueueYoutubeTranscriptionsCommand } from '../src/youtube-transcriptions/commands/enqueue-youtube-transcriptions.command';
+import { MoveTranscriptionChannelCommand } from '../src/youtube-transcriptions/commands/move-transcription-channel.command';
 import { GetYoutubeTranscriptionByIdQuery } from '../src/youtube-transcriptions/queries/get-youtube-transcription-by-id.query';
 import { ListAllYoutubeTranscriptionsQuery } from '../src/youtube-transcriptions/queries/list-all-youtube-transcriptions.query';
 import { ListFailedIngestJobsQuery } from '../src/youtube-transcriptions/queries/list-failed-ingest-jobs.query';
@@ -129,6 +130,7 @@ describe('YouTube Transcriptions list (e2e)', () => {
           useValue: listFailedIngestJobsQuery,
         },
         { provide: DismissIngestJobCommand, useValue: dismissIngestJobCommand },
+        { provide: MoveTranscriptionChannelCommand, useValue: mock() },
         { provide: AudioJobService, useValue: mock() },
         { provide: AudioFilesService, useValue: mock() },
         {
