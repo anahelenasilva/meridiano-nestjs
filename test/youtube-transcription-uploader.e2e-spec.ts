@@ -39,6 +39,13 @@ function getRow<T>(
 
 const API_KEY = 'transcription-uploader-e2e-api-key';
 
+const unregisteredEmailText = (lines: string[]) =>
+  `These videos were not transcribed because their uploader is not a registered YouTube Channel.
+
+${lines.join('\n')}
+
+Add the channel, or fix its channel id, then submit the videos again.`;
+
 describe('POST /api/youtube/transcriptions files each video under its uploader (e2e)', () => {
   let app: INestApplication<App> | undefined;
   let moduleFixture: TestingModule | undefined;
@@ -310,9 +317,10 @@ describe('POST /api/youtube/transcriptions files each video under its uploader (
       expect.objectContaining({
         to: 'owner@example.com',
         from: 'meridiano@example.com',
-        text: expect.stringContaining(
-          `- ${videoUrl('first')}: uploader First Stranger (UCfirst-${run})\n- ${videoUrl('second')}: uploader Second Stranger (UCsecond-${run})`,
-        ),
+        text: unregisteredEmailText([
+          `- ${videoUrl('first')}: uploader First Stranger (UCfirst-${run})`,
+          `- ${videoUrl('second')}: uploader Second Stranger (UCsecond-${run})`,
+        ]),
       }),
     );
   });
@@ -347,9 +355,9 @@ describe('POST /api/youtube/transcriptions files each video under its uploader (
     ]);
     expect(EmailService.prototype.sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({
-        text: expect.stringContaining(
+        text: unregisteredEmailText([
           `- ${videoUrl('noid')}: uploader Mystery (no channel id)`,
-        ),
+        ]),
       }),
     );
   });
