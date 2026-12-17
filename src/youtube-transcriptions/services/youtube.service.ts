@@ -2,6 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { Innertube } from 'youtubei.js/web';
 import { VideoMetadata } from '../../shared/types/video';
 
+export type VideoUploader = {
+  channelId: string | undefined;
+  name: string | undefined;
+};
+
 @Injectable()
 export class YouTubeService {
   private youtube: Innertube | null = null;
@@ -19,6 +24,16 @@ export class YouTubeService {
     }
 
     return this.youtube;
+  }
+
+  async getVideoUploader(videoId: string): Promise<VideoUploader> {
+    const youtube = await this.getClient();
+    const { basic_info: basicInfo } = await youtube.getInfo(videoId);
+
+    return {
+      channelId: basicInfo.channel_id || undefined,
+      name: basicInfo.channel?.name || basicInfo.author || undefined,
+    };
   }
 
   async getVideoMetadata(

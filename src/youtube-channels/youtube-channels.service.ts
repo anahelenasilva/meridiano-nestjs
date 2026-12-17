@@ -13,6 +13,8 @@ import {
 } from '@nestjs/common';
 import { YoutubeChannel } from './domain/youtube-channel';
 
+export type { YoutubeChannel };
+
 interface ChannelRow {
   id: string;
   channel_id: string;
@@ -64,6 +66,25 @@ export class YoutubeChannelsService {
       [id],
     );
     return row ? mapChannelRow(row) : null;
+  }
+
+  async getChannelsByExternalIds(
+    channelIds: string[],
+  ): Promise<Map<string, YoutubeChannel>> {
+    if (channelIds.length === 0) {
+      return new Map();
+    }
+
+    const db = this.databaseService.getDbConnection();
+    const placeholders = channelIds.map(() => '?').join(', ');
+    const rows = await queryAll<ChannelRow>(
+      db,
+      `SELECT ${CHANNEL_COLUMNS} FROM youtube_channels WHERE channel_id IN (${placeholders})`,
+      channelIds,
+    );
+    return new Map(
+      rows.map((row) => [row.channel_id, mapChannelRow(row)] as const),
+    );
   }
 
   async updateChannelEnabled(

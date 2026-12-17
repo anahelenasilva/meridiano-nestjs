@@ -101,7 +101,6 @@ export class YoutubeTranscriptionsController {
   async createTranscription(@Body() dto: CreateYoutubeTranscriptionDto) {
     return await this.enqueueYoutubeTranscriptionsCommand.execute({
       urls: dto.urls,
-      channelDbId: dto.channelId,
       customPrompt: dto.customPrompt,
       generateAudio: dto.generateAudio,
     });

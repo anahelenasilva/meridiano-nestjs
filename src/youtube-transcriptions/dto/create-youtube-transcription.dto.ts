@@ -1,8 +1,8 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   ArrayNotEmpty,
   IsBoolean,
-  IsNotEmpty,
   IsOptional,
   IsString,
   MaxLength,
@@ -14,9 +14,14 @@ export class CreateYoutubeTranscriptionDto {
   @IsString({ each: true })
   urls: string[];
 
-  @IsNotEmpty()
+  @ApiPropertyOptional({
+    deprecated: true,
+    description:
+      'Ignored. Each video is filed under the YouTube Channel that uploaded it.',
+  })
+  @IsOptional()
   @IsString()
-  channelId: string;
+  channelId?: string;
 
   @IsOptional()
   @IsString()

@@ -1,5 +1,6 @@
 import { AudioModule } from '@libs/audio';
 import { DatabaseModule } from '@libs/database';
+import { EmailModule } from '@libs/email';
 import { QueueModule } from '@libs/queue';
 import { S3Module } from '@libs/s3';
 import { AudioFilesModule } from '../audio-files/audio-files.module';
@@ -22,6 +23,7 @@ import { ListAllYoutubeTranscriptionsQuery } from './queries/list-all-youtube-tr
 import { ListTranscriptionsLeanQuery } from './queries/list-transcriptions-lean.query';
 import { ListFailedIngestJobsQuery } from './queries/list-failed-ingest-jobs.query';
 import { StorageService } from './services/storage.service';
+import { UnregisteredUploaderNotifier } from './services/unregistered-uploader.notifier';
 import { TranscriptChunkingService } from './services/transcript-chunking.service';
 import { TranscriptService } from './services/transcript.service';
 import { TranscriptFetcherService } from './services/transcript-fetcher.service';
@@ -44,6 +46,10 @@ import { YoutubeTranscriptionsController } from './youtube-transcriptions.contro
     AudioModule,
     NotesCleanupModule,
     NotesReadModule,
+    EmailModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config) => config.getMailgunConfig(),
+    }),
   ],
   providers: [
     YoutubeTranscriptionsService,
@@ -66,6 +72,7 @@ import { YoutubeTranscriptionsController } from './youtube-transcriptions.contro
       ],
     },
     StorageService,
+    UnregisteredUploaderNotifier,
     AiService,
     ConfigService,
     TranscriptChunkingService,

@@ -95,6 +95,58 @@ describe('YouTubeService', () => {
     });
   });
 
+  describe('getVideoUploader', () => {
+    const basicInfoReturns = (basicInfo: object) => {
+      const getInfo = jest.fn().mockResolvedValue({ basic_info: basicInfo });
+      jest.spyOn(Innertube, 'create').mockResolvedValue({ getInfo } as never);
+      return getInfo;
+    };
+
+    it("reads the uploader's channel id and name from the video basic info", async () => {
+      const getInfo = basicInfoReturns({
+        channel_id: 'UCfireship',
+        channel: { id: 'UCfireship', name: 'Fireship', url: 'u' },
+        author: 'Fireship author',
+      });
+
+      await expect(
+        new YouTubeService().getVideoUploader('abc'),
+      ).resolves.toStrictEqual({ channelId: 'UCfireship', name: 'Fireship' });
+      expect(getInfo).toHaveBeenCalledWith('abc');
+    });
+
+    it('falls back to the author when the info has no channel', async () => {
+      basicInfoReturns({
+        channel_id: 'UCfireship',
+        channel: null,
+        author: 'Jeff',
+      });
+
+      await expect(
+        new YouTubeService().getVideoUploader('abc'),
+      ).resolves.toStrictEqual({ channelId: 'UCfireship', name: 'Jeff' });
+    });
+
+    it('reports undefined for a missing or empty channel id and name', async () => {
+      basicInfoReturns({ channel_id: '', channel: { name: '' }, author: '' });
+
+      await expect(
+        new YouTubeService().getVideoUploader('abc'),
+      ).resolves.toStrictEqual({ channelId: undefined, name: undefined });
+    });
+
+    it('rethrows when the info fetch fails', async () => {
+      const failure = new Error('Video unavailable');
+      jest.spyOn(Innertube, 'create').mockResolvedValue({
+        getInfo: jest.fn().mockRejectedValue(failure),
+      } as never);
+
+      await expect(new YouTubeService().getVideoUploader('abc')).rejects.toBe(
+        failure,
+      );
+    });
+  });
+
   describe('Innertube client', () => {
     it('creates one client with a local session, English US results and no player script, and reuses it', async () => {
       const getInfo = jest.fn().mockResolvedValue({ basic_info: {} });
