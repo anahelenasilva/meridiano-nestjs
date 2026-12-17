@@ -85,6 +85,30 @@ describe('YoutubeChannelsService', () => {
     });
   });
 
+  describe('getChannelsByExternalIds', () => {
+    it('maps each matching row by its YouTube channel id', async () => {
+      mockDb.all.mockImplementationOnce((sql, params, callback) => {
+        callback(null, [CHANNEL_ROW]);
+      });
+
+      await expect(
+        service.getChannelsByExternalIds(['UC123', 'UCmissing']),
+      ).resolves.toEqual(new Map([['UC123', CHANNEL]]));
+      expect(mockDb.all).toHaveBeenCalledWith(
+        expect.stringContaining('WHERE channel_id IN (?, ?)'),
+        ['UC123', 'UCmissing'],
+        expect.any(Function),
+      );
+    });
+
+    it('resolves an empty map without a query when given no ids', async () => {
+      await expect(service.getChannelsByExternalIds([])).resolves.toEqual(
+        new Map(),
+      );
+      expect(mockDb.all).not.toHaveBeenCalled();
+    });
+  });
+
   describe('updateChannelEnabled', () => {
     it('resolves when a row changed', async () => {
       runReports(1);

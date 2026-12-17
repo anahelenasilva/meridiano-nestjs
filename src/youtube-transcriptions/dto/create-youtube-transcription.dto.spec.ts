@@ -30,4 +30,23 @@ describe('CreateYoutubeTranscriptionDto', () => {
 
     expect(errors.some((e) => e.property === 'urls')).toBe(true);
   });
+
+  it('passes validation without a channelId', async () => {
+    const dto = plainToInstance(CreateYoutubeTranscriptionDto, {
+      urls: ['https://www.youtube.com/watch?v=a'],
+    });
+
+    await expect(validate(dto)).resolves.toHaveLength(0);
+  });
+
+  it('fails validation with a non-string channelId', async () => {
+    const dto = plainToInstance(CreateYoutubeTranscriptionDto, {
+      urls: ['https://www.youtube.com/watch?v=a'],
+      channelId: 42,
+    });
+
+    const errors = await validate(dto);
+
+    expect(errors.map((e) => e.property)).toEqual(['channelId']);
+  });
 });

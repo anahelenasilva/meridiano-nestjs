@@ -1,17 +1,18 @@
 import { QueueService } from '@libs/queue';
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { YoutubeChannelsService } from '../../youtube-channels/youtube-channels.service';
 import { canonicalVideoUrl } from '../helpers/canonical-video-url';
 import { extractVideoId } from '../helpers/extract-video-id';
+import { mapWithConcurrency } from '../helpers/map-with-concurrency';
+import {
+  UnregisteredUploader,
+  UnregisteredUploaderNotifier,
+} from '../services/unregistered-uploader.notifier';
 import { YoutubeTranscriptionsService } from '../services/youtube-transcriptions.service';
+import { VideoUploader, YouTubeService } from '../services/youtube.service';
 
 export type EnqueueYoutubeTranscriptionsInput = {
   urls: string[];
-  channelDbId: string;
   customPrompt?: string;
   generateAudio?: boolean;
 };
@@ -22,31 +23,35 @@ export type EnqueueTranscriptionsResponse = {
   rejected: { url: string; reason: string }[];
 };
 
+export const UPLOADER_LOOKUP_CONCURRENCY = 5;
+
 const NOT_A_YOUTUBE_URL = 'Not a recognizable YouTube video URL';
+const NO_UPLOADER_CHANNEL_ID = 'YouTube did not report the uploader channel id';
+
+type Candidate = { videoId: string; videoUrl: string };
+
+type UploaderLookup =
+  | { ok: true; uploader: VideoUploader }
+  | { ok: false; error: string };
 
 @Injectable()
 export class EnqueueYoutubeTranscriptionsCommand {
+  private readonly logger = new Logger(
+    EnqueueYoutubeTranscriptionsCommand.name,
+  );
+
   constructor(
     private readonly youtubeChannelsService: YoutubeChannelsService,
     private readonly youtubeTranscriptionsService: YoutubeTranscriptionsService,
+    private readonly youtubeService: YouTubeService,
     private readonly queueService: QueueService,
+    private readonly unregisteredUploaderNotifier: UnregisteredUploaderNotifier,
   ) {}
 
   async execute(
     input: EnqueueYoutubeTranscriptionsInput,
   ): Promise<EnqueueTranscriptionsResponse> {
-    const { urls, channelDbId, customPrompt, generateAudio } = input;
-
-    const channel =
-      await this.youtubeChannelsService.getChannelById(channelDbId);
-
-    if (!channel) {
-      throw new NotFoundException('Channel not found in configuration');
-    }
-
-    if (channel.enabled === false) {
-      throw new BadRequestException('Channel is disabled');
-    }
+    const { urls, customPrompt, generateAudio } = input;
 
     const rejected: { url: string; reason: string }[] = [];
     const candidates = new Map<string, string>();
@@ -75,19 +80,83 @@ export class EnqueueYoutubeTranscriptionsCommand {
         ...candidates.values(),
       ]);
 
-    const accepted: string[] = [];
     const skipped: string[] = [];
+    const fresh: Candidate[] = [];
 
     for (const [videoId, videoUrl] of candidates) {
       if (existing.has(videoUrl)) {
         skipped.push(videoUrl);
+      } else {
+        fresh.push({ videoId, videoUrl });
+      }
+    }
+
+    const lookups = await mapWithConcurrency(
+      fresh,
+      UPLOADER_LOOKUP_CONCURRENCY,
+      (candidate) => this.lookUpUploader(candidate),
+    );
+
+    const uploaderChannelIds = lookups.flatMap((lookup) =>
+      lookup.ok && lookup.uploader.channelId ? [lookup.uploader.channelId] : [],
+    );
+    const channels = await this.youtubeChannelsService.getChannelsByExternalIds(
+      [...new Set(uploaderChannelIds)],
+    );
+
+    const accepted: string[] = [];
+    const unregistered: UnregisteredUploader[] = [];
+
+    for (const [index, { videoId, videoUrl }] of fresh.entries()) {
+      const lookup = lookups[index];
+
+      if (!lookup.ok) {
+        rejected.push({
+          url: videoUrl,
+          reason: `Could not read the video from YouTube: ${lookup.error}`,
+        });
+        continue;
+      }
+
+      const { uploader } = lookup;
+
+      if (!uploader.channelId) {
+        rejected.push({ url: videoUrl, reason: NO_UPLOADER_CHANNEL_ID });
+        unregistered.push({
+          videoUrl,
+          uploaderName: uploader.name,
+          uploaderChannelId: undefined,
+        });
+        continue;
+      }
+
+      const channel = channels.get(uploader.channelId);
+
+      if (!channel) {
+        rejected.push({
+          url: videoUrl,
+          reason: `Uploader ${uploader.name ?? 'unknown'} (${uploader.channelId}) is not a registered YouTube Channel`,
+        });
+        unregistered.push({
+          videoUrl,
+          uploaderName: uploader.name,
+          uploaderChannelId: uploader.channelId,
+        });
+        continue;
+      }
+
+      if (channel.enabled === false) {
+        rejected.push({
+          url: videoUrl,
+          reason: `YouTube Channel ${channel.name} (${channel.channelId}) is disabled`,
+        });
         continue;
       }
 
       await this.queueService.addTranscriptIngestJob(
         {
           videoUrl,
-          channelDbId,
+          channelDbId: channel.id,
           customPrompt,
           generateAudio,
         },
@@ -97,6 +166,26 @@ export class EnqueueYoutubeTranscriptionsCommand {
       accepted.push(videoUrl);
     }
 
+    await this.unregisteredUploaderNotifier.notify(unregistered);
+
     return { accepted, skipped, rejected };
+  }
+
+  private async lookUpUploader({
+    videoId,
+    videoUrl,
+  }: Candidate): Promise<UploaderLookup> {
+    try {
+      return {
+        ok: true,
+        uploader: await this.youtubeService.getVideoUploader(videoId),
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(
+        `Failed to read the uploader of video ${videoUrl}: ${message}`,
+      );
+      return { ok: false, error: message };
+    }
   }
 }

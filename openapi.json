@@ -568,6 +568,8 @@
       "CreateYoutubeTranscriptionDto": {
         "properties": {
           "channelId": {
+            "deprecated": true,
+            "description": "Ignored. Each video is filed under the YouTube Channel that uploaded it.",
             "type": "string"
           },
           "customPrompt": {
@@ -587,8 +589,7 @@
           }
         },
         "required": [
-          "urls",
-          "channelId"
+          "urls"
         ],
         "type": "object"
       },

@@ -147,7 +147,7 @@ describe('YoutubeTranscriptionsController', () => {
   });
 
   describe('createTranscription', () => {
-    it('passes the batch and its options through to the enqueue command', async () => {
+    it('passes the batch and its options through to the enqueue command, without the ignored channelId', async () => {
       mockEnqueueCommand.execute.mockResolvedValue({
         accepted: ['https://www.youtube.com/watch?v=abc123'],
         skipped: [],
@@ -163,7 +163,6 @@ describe('YoutubeTranscriptionsController', () => {
 
       expect(mockEnqueueCommand.execute).toHaveBeenCalledWith({
         urls: ['https://www.youtube.com/watch?v=abc123'],
-        channelDbId: 'channel-1',
         customPrompt: 'Focus on backend architecture',
         generateAudio: true,
       });
