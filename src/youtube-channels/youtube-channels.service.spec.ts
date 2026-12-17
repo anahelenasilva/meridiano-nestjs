@@ -95,7 +95,7 @@ describe('YoutubeChannelsService', () => {
         service.getChannelsByExternalIds(['UC123', 'UCmissing']),
       ).resolves.toEqual(new Map([['UC123', CHANNEL]]));
       expect(mockDb.all).toHaveBeenCalledWith(
-        expect.stringContaining('WHERE channel_id IN (?, ?)'),
+        'SELECT id, channel_id, name, url, description, enabled, max_videos, created_at, updated_at FROM youtube_channels WHERE channel_id IN (?, ?)',
         ['UC123', 'UCmissing'],
         expect.any(Function),
       );
