@@ -1,6 +1,9 @@
 import { QueueService } from '@libs/queue';
 import { Injectable, Logger } from '@nestjs/common';
-import { YoutubeChannelsService } from '../../youtube-channels/youtube-channels.service';
+import {
+  YoutubeChannel,
+  YoutubeChannelsService,
+} from '../../youtube-channels/youtube-channels.service';
 import { canonicalVideoUrl } from '../helpers/canonical-video-url';
 import { extractVideoId } from '../helpers/extract-video-id';
 import { mapWithConcurrency } from '../helpers/map-with-concurrency';
@@ -33,6 +36,14 @@ type Candidate = { videoId: string; videoUrl: string };
 type UploaderLookup =
   | { ok: true; uploader: VideoUploader }
   | { ok: false; error: string };
+
+type Filing =
+  | { ok: true; channel: YoutubeChannel }
+  | {
+      ok: false;
+      reason: string;
+      unregistered?: Omit<UnregisteredUploader, 'videoUrl'>;
+    };
 
 @Injectable()
 export class EnqueueYoutubeTranscriptionsCommand {
@@ -108,55 +119,20 @@ export class EnqueueYoutubeTranscriptionsCommand {
     const unregistered: UnregisteredUploader[] = [];
 
     for (const [index, { videoId, videoUrl }] of fresh.entries()) {
-      const lookup = lookups[index];
+      const filing = this.fileUnderUploader(lookups[index], channels);
 
-      if (!lookup.ok) {
-        rejected.push({
-          url: videoUrl,
-          reason: `Could not read the video from YouTube: ${lookup.error}`,
-        });
-        continue;
-      }
-
-      const { uploader } = lookup;
-
-      if (!uploader.channelId) {
-        rejected.push({ url: videoUrl, reason: NO_UPLOADER_CHANNEL_ID });
-        unregistered.push({
-          videoUrl,
-          uploaderName: uploader.name,
-          uploaderChannelId: undefined,
-        });
-        continue;
-      }
-
-      const channel = channels.get(uploader.channelId);
-
-      if (!channel) {
-        rejected.push({
-          url: videoUrl,
-          reason: `Uploader ${uploader.name ?? 'unknown'} (${uploader.channelId}) is not a registered YouTube Channel`,
-        });
-        unregistered.push({
-          videoUrl,
-          uploaderName: uploader.name,
-          uploaderChannelId: uploader.channelId,
-        });
-        continue;
-      }
-
-      if (channel.enabled === false) {
-        rejected.push({
-          url: videoUrl,
-          reason: `YouTube Channel ${channel.name} (${channel.channelId}) is disabled`,
-        });
+      if (!filing.ok) {
+        rejected.push({ url: videoUrl, reason: filing.reason });
+        if (filing.unregistered) {
+          unregistered.push({ videoUrl, ...filing.unregistered });
+        }
         continue;
       }
 
       await this.queueService.addTranscriptIngestJob(
         {
           videoUrl,
-          channelDbId: channel.id,
+          channelDbId: filing.channel.id,
           customPrompt,
           generateAudio,
         },
@@ -169,6 +145,47 @@ export class EnqueueYoutubeTranscriptionsCommand {
     await this.unregisteredUploaderNotifier.notify(unregistered);
 
     return { accepted, skipped, rejected };
+  }
+
+  private fileUnderUploader(
+    lookup: UploaderLookup,
+    channels: Map<string, YoutubeChannel>,
+  ): Filing {
+    if (!lookup.ok) {
+      return {
+        ok: false,
+        reason: `Could not read the video from YouTube: ${lookup.error}`,
+      };
+    }
+
+    const { uploader } = lookup;
+    const unregistered = {
+      uploaderName: uploader.name,
+      uploaderChannelId: uploader.channelId,
+    };
+
+    if (!uploader.channelId) {
+      return { ok: false, reason: NO_UPLOADER_CHANNEL_ID, unregistered };
+    }
+
+    const channel = channels.get(uploader.channelId);
+
+    if (!channel) {
+      return {
+        ok: false,
+        reason: `Uploader ${uploader.name ?? 'unknown'} (${uploader.channelId}) is not a registered YouTube Channel`,
+        unregistered,
+      };
+    }
+
+    if (channel.enabled === false) {
+      return {
+        ok: false,
+        reason: `YouTube Channel ${channel.name} (${channel.channelId}) is disabled`,
+      };
+    }
+
+    return { ok: true, channel };
   }
 
   private async lookUpUploader({

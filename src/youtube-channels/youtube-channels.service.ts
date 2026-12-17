@@ -13,6 +13,8 @@ import {
 } from '@nestjs/common';
 import { YoutubeChannel } from './domain/youtube-channel';
 
+export type { YoutubeChannel };
+
 interface ChannelRow {
   id: string;
   channel_id: string;
