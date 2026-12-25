@@ -18,9 +18,9 @@ const repoRoot = resolve(__dirname, '..');
 
 // --silent drops pnpm's script banner, which echoes the arguments too.
 // https://pnpm.io/cli/run#details
-const runTestMutation = (args: string[], cwd = repoRoot) =>
+const runTestMutation = (args: string[]) =>
   spawnSync('pnpm', ['--silent', 'test:mutation', ...args], {
-    cwd,
+    cwd: repoRoot,
     encoding: 'utf8',
     env: { ...envWithoutGit, MUTATION_DRY_RUN: '1' },
   });
@@ -90,7 +90,14 @@ describe('pnpm test:mutation with no file (changed lines)', () => {
       .split('\n')
       .map((line, i) => replaced[i + 1] ?? line)
       .join('\n');
-  const run = (args: string[] = []) => runTestMutation(args, repo);
+  // Calls the script without pnpm, which adds about 0.4 s per run. The tests
+  // above cover that pnpm passes the arguments on.
+  const run = (args: string[] = []) =>
+    spawnSync('bash', ['scripts/test-mutation.sh', ...args], {
+      cwd: repo,
+      encoding: 'utf8',
+      env: { ...envWithoutGit, MUTATION_DRY_RUN: '1' },
+    });
 
   beforeEach(() => {
     repo = mkdtempSync(join(tmpdir(), 'test-mutation-'));
@@ -98,12 +105,6 @@ describe('pnpm test:mutation with no file (changed lines)', () => {
     copyFileSync(
       join(repoRoot, 'scripts/test-mutation.sh'),
       join(repo, 'scripts/test-mutation.sh'),
-    );
-    write(
-      'package.json',
-      JSON.stringify({
-        scripts: { 'test:mutation': 'bash scripts/test-mutation.sh' },
-      }),
     );
     git('init', '-q', '-b', 'main');
     git('config', 'user.email', 'test@example.com');
