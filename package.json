@@ -18,7 +18,7 @@
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/src/main",
     "check:boot": "bash scripts/boot-check.sh",
-    "lint": "eslint --no-warn-ignored $(bash scripts/lint-files.sh)",
+    "lint": "bash scripts/lint.sh",
     "lint:fix": "pnpm lint --fix",
     "lint:boundaries": "depcruise $(bash scripts/lint-files.sh)",
     "lint:layout": "bash scripts/lint-layout.sh",
