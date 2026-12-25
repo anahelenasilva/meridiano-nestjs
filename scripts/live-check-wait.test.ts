@@ -2,17 +2,18 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterEach, beforeEach, describe, it } from 'node:test';
+import { after, before, describe, it, type TestContext } from 'node:test';
 
-import { type FakeSite, gitIn, runScript, startFakeSite } from './test-helpers';
+import { gitIn, runScript, startFakeSite } from './test-helpers';
 
 const script = resolve(__dirname, 'live-check-wait.sh');
 
 const lastLine = (text: string) => text.trim().split('\n').at(-1);
 
-describe('scripts/live-check-wait.sh', () => {
+// Four tests wait out the script's 2 s limit, so they run at the same time. They
+// share one repo, which the script only reads, and each starts its own site.
+describe('scripts/live-check-wait.sh', { concurrency: true }, () => {
   let repo: string;
-  let site: FakeSite | undefined;
   let older: string;
   let merged: string;
   let newer: string;
@@ -24,11 +25,12 @@ describe('scripts/live-check-wait.sh', () => {
     return git('rev-parse', 'HEAD');
   };
 
-  const serving = async (commitSha: string | null) => {
-    site = await startFakeSite(() => ({
+  const serving = async (t: TestContext, commitSha: string | null) => {
+    const site = await startFakeSite(() => ({
       status: 200,
       body: { status: 'ok', commit: commitSha },
     }));
+    t.after(() => site.close());
     return site.url;
   };
 
@@ -38,7 +40,7 @@ describe('scripts/live-check-wait.sh', () => {
       env: { LIVE_CHECK_POLL_SECONDS: '1', LIVE_CHECK_WAIT_SECONDS: '2' },
     });
 
-  beforeEach(() => {
+  before(() => {
     repo = mkdtempSync(join(tmpdir(), 'live-check-wait-'));
     git('init', '-q', '-b', 'main');
     older = commit('older');
@@ -46,28 +48,26 @@ describe('scripts/live-check-wait.sh', () => {
     newer = commit('newer');
   });
 
-  afterEach(async () => {
-    await site?.close();
-    site = undefined;
+  after(() => {
     rmSync(repo, { recursive: true, force: true });
   });
 
-  it('prints the live commit and exits 0 when the site runs the merged commit', async () => {
-    const result = await wait(merged, await serving(merged));
+  it('prints the live commit and exits 0 when the site runs the merged commit', async (t) => {
+    const result = await wait(merged, await serving(t, merged));
 
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout.trim(), merged);
   });
 
-  it('exits 0 with the newer commit when the site runs a commit that contains the merged one', async () => {
-    const result = await wait(merged, await serving(newer));
+  it('exits 0 with the newer commit when the site runs a commit that contains the merged one', async (t) => {
+    const result = await wait(merged, await serving(t, newer));
 
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout.trim(), newer);
   });
 
-  it('exits 1 at the limit when the site keeps running an older commit', async () => {
-    const result = await wait(merged, await serving(older));
+  it('exits 1 at the limit when the site keeps running an older commit', async (t) => {
+    const result = await wait(merged, await serving(t, older));
 
     assert.equal(result.status, 1);
     assert.equal(result.stdout, '');
@@ -77,10 +77,10 @@ describe('scripts/live-check-wait.sh', () => {
     );
   });
 
-  it('exits 3 when the site runs a commit this checkout cannot fetch', async () => {
+  it('exits 3 when the site runs a commit this checkout cannot fetch', async (t) => {
     const unknown = 'f'.repeat(40);
 
-    const result = await wait(merged, await serving(unknown));
+    const result = await wait(merged, await serving(t, unknown));
 
     assert.equal(result.status, 3);
     assert.ok(
@@ -97,8 +97,10 @@ describe('scripts/live-check-wait.sh', () => {
     );
   });
 
-  it('keeps waiting while the health route reports no commit, then exits 2', async () => {
-    const result = await wait(merged, await serving(null));
+  it('keeps waiting while the health route reports no commit, then exits 2', async (t) => {
+    const url = await serving(t, null);
+
+    const result = await wait(merged, url);
 
     assert.equal(result.status, 2);
     const lines = result.stderr.trim().split('\n');
@@ -108,14 +110,14 @@ describe('scripts/live-check-wait.sh', () => {
     );
     assert.equal(
       lines.at(-1),
-      `live-check-wait: ${site?.url}/api/health never reported a commit in 2s`,
+      `live-check-wait: ${url}/api/health never reported a commit in 2s`,
     );
   });
 
   it('exits 2 when nothing answers at the base URL', async () => {
-    const url = await serving(merged);
-    await site?.close();
-    site = undefined;
+    const site = await startFakeSite(() => ({ status: 200 }));
+    const { url } = site;
+    await site.close();
 
     const result = await wait(merged, url);
 
