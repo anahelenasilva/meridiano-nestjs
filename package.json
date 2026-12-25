@@ -39,7 +39,7 @@
     "briefing:process": "ts-node -r tsconfig-paths/register src/scripts/runBriefing.ts --process",
     "briefing:rate": "ts-node -r tsconfig-paths/register src/scripts/runBriefing.ts --rate",
     "briefing:generate": "ts-node -r tsconfig-paths/register src/scripts/runBriefing.ts --generate",
-    "generate:openapi": "ts-node -r tsconfig-paths/register src/scripts/generateOpenApi.ts",
+    "generate:openapi": "nest build && node dist/src/scripts/generateOpenApi.js",
     "reembed": "ts-node -r tsconfig-paths/register src/scripts/runReembedArticles.ts",
     "migration:generate": "typeorm-ts-node-commonjs migration:generate -d libs/database/typeorm.config.ts",
     "migration:create": "typeorm-ts-node-commonjs migration:create",

@@ -2,11 +2,9 @@ import { INestApplication, Type } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { execFile } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
 import type { AppendNoteDto, Note, SaveNoteDto } from '../notes/note.entity';
 import type { NotesWriter } from '../notes/notes.tokens';
 
@@ -27,21 +25,14 @@ const notesServiceStub: NotesWriter = {
   },
 };
 
-const execFileAsync = promisify(execFile);
 const requireFromDist = createRequire(
   join(process.cwd(), 'dist/src/scripts/generateOpenApi.js'),
 );
 
-async function buildCompiledSwaggerMetadata(): Promise<void> {
-  await execFileAsync('pnpm', ['exec', 'nest', 'build'], {
-    cwd: process.cwd(),
-    maxBuffer: 1024 * 1024 * 10,
-  });
-}
-
 /**
- * Loads a named export from the *compiled* dist output rather than via a
- * static ts-node import. Nest's DI matches provider tokens by reference, and
+ * Loads a named export from the *compiled* dist output. `pnpm generate:openapi`
+ * builds dist first, then runs this file from it. Under ts-node a static import
+ * would not work: Nest's DI matches provider tokens by reference, and
  * a controller loaded from dist carries `design:paramtypes`/`@Inject` tokens
  * pointing at the dist copies of its dependencies — a separately
  * ts-node-compiled copy of the "same" class would be a different reference
@@ -397,8 +388,6 @@ function sortJsonKeys(value: JsonValue): JsonValue {
 }
 
 async function main(): Promise<void> {
-  await buildCompiledSwaggerMetadata();
-
   const app = await createOpenApiApp();
 
   try {
