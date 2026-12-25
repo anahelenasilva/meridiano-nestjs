@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "jq -r '.tool_input.file_path // \"\"' | { read -r f; [[ \"$f\" == *.ts ]] && pnpm prettier --write \"$f\" 2>/dev/null && pnpm eslint \"$f\" --fix --no-warn-ignored 2>/dev/null || true; }"
+            "command": "jq -r '.tool_input.file_path // \"\"' | { read -r f; [[ \"$f\" == *.ts ]] && \"$(git rev-parse --show-toplevel)\"/node_modules/.bin/prettier --write \"$f\" 2>/dev/null || true; }"
           }
         ]
       }
